@@ -45,7 +45,7 @@ function featureLink(id: string) {
 export function Footer({ signedIn }: { signedIn: boolean }) {
   return (
     <footer className={s.footer}>
-      <div className={s.outro}>
+      <div className={s.outro} data-reveal="custom">
         <Strands className={s.strands} />
         <div className={'wide ' + s.wrap}>
           <h2>

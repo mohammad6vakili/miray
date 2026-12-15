@@ -70,7 +70,7 @@ function Income() {
       <div className={s.chart}>
         {['ش', 'ی', 'د', 'س', 'چ', 'پ'].map((day, i) => (
           <div key={day}>
-            <i style={{ height: [38, 67, 48, 90, 70, 100][i] + '%' }} />
+            <i style={{ height: [38, 67, 48, 90, 70, 100][i] + '%', animationDelay: 80 + i * 45 + 'ms' }} />
             {day}
           </div>
         ))}
@@ -157,13 +157,13 @@ export function Roles() {
   const [active, setActive] = useState(0)
   const { title, text, feature, action, sample: Sample, color } = roles[active]
   return (
-    <section className={'wide ' + s.roles} id="roles" data-reveal>
+    <section className={'wide ' + s.roles} id="roles">
       <div className="heading">
         <span className="eyebrow">راهکارهای میرای</span>
         <h2>از نگاه شما چه چیزی مهم است؟</h2>
         <p>نقش‌تان را انتخاب کنید و پیش‌نمایش ابزارهای در حال ساخت را ببینید.</p>
       </div>
-      <div className={s.rail} role="group" aria-label="نقش شما در سالن">
+      <div className={s.rail} role="group" aria-label="نقش شما در سالن" data-reveal>
         {roles.map(({ name, portrait }, i) => (
           <button
             key={name}
@@ -176,7 +176,12 @@ export function Roles() {
           </button>
         ))}
       </div>
-      <div className={s.frame} id="role-preview" style={{ '--wash': color } as React.CSSProperties}>
+      <div
+        className={s.frame}
+        id="role-preview"
+        style={{ '--wash': color } as React.CSSProperties}
+        data-reveal
+      >
         <div className={s.copy} aria-live="polite">
           <div key={feature}>
             <h3>{title}</h3>
@@ -187,7 +192,7 @@ export function Roles() {
             </Link>
           </div>
         </div>
-        <div className={s.art} aria-hidden>
+        <div className={s.art} aria-hidden data-reveal="custom">
           <div className={s.mock} key={active}>
             <Sample />
           </div>

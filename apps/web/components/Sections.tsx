@@ -8,7 +8,7 @@ import { plans, formatNumber } from '@/lib/api'
 export function Pricing() {
   return (
     <>
-      <div className="priceGrid">
+      <div className="priceGrid" data-cards>
         {plans.map((plan) => (
           <article className={'price ' + plan.id} key={plan.id}>
             <h3>{plan.name}</h3>
@@ -62,8 +62,8 @@ export function Pricing() {
 }
 export function FAQ() {
   return (
-    <section className="faq block wide" id="questions" data-reveal>
-      <div>
+    <section className="faq block wide" id="questions">
+      <div data-reveal>
         <h2>پرسش‌های متداول</h2>
         <p>پاسخ سؤال‌تان را پیدا نکردید؟</p>
         <Link className="more" href={teamContact.href}>
@@ -72,7 +72,7 @@ export function FAQ() {
       </div>
       <div>
         {faqs.map(([q, a]) => (
-          <details key={q}>
+          <details key={q} data-reveal>
             <summary>
               {q}
               <Plus size={22} />
@@ -94,7 +94,7 @@ export function Intro({ title, children }: { title: string; children: React.Reac
 }
 export function Magazine() {
   return (
-    <div className="magazine">
+    <div className="magazine" data-cards>
       {articles.map((post) => (
         <Link key={post.slug} href={'/blog/' + post.slug}>
           <div className="story">

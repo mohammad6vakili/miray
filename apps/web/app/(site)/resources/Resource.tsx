@@ -14,7 +14,7 @@ export function Resource({ type, title, description, children }: ResourceProps) 
   return (
     <section className={s.page}>
       <div className={'wide ' + s.wrap}>
-        <div className={s.intro}>
+        <div className={s.intro} data-intro>
           <picture>
             <source media="(max-width: 740px)" srcSet={'/photos/thumbs/' + type + '.webp'} />
             <img src={'/photos/' + type + '.webp'} width={750} height={500} alt="" />

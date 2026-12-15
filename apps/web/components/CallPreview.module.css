@@ -56,7 +56,6 @@
   width: 3px;
   border-radius: 5px;
   background: var(--primary);
-  animation: wave 0.5s ease-in-out 2 alternate;
 }
 .copy > p {
   font-size: 16px;
@@ -74,7 +73,10 @@
   border-radius: 23px;
   border: 1px solid var(--border);
   background: white;
-  transition: background 0.16s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
 }
 .topics button[aria-pressed='true'],
 .topics button:hover {
@@ -90,9 +92,6 @@
   align-items: center;
   padding: 18px;
   margin: 14px 0 18px;
-}
-.call > div {
-  animation: rising 0.24s;
 }
 .call > div > div {
   align-items: flex-start;
@@ -121,15 +120,37 @@
   padding-top: 2px;
   font-size: 15px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .incoming:global(.inView) {
+    animation: rising 0.48s var(--ease-out);
+  }
+  .incoming:global(.inView) i {
+    animation: wave 0.78s ease-in-out backwards;
+  }
+  .call:global(.inView) > div > div {
+    animation: rising 0.4s var(--ease-out) backwards;
+  }
+  .call:global(.inView) > div > div + div {
+    animation-delay: 0.18s;
+  }
+}
 @keyframes wave {
-  to {
-    transform: scaleY(0.38);
+  from,
+  48% {
+    transform: scaleY(0.3);
+  }
+  24%,
+  70% {
+    transform: scaleY(1);
+  }
+  86% {
+    transform: scaleY(0.65);
   }
 }
 @keyframes rising {
   from {
-    opacity: 0.3;
-    transform: translateY(4px);
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 @media (max-width: 1100px) {

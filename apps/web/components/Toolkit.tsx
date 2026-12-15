@@ -4,13 +4,13 @@ import s from './Toolkit.module.css'
 
 export function Toolkit() {
   return (
-    <section className={'wide ' + s.tools} id="free-resources" data-reveal>
+    <section className={'wide ' + s.tools} id="free-resources">
       <div className="heading">
         <span className="eyebrow">رایگان و بدون ثبت‌نام</span>
         <h2>ابزارهای آماده برای پذیرش سالن</h2>
         <p>کارهای روزانه را علامت بزنید و برای مشتری پیام آماده کنید.</p>
       </div>
-      <div className={s.pair}>
+      <div className={s.pair} data-cards>
         <Link href="/resources/checklist">
           <div className={s.cover}>
             <img

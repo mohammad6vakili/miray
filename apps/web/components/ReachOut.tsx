@@ -123,7 +123,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
   return (
     <section className={s.backdrop}>
       <div className={s.grid}>
-        <div className={s.intro}>
+        <div className={s.intro} data-intro>
           <h1>
             {consultation ? (
               <>

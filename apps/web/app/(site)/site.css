@@ -7,6 +7,7 @@
 .site {
   line-height: 1.75;
   overflow: clip;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ink: #221c20;
   --muted: #665f64;
   --line: #eae5e7;
@@ -37,7 +38,6 @@
 .received span,
 .liveCard,
 .steps button,
-.segments,
 .rowHeading,
 .price li,
 .article > a,
@@ -177,12 +177,35 @@
   font-weight: 800;
   letter-spacing: -0.043em;
   text-wrap: balance;
-  animation: enter 0.6s both;
 }
-.pitch h1 span {
+.subject {
+  display: inline-grid;
+  text-align: end;
+  vertical-align: bottom;
+}
+.subject > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.subject [aria-hidden] {
+  opacity: 0;
+  user-select: none;
+}
+.promise {
   display: inline-block;
+  position: relative;
   color: var(--primary);
   white-space: nowrap;
+}
+.promise svg {
+  position: absolute;
+  right: 0;
+  bottom: -0.07em;
+  width: 100%;
+  height: 0.26em;
+  stroke: #e878a5;
+  stroke-width: 3.5;
+  stroke-linecap: round;
 }
 .pitch p {
   font-size: clamp(16px, 1.25vw, 18px);
@@ -190,12 +213,10 @@
   color: #615860;
   margin: 8px auto 21px;
   text-wrap: balance;
-  animation: enter 0.55s 0.055s both;
 }
 .heroActions {
   gap: 11px;
   justify-content: center;
-  animation: enter 0.55s 0.095s both;
 }
 .heroActions .btn:first-child {
   box-shadow:
@@ -208,9 +229,11 @@
   position: relative;
   border-radius: 23px;
   isolation: isolate;
-  animation: enter 0.68s 0.12s both;
 }
-.panorama > .coverPhoto {
+.salonPhoto {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   border-radius: inherit;
   z-index: -1;
   background: #e8cdb5;
@@ -272,9 +295,23 @@
   color: currentColor;
 }
 .week {
+  position: relative;
+  isolation: isolate;
+  --day-width: 11cqw;
   margin: 4.6cqw 0 1.8cqw;
   display: flex;
   justify-content: space-between;
+}
+.week::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  width: var(--day-width);
+  right: calc(var(--day) * (100% - var(--day-width)) / 6);
+  background: var(--primary);
+  border-radius: 3cqw;
+  transition: right 0.3s var(--ease-out);
 }
 .week button {
   display: flex;
@@ -283,7 +320,7 @@
   justify-content: space-between;
   color: #786b71;
   font-size: 3.35cqw;
-  width: 11cqw;
+  width: var(--day-width);
   padding: 1.7cqw 0;
   border-radius: 3cqw;
   line-height: 1.6;
@@ -293,22 +330,19 @@
     background 0.16s;
 }
 .week button b {
+  transition: color 0.16s;
   font-size: 4cqw;
   color: #30272c;
   font-weight: 680;
 }
-.week button:hover {
+.week button[aria-pressed='false']:hover {
   background: var(--blush);
 }
 .week button[aria-pressed='true'] {
-  background: var(--primary);
   color: #fff7fb;
 }
 .week button[aria-pressed='true'] b {
   color: #fff;
-}
-.dailyList {
-  animation: openMenu 0.28s;
 }
 .guest {
   gap: 3.2cqw;
@@ -358,7 +392,6 @@
     0 1px 5px #64425110;
   font-size: 3.85cqw;
   font-weight: 625;
-  animation: notice 0.58s 0.68s both;
 }
 .received span {
   background: #e2f6ec;
@@ -415,7 +448,7 @@
   font-size: 14px;
 }
 .more svg {
-  transition: transform 0.18s;
+  transition: transform 0.36s var(--ease-out);
 }
 .more:hover svg,
 a:hover > .more svg {
@@ -469,9 +502,24 @@ a:hover > .more svg {
 .steps button svg:last-child {
   margin-inline-start: auto;
 }
+.stepPanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.38s var(--ease-out),
+    opacity 0.2s;
+}
+.expanded .stepPanel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
 .stepContent {
-  margin: -3px 50px 18px 8px;
-  animation: openMenu 0.25s ease-out;
+  overflow: hidden;
+  margin-inline: 50px 8px;
+}
+.stepContent a {
+  margin: 0 5px 18px;
 }
 .stepContent p {
   line-height: 1.9;
@@ -489,7 +537,6 @@ a:hover > .more svg {
   min-width: 55%;
   border: 1px solid #f6f1f3;
   border-radius: 14px;
-  animation: enter 0.4s;
 }
 
 .liveCard small {
@@ -516,12 +563,28 @@ a:hover > .more svg {
   margin-bottom: 22px;
 }
 .segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  isolation: isolate;
   width: max-content;
   margin: auto;
   gap: 4px;
   padding: 4px;
   background: #eee8eb;
   border-radius: 13px;
+}
+.segments::before {
+  content: '';
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  width: calc((100% - 16px) / 3);
+  z-index: -1;
+  background: white;
+  border-radius: var(--control-radius);
+  box-shadow: 0 2px 6px #3916240c;
+  transform: translateX(calc(var(--tab) * (-100% - 4px)));
+  transition: transform 0.4s var(--ease-out);
 }
 .segments button {
   font-weight: 550;
@@ -530,12 +593,11 @@ a:hover > .more svg {
   padding: 9px 18px;
   color: #62535b;
   border-radius: var(--control-radius);
-  transition: background 0.2s;
+  transition: color 0.18s;
+  height: 100%;
 }
-.segments button[aria-pressed='true'] {
-  background: white;
+.segments button:is(:hover, [aria-pressed='true']) {
   color: var(--primary);
-  box-shadow: 0 2px 6px #3916240c;
 }
 .tools,
 .featureGrid,
@@ -548,7 +610,6 @@ a:hover > .more svg {
 .tools {
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   margin: 28px 0 24px;
-  animation: openMenu 0.3s ease-out;
 }
 .featureCard,
 .price {
@@ -559,6 +620,10 @@ a:hover > .more svg {
 }
 .price {
   padding: 24px;
+  transition: box-shadow 0.38s var(--ease-out);
+}
+.price:is(:hover, :focus-within) {
+  box-shadow: 0 10px 32px #65153613;
 }
 .featureCard {
   --inset: clamp(16px, 1.4vw, 21px);
@@ -567,8 +632,8 @@ a:hover > .more svg {
   overflow: hidden;
   padding-bottom: var(--inset);
   transition:
-    transform 0.24s,
-    box-shadow 0.24s;
+    transform 0.42s var(--ease-out),
+    box-shadow 0.35s;
 }
 .featurePhoto {
   overflow: hidden;
@@ -583,7 +648,7 @@ a:hover > .more svg {
   object-position: 50% 30%;
 }
 .featurePhoto img {
-  transition: transform 0.55s;
+  transition: transform 0.75s var(--ease-out);
 }
 .featureCard:is(:hover, :focus-visible) {
   transform: translateY(-3px);
@@ -709,7 +774,7 @@ a:hover > .more svg {
 }
 .faq details p {
   padding: 0 0 18px;
-  animation: openMenu 0.22s;
+  animation: openMenu 0.28s var(--ease-out);
 }
 .rowHeading {
   justify-content: space-between;
@@ -724,7 +789,7 @@ a:hover > .more svg {
   background: #f6edef;
 }
 .story img {
-  transition: transform 0.7s;
+  transition: transform 0.75s var(--ease-out);
   object-position: 50% 30%;
 }
 .magazine a:hover img {
@@ -801,26 +866,6 @@ a:hover > .more svg {
   margin: 26px auto;
 }
 
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes notice {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes openMenu {
   from {
     opacity: 0;
@@ -830,9 +875,6 @@ a:hover > .more svg {
     opacity: 1;
     transform: none;
   }
-}
-.inView {
-  animation: enter 0.47s ease-out;
 }
 @media (min-width: 761px) and (max-width: 1100px) {
   .site {
@@ -906,8 +948,9 @@ a:hover > .more svg {
     font-size: clamp(26px, 8.1vw, 43px);
     line-height: 1.43;
   }
-  .pitch h1 span {
-    display: block;
+  .subject {
+    display: grid;
+    text-align: center;
   }
   .pitch p {
     font-size: 15px;
@@ -929,7 +972,7 @@ a:hover > .more svg {
     aspect-ratio: 2;
     border-radius: var(--radius);
   }
-  .panorama > .coverPhoto {
+  .salonPhoto .coverPhoto {
     object-position: 68% center;
   }
   .planner {
@@ -992,13 +1035,10 @@ a:hover > .more svg {
   }
   .segments {
     width: 100%;
-    justify-content: space-between;
-    gap: 0;
     max-width: 440px;
   }
   .segments button {
-    flex: auto;
-    padding: 10px 6px;
+    padding: 10px 4px;
   }
   .priceGrid,
   .featureGrid,
@@ -1068,7 +1108,7 @@ a:hover > .more svg {
     aspect-ratio: 1.45;
     margin-bottom: 160px;
   }
-  .panorama > .coverPhoto {
+  .salonPhoto .coverPhoto {
     object-position: 99% center;
   }
   .planner {
@@ -1096,11 +1136,11 @@ a:hover > .more svg {
     height: 8cqw;
   }
   .week {
+    --day-width: 12.4cqw;
     margin-top: 2.5cqw;
     margin-bottom: 0;
   }
   .week button {
-    width: 12.4cqw;
     padding: 1.2cqw;
     gap: 0;
   }
@@ -1129,15 +1169,18 @@ a:hover > .more svg {
   }
   .segments button {
     font-size: 13px;
-    padding: 10px 3px;
+    padding: 10px 1px;
   }
   .rowHeading h2 {
     font-size: 21px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site * {
-    animation-delay: 0ms !important;
+  .site *,
+  .site *::before,
+  .site *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -1188,7 +1231,7 @@ a:hover > .more svg {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-block: 20px;
-  animation: openMenu 0.22s;
+  animation: openMenu 0.28s var(--ease-out);
 }
 .guideFields > div {
   display: grid;

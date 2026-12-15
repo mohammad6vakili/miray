@@ -38,8 +38,8 @@ const steps = [
 export function Workspace() {
   const [current, setCurrent] = useState(0)
   return (
-    <section className="wide workspace" id="workspace" data-reveal>
-      <div className="workspaceCopy">
+    <section className="wide workspace" id="workspace">
+      <div className="workspaceCopy" data-reveal>
         <span className="eyebrow">پنل مدیریت میرای</span>
         <h2>از اینجا شروع کنید</h2>
         <div className="steps">
@@ -54,18 +54,20 @@ export function Workspace() {
                 {title}
                 <ChevronDown size={18} />
               </button>
-              <div className="stepContent" id={'step-' + i} hidden={i !== current}>
-                <p>{text}</p>
-                <Link className="more" href={link}>
-                  {action}
-                  <ArrowLeft size={16} />
-                </Link>
+              <div className="stepPanel" id={'step-' + i} inert={i !== current}>
+                <div className="stepContent">
+                  <p>{text}</p>
+                  <Link className="more" href={link}>
+                    {action}
+                    <ArrowLeft size={16} />
+                  </Link>
+                </div>
               </div>
             </div>
           ))}
         </div>
       </div>
-      <div className="workspaceScene">
+      <div className="workspaceScene" data-reveal>
         <img
           className="coverPhoto"
           loading="lazy"

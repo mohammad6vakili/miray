@@ -1,0 +1,205 @@
+/* Entrances are opt-in. Everything stays readable before hydration and without JS. */
+@keyframes miray-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes miray-settle {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.965);
+  }
+}
+@keyframes miray-draw {
+  from {
+    stroke-dashoffset: var(--stroke-length, 1);
+  }
+}
+@keyframes miray-zoom {
+  from {
+    scale: 1.045;
+  }
+}
+@keyframes miray-unfold {
+  from {
+    clip-path: inset(5% 4% 0 round 30px);
+    scale: 1.045;
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+
+/* Keep the headline in one grid cell as its subject changes, then rest on the main title. */
+@keyframes miray-subject {
+  0%,
+  26%,
+  100% {
+    opacity: 1;
+    translate: none;
+  }
+  32%,
+  89% {
+    opacity: 0;
+    translate: 0 -0.24em;
+  }
+  92% {
+    opacity: 0;
+    translate: 0 0.28em;
+  }
+}
+@keyframes miray-phrase {
+  0% {
+    opacity: 0;
+    translate: 0 0.28em;
+  }
+  20%,
+  80% {
+    opacity: 1;
+    translate: none;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -0.24em;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site .pitch > *,
+  .site :is(.intro, [data-intro]) > *,
+  .site .article > h1,
+  .site .detailBody > *,
+  .site .article > .story {
+    animation: miray-rise 0.58s var(--ease-out) backwards;
+  }
+  .site .pitch h1 {
+    animation-delay: 60ms;
+  }
+  .site :is(.pitch, .intro, [data-intro]) p,
+  .site .article > .story,
+  .site .detailBody aside {
+    animation-delay: 130ms;
+  }
+  .site .heroActions {
+    animation-delay: 200ms;
+  }
+  .site .subject > :first-child {
+    animation: miray-subject 4.95s ease-in-out;
+  }
+  .site .subject [aria-hidden] {
+    animation: miray-phrase 1.82s ease-in-out 1.4s;
+  }
+  .site .subject :last-child {
+    animation-delay: 2.98s;
+  }
+  .site .promise path,
+  .site .received svg path {
+    stroke-dasharray: var(--stroke-length, 1);
+    animation: miray-draw 0.7s var(--ease-out) 0.45s backwards;
+  }
+
+  .site .salonPhoto {
+    animation: miray-unfold 1s var(--ease-out) backwards;
+  }
+  .site .agenda {
+    animation: miray-settle 0.75s var(--ease-out) 0.18s backwards;
+  }
+  .site .guest {
+    animation: miray-rise 0.44s var(--ease-out) 60ms backwards;
+  }
+  .site .guest:nth-child(2) {
+    animation-delay: 115ms;
+  }
+  .site .guest:nth-child(3) {
+    animation-delay: 170ms;
+  }
+  .site .received {
+    animation: miray-settle 0.54s var(--ease-out) 0.78s backwards;
+  }
+  .site .received svg path {
+    --stroke-length: 24;
+    animation-delay: 0.99s;
+    animation-duration: 0.42s;
+  }
+
+  .site .inView:not([data-reveal='custom'], .heading),
+  .site .heading.inView > *,
+  .site .tools.inView > * {
+    animation: miray-rise 0.56s var(--ease-out) var(--stagger, 0ms) backwards;
+  }
+  .site [data-cards] > .inView img,
+  .site .tools.inView img {
+    animation: miray-zoom 0.86s var(--ease-out) var(--stagger, 0ms) backwards;
+  }
+  .site .heading.inView > :nth-child(2) {
+    --stagger: 55ms;
+  }
+  .site .heading.inView > :nth-child(3) {
+    --stagger: 105ms;
+  }
+  .site .workspaceScene.inView .liveCard {
+    animation: miray-settle 0.46s var(--ease-out) 0.08s backwards;
+  }
+  .site .workspaceScene.inView > img {
+    animation: miray-unfold 0.86s var(--ease-out);
+  }
+  .site .btn .lucide-arrow-left,
+  .site .news svg {
+    transition: transform 0.36s var(--ease-out);
+  }
+  .site .btn:is(:hover, :focus-visible) .lucide-arrow-left,
+  .site .news:is(:hover, :focus-visible) svg {
+    transform: translateX(-3px);
+  }
+  .site .faq details::details-content {
+    interpolate-size: allow-keywords;
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.35s var(--ease-out),
+      content-visibility 0.35s allow-discrete;
+  }
+  .site .faq details[open]::details-content {
+    height: auto;
+  }
+  .site .guide summary svg {
+    transition: transform 0.3s var(--ease-out);
+  }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .site :is([data-cards], .tools) > :nth-child(2) {
+    --stagger: 70ms;
+  }
+  .site :is([data-cards], .tools) > :nth-child(3) {
+    --stagger: 140ms;
+  }
+  .site .tools > :nth-child(4) {
+    --stagger: 210ms;
+  }
+  .site .featureGrid > :nth-child(3n + 2) {
+    --stagger: 70ms;
+  }
+  .site .featureGrid > :nth-child(3n + 3) {
+    --stagger: 140ms;
+  }
+
+  /* Use a native scroll timeline where available. No scroll listeners or idle animation. */
+  @supports (animation-timeline: view()) {
+    .site .panorama {
+      view-timeline-name: --salon;
+    }
+    .site .salonPhoto img {
+      animation: miray-depth linear both;
+      animation-timeline: --salon;
+      animation-range: exit 0% exit 100%;
+      transform-origin: 65% 35%;
+    }
+  }
+}
+@keyframes miray-depth {
+  to {
+    transform: scale(1.065);
+  }
+}

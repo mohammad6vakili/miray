@@ -135,6 +135,29 @@
   gap: 8px;
   font-size: 14px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .outro:global(.inView) .wrap > * {
+    animation: arrive 0.62s var(--ease-out) backwards;
+  }
+  .outro:global(.inView) .wrap > p {
+    animation-delay: 70ms;
+  }
+  .outro:global(.inView) .wrap > .buttons {
+    animation-delay: 135ms;
+  }
+  .foot a svg {
+    transition: transform 0.32s var(--ease-out);
+  }
+  .foot a:is(:hover, :focus-visible) svg {
+    transform: translateY(-3px);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
 @media (max-width: 1050px) {
   .grid {
     grid-template-columns: repeat(4, 1fr);

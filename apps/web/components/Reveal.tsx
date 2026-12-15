@@ -41,9 +41,11 @@ export function Reveal() {
           observer.unobserve(item.target)
         }
       },
-      { rootMargin: '0px 0px -24px 0px' },
+      { rootMargin: '0px 0px 8px 0px' },
     )
-    document.querySelectorAll('.site [data-reveal]').forEach((node) => observer.observe(node))
+    document
+      .querySelectorAll('.site :is([data-reveal], [data-cards] > *, .heading, .rowHeading)')
+      .forEach((node) => observer.observe(node))
     return () => observer.disconnect()
   }, [page])
   return null

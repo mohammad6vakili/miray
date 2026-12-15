@@ -46,7 +46,7 @@
   background: var(--blush);
 }
 .cover img {
-  transition: transform 0.6s ease;
+  transition: transform 0.75s var(--ease-out);
   object-position: center 40%;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

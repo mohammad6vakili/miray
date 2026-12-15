@@ -20,14 +20,16 @@ export function SalonShowcase() {
   const start = (day + 3) % 4
   return (
     <div className="wide panorama" aria-label="پیش‌نمایش تقویم نوبت‌های سالن">
-      <img
-        src="/photos/salon.webp"
-        className="coverPhoto"
-        fetchPriority="high"
-        width={2060}
-        height={763}
-        alt="آرایشگر در حال حالت دادن به موهای مشتری در سالن زیبایی"
-      />
+      <div className="salonPhoto">
+        <img
+          src="/photos/salon.webp"
+          className="coverPhoto"
+          fetchPriority="high"
+          width={2060}
+          height={763}
+          alt="آرایشگر در حال حالت دادن به موهای مشتری در سالن زیبایی"
+        />
+      </div>
       <div className="planner">
         <div className="agenda">
           <div className="agendaTitle">
@@ -45,7 +47,7 @@ export function SalonShowcase() {
               </button>
             </div>
           </div>
-          <div className="week">
+          <div className="week" style={{ '--day': day % 7 } as React.CSSProperties}>
             {weekdays.map((letter, i) => (
               <button
                 key={i}

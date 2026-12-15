@@ -17,7 +17,7 @@ export default function Page() {
           <h2>ابزارهای آیندهٔ سالن شما</h2>
           <p>هر ابزار را انتخاب کنید تا کاربردش را در یک روز کاری ببینید.</p>
         </div>
-        <div className="featureGrid">
+        <div className="featureGrid" data-cards>
           {features.map((f) => (
             <FeatureCard key={f.id} feature={f} heading="h2" />
           ))}

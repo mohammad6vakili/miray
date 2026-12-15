@@ -15,9 +15,11 @@
   border: 1px solid transparent;
   border-bottom-color: #4937340f;
   transition:
-    inset 0.26s,
-    border-radius 0.26s,
-    box-shadow 0.3s;
+    inset 0.42s var(--ease-out),
+    border-radius 0.42s var(--ease-out),
+    background-color 0.24s,
+    border-color 0.24s,
+    box-shadow 0.24s;
 }
 .header[data-float]:before {
   inset: 6px max(2%, (100% - var(--content-width) - 52px) / 2);
@@ -71,8 +73,8 @@
     background 0.16s,
     color 0.16s;
 }
-.nav > a:is(:hover, [aria-current]),
-.dropdown > button:is(:hover, [aria-expanded='true']) {
+.nav > a:is(:hover, :focus-visible, [aria-current]),
+.dropdown > button:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--primary);
   background: #f7ecf0;
 }
@@ -80,7 +82,13 @@
   color: var(--primary);
 }
 .dropdown > button svg {
-  transition: transform 0.2s;
+  opacity: 0.68;
+  transition:
+    transform 0.32s var(--ease-out),
+    opacity 0.18s;
+}
+.dropdown > button:is(:hover, :focus-visible, [aria-expanded='true']) svg {
+  opacity: 1;
 }
 .dropdown > button[aria-expanded='true'] svg {
   transform: rotate(180deg);
@@ -94,7 +102,6 @@
   inset-inline: 0;
   margin: auto;
   top: calc(100% - 2px);
-  animation: open 0.18s ease-out;
   width: min(1030px, 94%);
   padding: 19px;
   display: grid;
@@ -113,6 +120,9 @@
 .panel[id='resources'] {
   width: min(840px, 93%);
   grid-template-columns: 1fr 31%;
+}
+.panel[inert] {
+  display: none;
 }
 @media (min-width: 981px) {
   .panel[id='resources'] .group {
@@ -160,11 +170,12 @@
   background: #f8efed;
   outline: 1px solid #4823350d;
   outline-offset: -1px;
-  transition: transform 0.25s ease;
+  transition: transform 0.38s var(--ease-out);
 }
 .item > span {
   line-height: 1.55;
   font-weight: 700;
+  transition: transform 0.32s var(--ease-out);
 }
 .item small {
   display: block;
@@ -176,9 +187,6 @@
 .item:is(:hover, :focus-visible) {
   color: var(--primary);
   background: #fbf4f6;
-}
-.item:is(:hover, :focus-visible) .thumb {
-  transform: scale(1.05);
 }
 .overview {
   grid-column: 1/-1;
@@ -200,9 +208,9 @@
   color: var(--primary);
   font-weight: 700;
 }
-.overview a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.overview a svg,
+.feature span svg {
+  transition: transform 0.32s var(--ease-out);
 }
 .feature {
   background: #fcf8f6;
@@ -219,16 +227,13 @@
   position: relative;
 }
 .feature img {
-  transition: transform 0.45s;
+  transition: transform 0.65s var(--ease-out);
   width: 100%;
   height: 100%;
   object-fit: cover;
   position: absolute;
   inset: 0;
   object-position: 55% 25%;
-}
-.feature:hover img {
-  transform: scale(1.05);
 }
 .feature > :not(div) {
   margin-inline: 11px;
@@ -247,10 +252,55 @@
   color: var(--muted);
   margin-block: 4px 10px;
 }
-@keyframes open {
+@keyframes revealGroup {
   from {
-    transform: translateY(-5px);
+    transform: translateY(6px);
     opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel {
+    transform-origin: top;
+    transition:
+      opacity 0.18s,
+      transform 0.3s var(--ease-out),
+      display 0.18s;
+    transition-behavior: allow-discrete;
+  }
+  .panel[inert] {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.99);
+    transition-duration: 0.14s;
+  }
+  @starting-style {
+    .panel {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.985);
+    }
+  }
+  .panel:not([inert]) .group,
+  .panel:not([inert]) .feature {
+    animation: revealGroup 0.32s var(--ease-out) var(--menu-delay, 0ms) backwards;
+  }
+  .group:nth-child(2) {
+    --menu-delay: 25ms;
+  }
+  .group:nth-child(3),
+  .feature {
+    --menu-delay: 50ms;
+  }
+  .item:is(:hover, :focus-visible) .thumb {
+    transform: scale(1.06);
+  }
+  .item:is(:hover, :focus-visible) > span,
+  .overview a:is(:hover, :focus-visible) svg {
+    transform: translateX(-3px);
+  }
+  .feature:is(:hover, :focus-visible) img {
+    transform: scale(1.05);
+  }
+  .feature:is(:hover, :focus-visible) span svg {
+    transform: translate(-2px, -2px);
   }
 }
 @media (min-width: 981px) {
@@ -304,15 +354,33 @@
   }
   .toggle {
     display: flex;
+    flex-direction: column;
+    gap: 5px;
     min-height: 44px;
     min-width: 44px;
     justify-content: center;
     margin-inline-start: -10px;
   }
-  .nav {
-    display: none;
+  .toggle span {
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition:
+      transform 0.32s var(--ease-out),
+      opacity 0.18s;
   }
-  .nav[data-open='true'] {
+  .toggle[aria-expanded='true'] span:first-child {
+    transform: translateY(7px) rotate(45deg);
+  }
+  .toggle[aria-expanded='true'] span:nth-child(2) {
+    transform: scaleX(0.4);
+    opacity: 0;
+  }
+  .toggle[aria-expanded='true'] span:last-child {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+  .nav {
     display: block;
     position: absolute;
     top: 100%;
@@ -325,7 +393,24 @@
     padding: 10px 14px;
     overflow: auto;
     overscroll-behavior: contain;
-    animation: open 0.2s;
+    transform-origin: top right;
+    transition:
+      opacity 0.18s,
+      transform 0.3s var(--ease-out),
+      display 0.18s;
+    transition-behavior: allow-discrete;
+  }
+  .nav[data-open='false'] {
+    display: none;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  @starting-style {
+    .nav {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
   }
   .nav > .mobileOnly,
   .nav > a,
@@ -343,15 +428,37 @@
   .panel,
   .panel[id='resources'] {
     position: static;
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
     width: 100%;
     max-height: none;
     box-shadow: none;
     padding: 6px 0;
     border: none;
-    overflow: visible;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    transition:
+      opacity 0.18s,
+      grid-template-rows 0.3s var(--ease-out),
+      padding-block 0.3s var(--ease-out),
+      display 0.3s;
+    transition-behavior: allow-discrete;
+  }
+  .nav .panel[inert] {
+    padding-block: 0;
+    grid-template-rows: 0fr;
+    transform: none;
+    transition-duration: 0.2s;
+  }
+  @starting-style {
+    .nav .panel {
+      padding-block: 0;
+      grid-template-rows: 0fr;
+      transform: none;
+    }
   }
   .columns {
+    min-height: 0;
     gap: 0;
   }
   .group > strong {

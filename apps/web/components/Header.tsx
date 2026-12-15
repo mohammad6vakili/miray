@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronDown, Menu, X, ArrowLeft, CircleUserRound, ArrowUpLeft } from 'lucide-react'
+import { ChevronDown, ArrowLeft, CircleUserRound, ArrowUpLeft } from 'lucide-react'
 import { Brand } from './Brand'
 import { PhotoThumb } from '@/components/PhotoThumb'
 import { products, resources } from '@/lib/navigation'
@@ -37,10 +37,10 @@ const menus = {
 }
 type MenuKey = keyof typeof menus
 
-function Panel({ id }: { id: MenuKey }) {
+function Panel({ id, expanded }: { id: MenuKey; expanded: boolean }) {
   const { groups, feature } = menus[id]
   return (
-    <div id={id} className={s.panel}>
+    <div id={id} className={s.panel} inert={!expanded}>
       <div className={s.columns} style={{ '--columns': groups.length } as React.CSSProperties}>
         {groups.map((group) => (
           <div className={s.group} key={group.title}>
@@ -198,11 +198,11 @@ export function Header({ signedIn }: { signedIn: boolean }) {
             }
           }}
           aria-expanded={expanded}
-          aria-controls={expanded ? id : undefined}
+          aria-controls={id}
         >
           {menus[id].title} <ChevronDown size={15} />
         </button>
-        {expanded && <Panel id={id} />}
+        <Panel id={id} expanded={expanded} />
       </div>
     )
   }
@@ -233,7 +233,9 @@ export function Header({ signedIn }: { signedIn: boolean }) {
             setMobile(!mobile)
           }}
         >
-          {mobile ? <X /> : <Menu />}
+          <span />
+          <span />
+          <span />
         </button>
         <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.logo}>
           <Brand />

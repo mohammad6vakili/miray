@@ -25,8 +25,8 @@ const calls = [
 export function CallPreview() {
   const [active, setActive] = useState(0)
   return (
-    <section className={'wide ' + s.preview} data-reveal id="assistant-preview">
-      <div className={s.portrait}>
+    <section className={'wide ' + s.preview} id="assistant-preview">
+      <div className={s.portrait} data-reveal>
         <img
           className="coverPhoto"
           src="/reception.webp"
@@ -35,19 +35,19 @@ export function CallPreview() {
           width={1536}
           height={1024}
         />
-        <div className={s.incoming} aria-hidden>
+        <div className={s.incoming} aria-hidden data-reveal="custom">
           <span>
             <PhoneCall size={18} />
           </span>
           <b>مکالمه با دستیار میرای</b>
           <div key={active}>
             {[10, 18, 8, 15, 28, 21, 34, 11, 20, 7, 17, 25, 11, 28, 19, 10, 22, 12, 6].map((h, i) => (
-              <i key={i} style={{ height: h, animationDelay: i * 0.055 + 's' }} />
+              <i key={i} style={{ height: h, animationDelay: i * 24 + 'ms' }} />
             ))}
           </div>
         </div>
       </div>
-      <div className={s.copy}>
+      <div className={s.copy} data-reveal>
         <span className="eyebrow">پیش‌نمایش منشی هوشمند</span>
         <h2>وقتی تلفن سالن زنگ می‌زند</h2>
         <p>
@@ -60,7 +60,7 @@ export function CallPreview() {
             </button>
           ))}
         </div>
-        <div aria-live="polite" className={s.call}>
+        <div aria-live="polite" className={s.call} data-reveal="custom">
           <div key={active}>
             <div>
               <span>

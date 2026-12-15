@@ -39,7 +39,17 @@ export default async function Home() {
             <ArrowLeft size={15} />
           </Link>
           <h1>
-            مدیریت سالن زیبایی، <span>ساده‌تر از همیشه</span>
+            <span className="subject">
+              <span>مدیریت سالن زیبایی،</span>
+              <span aria-hidden>برنامه‌ریزی نوبت‌ها،</span>
+              <span aria-hidden>هماهنگی تیم سالن،</span>
+            </span>{' '}
+            <span className="promise">
+              ساده‌تر از همیشه
+              <svg viewBox="0 0 250 15" fill="none" aria-hidden preserveAspectRatio="none">
+                <path d="M247 10C203 1 77 1 4 12" pathLength="1" />
+              </svg>
+            </span>
           </h1>
           <p>میرای، همراه شما برای مدیریت نوبت‌ها، تیم سالن و ارتباط با مشتریان</p>
           <div className="heroActions">
@@ -59,7 +69,7 @@ export default async function Home() {
       <Workspace />
       <FeaturePreview />
       <CallPreview />
-      <section className="wide block" data-reveal>
+      <section className="wide block">
         <div className="heading">
           <span className="eyebrow">تعرفه‌ها</span>
           <h2>اشتراک مناسب سالن شما</h2>
@@ -69,7 +79,7 @@ export default async function Home() {
         <Pricing />
       </section>
       <Toolkit />
-      <section className="wide block" data-reveal>
+      <section className="wide block">
         <div className="rowHeading">
           <h2>از مجلهٔ میرای</h2>
           <Link className="more" href="/blog">
