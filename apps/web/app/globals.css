@@ -35,7 +35,16 @@
   --muted: #696169;
   --border: #e9e6ea;
   --blush: #fbf1f5;
+  --control-height: 42px;
+  --control-radius: 10px;
+  --field-font: 15px;
   color-scheme: light;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+    --field-font: 16px;
+  }
 }
 body,
 h1,
@@ -51,6 +60,7 @@ body {
   color: var(--ink);
   background: white;
   font-family: 'Shabnam', Tahoma, sans-serif;
+  font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -92,10 +102,10 @@ a {
   appearance: none;
   min-width: 0;
   border: 1px solid #ddd8dc;
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   background: #fff;
-  padding: 11px 14px;
-  font-size: 16px;
+  padding: 8px 12px;
+  font-size: var(--field-font);
   line-height: 1.6;
   transition:
     border-color 0.16s,

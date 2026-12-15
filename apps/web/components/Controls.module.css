@@ -9,12 +9,12 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 46px;
-  padding: 10px 14px;
+  min-height: var(--control-height);
+  padding: 7px 12px;
   background: white;
   border: 1px solid #ddd8dc;
-  border-radius: 12px;
-  font-size: 15px;
+  border-radius: var(--control-radius);
+  font-size: var(--field-font);
   font-weight: 470;
   line-height: 1.65;
   color: var(--ink);
@@ -64,11 +64,11 @@
 
 .error {
   display: block;
-  margin-top: 5px;
+  margin-top: 4px;
   color: #bf1f34;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.8;
+  line-height: 1.65;
   text-align: right;
 }
 
@@ -80,7 +80,7 @@
   overscroll-behavior: contain;
   background: white;
   border: 1px solid #ebe6e9;
-  border-radius: 15px;
+  border-radius: 12px;
   box-shadow:
     0 10px 38px #34102114,
     0 2px 8px #34102108;
@@ -88,9 +88,9 @@
 }
 
 .option {
-  min-height: 42px;
-  padding: 9px 11px;
-  border-radius: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 8px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -126,12 +126,12 @@
   width: max-content;
   max-width: min(440px, 92vw);
   align-items: center;
-  padding: 9px 14px 9px 8px;
+  padding: 6px 12px 6px 6px;
   gap: 10px;
   color: #30272c;
   background: white;
   border: 1px solid #eee4e9;
-  border-radius: 15px;
+  border-radius: 12px;
   box-shadow:
     0 7px 35px #3718281a,
     0 2px 6px #2c162106;
@@ -175,13 +175,9 @@
   }
 }
 
-@media (max-width: 620px) {
-  .wrapper .trigger {
-    min-height: 48px;
-    font-size: 16px;
-  }
+@media (max-width: 760px), (pointer: coarse) {
   .option {
-    min-height: 46px;
+    min-height: var(--control-height);
     font-size: 15px;
   }
 }

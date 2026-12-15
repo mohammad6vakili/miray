@@ -4,7 +4,7 @@
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 26px;
+  gap: 20px;
 }
 .pair > a {
   border: 1px solid var(--line);
@@ -21,17 +21,17 @@
   display: flex;
   flex-direction: column;
   align-items: start;
-  padding: 28px 32px 32px;
+  padding: 22px 25px 24px;
   flex: 1;
 }
 .copy h3 {
-  font-size: clamp(20px, 1.8vw, 28px);
+  font-size: clamp(18px, 1.55vw, 23px);
 }
 .copy p {
   color: var(--muted);
-  margin: 8px 0 18px;
-  font-size: 16px;
-  line-height: 2;
+  margin: 6px 0 14px;
+  font-size: 15px;
+  line-height: 1.9;
 }
 .copy > span {
   margin-top: auto;
@@ -42,7 +42,7 @@
 .cover {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1.85;
+  aspect-ratio: 1.95;
   background: var(--blush);
 }
 .cover img {
@@ -59,20 +59,20 @@
     gap: 16px;
   }
   .copy {
-    padding: 21px;
+    padding: 18px;
   }
   .copy p {
-    font-size: 15px;
+    font-size: 14px;
   }
 }
 @media (max-width: 760px) {
   .pair {
     grid-template-columns: 1fr;
-    gap: 22px;
-    max-width: 480px;
+    gap: 18px;
+    max-width: 460px;
     margin: auto;
   }
   .cover {
-    aspect-ratio: 1.65;
+    aspect-ratio: 1.78;
   }
 }

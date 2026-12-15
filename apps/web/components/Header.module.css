@@ -2,7 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 25;
-  padding: 10px 0;
+  padding: 8px 0;
   isolation: isolate;
 }
 .header:before {
@@ -20,11 +20,11 @@
     box-shadow 0.3s;
 }
 .header[data-float]:before {
-  inset: 8px max(2%, (100% - 1300px)/2);
+  inset: 6px max(2%, (100% - var(--content-width) - 52px) / 2);
   background: #fffffff5;
-  border-radius: 26px;
+  border-radius: 19px;
   box-shadow:
-    0 10px 36px #4823350d,
+    0 6px 24px #4823350b,
     0 1px 5px #48233509;
   border-color: #42213114;
 }
@@ -42,10 +42,10 @@
 }
 .bar {
   margin: auto;
-  min-height: 62px;
-  width: min(1240px, 89%);
+  min-height: 54px;
+  width: min(var(--content-width), 89%);
   justify-content: space-between;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   gap: 14px;
 }
@@ -53,7 +53,7 @@
   gap: clamp(2px, 0.55vw, 10px);
 }
 .actions {
-  gap: 23px;
+  gap: 18px;
 }
 .dropdown > button,
 .toggle {
@@ -63,8 +63,8 @@
 }
 .nav > a,
 .dropdown > button {
-  padding: 9px clamp(9px, 0.9vw, 15px);
-  border-radius: 24px;
+  padding: 8px clamp(8px, 0.84vw, 13px);
+  border-radius: 12px;
   line-height: 1.55;
   gap: 7px;
   transition:
@@ -95,23 +95,23 @@
   margin: auto;
   top: calc(100% - 2px);
   animation: open 0.18s ease-out;
-  width: min(1110px, 94%);
-  padding: 24px;
+  width: min(1030px, 94%);
+  padding: 19px;
   display: grid;
   grid-template-columns: 1fr 26%;
-  gap: 26px;
+  gap: 20px;
   border: 1px solid #39253017;
   box-shadow:
-    0 24px 54px #3719241a,
+    0 16px 40px #37192414,
     0 4px 12px #37192408;
-  border-radius: 25px;
+  border-radius: 19px;
   background: white;
-  max-height: calc(100dvh - 94px);
+  max-height: calc(100dvh - 80px);
   overflow: auto;
   overscroll-behavior: contain;
 }
 .panel[id='resources'] {
-  width: min(900px, 93%);
+  width: min(840px, 93%);
   grid-template-columns: 1fr 31%;
 }
 @media (min-width: 981px) {
@@ -139,31 +139,31 @@
 }
 .group > strong {
   display: block;
-  padding: 4px 10px 8px;
+  padding: 3px 8px 6px;
 }
 .item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border-radius: 17px;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 13px;
   transition:
     background 0.2s,
     color 0.2s;
 }
 .thumb {
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   object-fit: cover;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #f8efed;
   outline: 1px solid #4823350d;
   outline-offset: -1px;
   transition: transform 0.25s ease;
 }
 .item > span {
-  line-height: 1.65;
+  line-height: 1.55;
   font-weight: 700;
 }
 .item small {
@@ -185,7 +185,7 @@
   justify-content: space-between;
   border-top: 1px solid var(--line);
   margin: 5px 10px 0;
-  padding-top: 16px;
+  padding-top: 12px;
   gap: 12px;
 }
 .overview span {
@@ -206,15 +206,14 @@
 }
 .feature {
   background: #fcf8f6;
-  padding: 7px 7px 20px;
+  padding: 6px 6px 14px;
   display: flex;
   flex-direction: column;
-  border-radius: 17px;
+  border-radius: 13px;
   border: 1px solid #f0e5e3;
 }
 .feature > div {
-  height: 150px;
-  flex: 1 0 145px;
+  flex: 1 0 120px;
   overflow: hidden;
   border-radius: 11px;
   position: relative;
@@ -232,13 +231,13 @@
   transform: scale(1.05);
 }
 .feature > :not(div) {
-  margin-inline: 13px;
+  margin-inline: 11px;
 }
 .feature small {
-  margin-block: 14px 4px;
+  margin-block: 11px 3px;
 }
 .feature b {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.6;
 }
 .feature p {
@@ -246,7 +245,7 @@
   line-height: 1.8;
   font-weight: 400;
   color: var(--muted);
-  margin-block: 5px 14px;
+  margin-block: 4px 10px;
 }
 @keyframes open {
   from {
@@ -259,20 +258,19 @@
     content: '';
     position: absolute;
     inset-inline: 0;
-    top: 60px;
-    height: 20px;
+    top: calc(100% - 17px);
+    height: 17px;
   }
 }
 @media (min-width: 981px) and (max-width: 1130px) {
   .bar {
     width: 91%;
-    font-size: 14px;
   }
   .actions {
     gap: 12px;
   }
   .logo span {
-    font-size: 30px;
+    font-size: 28px;
   }
   .panel {
     padding: 18px;
@@ -280,11 +278,11 @@
   }
   .item {
     gap: 8px;
-    padding: 10px 6px;
+    padding: 8px 6px;
   }
   .thumb {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
 }
 @media (max-width: 980px) {
@@ -293,11 +291,11 @@
   }
   .header[data-float]:before {
     inset: 4px 1.5%;
-    border-radius: 19px;
+    border-radius: 16px;
   }
   .bar {
     justify-content: start;
-    min-height: 58px;
+    min-height: 50px;
     gap: 13px;
     width: 90%;
   }
@@ -307,8 +305,9 @@
   .toggle {
     display: flex;
     min-height: 44px;
-    padding-inline: 5px;
-    margin-inline-start: -5px;
+    min-width: 44px;
+    justify-content: center;
+    margin-inline-start: -10px;
   }
   .nav {
     display: none;
@@ -320,9 +319,9 @@
     inset-inline: 2.5%;
     background: #fff;
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-radius: 16px;
     box-shadow: 0 18px 38px #37192421;
-    max-height: calc(100dvh - 84px);
+    max-height: calc(100dvh - 74px);
     padding: 10px 14px;
     overflow: auto;
     overscroll-behavior: contain;
@@ -335,7 +334,7 @@
     width: 100%;
     justify-content: space-between;
     border-radius: 12px;
-    min-height: 49px;
+    min-height: 44px;
     padding-inline: 14px;
   }
   .nav > .mobileOnly {
@@ -360,8 +359,7 @@
     padding-bottom: 4px;
   }
   .item {
-    padding: 9px 10px;
-    font-size: 14px;
+    padding: 7px 8px;
   }
   .item > span {
     font-weight: 500;
@@ -370,29 +368,27 @@
     display: none;
   }
   .overview {
-    padding-block: 14px;
+    padding-block: 11px;
     border-bottom: 1px solid var(--line);
   }
 }
 @media (max-width: 760px) {
   .item {
-    padding: 7px;
-    gap: 8px;
+    padding: 6px;
+    gap: 7px;
   }
   .thumb {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+    width: 40px;
+    height: 40px;
   }
   .panel[id='products'] .item small {
     display: none;
   }
   .logo span {
-    font-size: 28px;
+    font-size: 25px;
   }
   .bar {
-    gap: 9px;
-    font-size: 14px;
+    gap: 6px;
   }
   .actions {
     gap: 14px;
@@ -402,9 +398,9 @@
   }
   .actions :global(.btn.small) {
     font-size: 14px;
-    min-height: 39px;
+    min-height: 40px;
     padding: 0 12px;
-    border-radius: 11px;
+    border-radius: var(--control-radius);
   }
   .actions :global(.btn) svg {
     display: none;
@@ -440,7 +436,7 @@
     gap: 4px;
   }
   .logo span {
-    font-size: 24px;
+    font-size: 23px;
   }
   .actions :global(.btn.small) {
     font-size: 13px;

@@ -1,15 +1,14 @@
 .backdrop {
   background: radial-gradient(ellipse at 29% 42%, #faeef1, transparent 58%);
-  padding: clamp(46px, 6vw, 92px) 0;
+  padding: clamp(36px, 5vw, 72px) 0;
 }
 .grid {
-  width: min(88%, 1060px);
+  width: min(88%, 980px);
   margin: 0 auto;
   display: grid;
-  column-gap: 9%;
+  column-gap: 8%;
   grid-template-columns: 1fr 1.08fr;
   grid-template-areas: 'intro form' 'information form';
-  grid-template-rows: 1fr 1fr;
   align-items: center;
 }
 .intro {
@@ -17,16 +16,16 @@
   align-self: end;
 }
 .intro h1 {
-  font-size: clamp(36px, 4.1vw, 56px);
+  font-size: clamp(30px, 3.25vw, 46px);
   letter-spacing: -0.04em;
   line-height: 1.55;
   font-weight: 840;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .intro p,
 .confirmed p {
-  font-size: 18px;
-  line-height: 2;
+  font-size: 16px;
+  line-height: 1.9;
   color: var(--muted);
 }
 .intro h1 span {
@@ -36,18 +35,18 @@
 .help {
   grid-area: information;
   align-self: start;
-  margin-top: 30px;
+  margin-top: 24px;
 }
 .grid .topics h2 {
-  font-size: 19px;
+  font-size: 17px;
   letter-spacing: normal;
 }
 .topics ul {
   display: grid;
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
-  gap: 15px;
+  gap: 12px;
 }
 .topics li,
 .help a,
@@ -55,24 +54,24 @@
 .check {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .topics li {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 .topics img,
 .help img {
-  width: clamp(44px, 5vw, 56px);
-  height: clamp(44px, 5vw, 56px);
+  width: clamp(40px, 4.5vw, 48px);
+  height: clamp(40px, 4.5vw, 48px);
   object-fit: cover;
   flex: none;
-  border-radius: 14px;
+  border-radius: 11px;
   background: var(--blush);
 }
 .help a {
   border-top: 1px solid var(--border);
-  padding: 16px 0;
+  padding: 12px 0;
   font-weight: 650;
   transition: color 0.2s;
 }
@@ -98,11 +97,11 @@
 .confirmed {
   grid-area: form;
   min-width: 0;
-  padding: clamp(26px, 3vw, 42px);
+  padding: clamp(22px, 2.5vw, 34px);
   background: white;
-  border-radius: 26px;
+  border-radius: var(--radius);
   border: 1px solid #ede6e9;
-  box-shadow: 0 12px 58px #4810230a;
+  box-shadow: 0 8px 36px #48102308;
   animation: enter 0.32s ease-out;
 }
 @keyframes enter {
@@ -118,30 +117,29 @@
 .form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 19px;
+  gap: 16px;
 }
 .form label[for],
 .times legend {
   display: block;
   padding: 0;
-  margin-bottom: 7px;
-  font-size: 15px;
+  margin-bottom: 5px;
+  font-size: 14px;
   font-weight: 600;
 }
 .form input:not([type='radio']),
 .form textarea {
   display: block;
   width: 100%;
-  padding: 11px 15px;
-  font-size: 16px;
-  min-height: 50px;
+  min-height: var(--control-height);
+  font-size: var(--field-font);
 }
 .form input[type='tel'] {
   letter-spacing: 1.1px;
 }
 .form textarea {
   resize: vertical;
-  min-height: 120px;
+  min-height: 110px;
 }
 .times {
   border: 0;
@@ -169,16 +167,19 @@
 .times span {
   display: grid;
   justify-items: center;
-  padding: 10px 0 8px;
+  padding: 8px 0 6px;
   font-size: 14px;
+  line-height: 1.55;
   font-weight: 600;
   border: 1px solid #ddd8dc;
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   transition:
     background 0.18s,
     border-color 0.18s;
 }
 .times svg {
+  width: 18px;
+  height: 18px;
   margin-bottom: 3px;
 }
 .times label:hover span {
@@ -197,27 +198,27 @@
   outline-offset: 2px;
 }
 .receipt {
-  margin-top: 18px;
+  margin-top: 14px;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 10px;
+  border-radius: var(--control-radius);
   color: var(--primary);
   background: var(--blush);
   font-size: 14px;
 }
 .button {
   justify-content: center;
-  margin-top: 5px;
+  margin-top: 2px;
   border: 0;
-  border-radius: 14px;
-  font-size: 16px;
+  border-radius: var(--control-radius);
+  font-size: 15px;
   color: white;
-  min-height: 54px;
-  padding: 12px 21px;
+  min-height: var(--control-height);
+  padding: 7px 18px;
   background: var(--primary);
   font-weight: 650;
   transition:
@@ -235,23 +236,23 @@
   text-align: center;
 }
 .grid .confirmed h2 {
-  font-size: 25px;
+  font-size: 22px;
   margin-bottom: 8px;
   outline: none;
 }
 .confirmed p {
-  font-size: 16px;
+  font-size: 15px;
 }
 .confirmed .button {
   width: fit-content;
-  margin: 26px auto 0;
+  margin: 20px auto 0;
 }
 .check {
-  margin: 0 auto 20px;
+  margin: 0 auto 16px;
   justify-content: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 20px;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
   background: #e8f7ef;
   color: #1b7650;
 }
@@ -262,38 +263,34 @@
     width: 90%;
   }
   .intro p {
-    font-size: 16px;
+    font-size: 15px;
   }
 }
 @media (max-width: 760px) {
   .grid {
-    width: min(90%, 515px);
+    width: min(90%, 480px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
     grid-template-areas: 'intro' 'form' 'information';
-    gap: 25px;
+    gap: 20px;
   }
   .backdrop {
-    padding: 32px 0;
+    padding: 26px 0;
   }
   .intro h1 {
-    font-size: 32px;
+    font-size: 28px;
     margin-bottom: 8px;
   }
   .form,
   .confirmed {
-    padding: 24px 20px;
-    border-radius: 21px;
+    padding: 20px 17px;
+    border-radius: 18px;
   }
   .form {
-    gap: 16px;
+    gap: 14px;
   }
   .topics,
   .help {
     margin-top: 0;
-  }
-  .topics li {
-    font-size: 14px;
   }
 }
 @media (max-width: 420px), (min-width: 761px) and (max-width: 860px) {
@@ -303,9 +300,8 @@
   .times span {
     grid-template-columns: auto auto;
     justify-content: center;
-    column-gap: 12px;
+    column-gap: 8px;
     place-items: center start;
-    line-height: 1.55;
     padding-block: 7px;
   }
   .times svg {
