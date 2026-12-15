@@ -1,10 +1,13 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { usePathname } from 'next/navigation'
+import { enableSiteScroll } from './siteScroll'
 
 export function Reveal() {
   const page = usePathname()
+  useLayoutEffect(enableSiteScroll, [page])
+
   useEffect(() => {
     function revealDetails(hash: string) {
       if (!hash) return

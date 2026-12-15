@@ -90,9 +90,9 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
         </div>
         <div className={s.foot}>
           <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
-          <a href="#top">
+          <Link href="#top" replace>
             بازگشت به بالا <ArrowUp size={16} />
-          </a>
+          </Link>
         </div>
       </div>
     </footer>
