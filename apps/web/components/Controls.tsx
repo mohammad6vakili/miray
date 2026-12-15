@@ -39,11 +39,13 @@ export function ToastHost() {
   useEffect(() => {
     let timer: number
     function notify(event: Event) {
+      window.clearTimeout(timer)
+      const { detail: message } = event as CustomEvent<string | null>
+      if (!message) return setAlert(null)
       setAlert({
-        message: (event as CustomEvent<string>).detail,
+        message,
         target: document.querySelector('dialog[open]') || document.body,
       })
-      window.clearTimeout(timer)
       timer = window.setTimeout(() => setAlert(null), 4600)
     }
     window.addEventListener(toastEvent, notify)

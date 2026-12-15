@@ -1,0 +1,236 @@
+.toolbar,
+.actions,
+.progress > div,
+.progress strong,
+.reset,
+.stage h2,
+.stage label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar,
+.progress > div {
+  justify-content: space-between;
+  gap: 20px;
+}
+.actions {
+  gap: 23px;
+}
+.progress {
+  flex: 1;
+  max-width: 430px;
+}
+.progress strong {
+  color: #16704f;
+}
+.progress span {
+  color: var(--primary);
+  font-weight: 500;
+}
+.track {
+  height: 7px;
+  margin-top: 10px;
+  background: #f3ecef;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.track div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.25s;
+}
+.actions button {
+  font-size: 15px;
+}
+.reset {
+  white-space: nowrap;
+  min-height: 44px;
+  border: none;
+  padding: 0;
+  background: none;
+  font-weight: 500;
+  color: var(--muted);
+}
+.reset:hover:enabled {
+  color: var(--primary);
+}
+.reset:disabled {
+  opacity: 0.7;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 40px);
+  margin: 34px 0 16px;
+}
+@media screen and (min-width: 941px) {
+  .stage {
+    display: grid;
+    grid-template-rows: auto repeat(4, 1fr);
+  }
+}
+.stages .stage h2 {
+  font-size: 19px;
+  letter-spacing: 0;
+  padding: 14px 18px;
+  background: #fff3e7;
+  color: #774627;
+  border-radius: 14px;
+}
+.stage:nth-child(2) h2 {
+  background: #eaf6f2;
+  color: #166056;
+}
+.stage:nth-child(3) h2 {
+  background: #f0eef9;
+  color: #504777;
+}
+.stage label {
+  position: relative;
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.9;
+  padding: 14px 3px;
+  gap: 12px;
+}
+.stage label + label {
+  border-top: 1px solid var(--border);
+}
+.stage input {
+  position: absolute;
+  scroll-margin-block: 120px;
+  opacity: 0;
+  width: 20px;
+  height: 20px;
+  margin: 4px 0 0;
+  padding: 0;
+  cursor: pointer;
+}
+.tick {
+  height: 20px;
+  width: 20px;
+  flex: none;
+  margin-top: 4px;
+  border: 1.5px solid #baadb3;
+  color: transparent;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.16s,
+    color 0.16s,
+    background-color 0.16s;
+}
+.stage label:hover .tick {
+  border-color: var(--primary);
+}
+.stage input:focus-visible + .tick {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.stage input:checked + .tick {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}
+.stage input:checked ~ span:last-child {
+  text-decoration: line-through;
+  text-decoration-color: #b6aab0;
+  color: var(--muted);
+}
+.note {
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  min-height: 1.8em;
+}
+@media (max-width: 940px) {
+  .stages {
+    grid-template-columns: 1fr;
+  }
+  .stage label {
+    padding: 12px 4px;
+  }
+}
+@media (max-width: 740px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress {
+    max-width: none;
+  }
+  .actions {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .actions button {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .actions button:last-child {
+    padding-inline: 12px;
+  }
+  .stages {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 365px) {
+  .actions button {
+    font-size: 13px;
+  }
+  .actions button:first-child svg {
+    display: none;
+  }
+}
+@media print {
+  .actions,
+  .note,
+  .progress .track,
+  .stage input {
+    display: none;
+  }
+  .toolbar {
+    display: block;
+  }
+  .progress {
+    max-width: none;
+  }
+  .progress > div {
+    justify-content: center;
+    font-size: 11pt;
+  }
+  .stages {
+    display: block;
+    margin: 0;
+  }
+  .stage {
+    break-inside: avoid;
+    margin-top: 6mm;
+  }
+  .stages .stage h2 {
+    color: #000;
+    font-size: 14pt;
+    padding: 2mm 0;
+    background: none;
+  }
+  .stage label {
+    font-size: 11pt;
+    padding: 2mm 0;
+  }
+  .stage .tick {
+    border-color: #000;
+    color: transparent;
+  }
+  .stage input:not(:checked) + .tick svg {
+    display: none;
+  }
+  .stage input:checked + .tick {
+    border-color: #000;
+    background: none;
+    color: #000;
+  }
+}

@@ -1,5 +1,5 @@
 import { PlanGuide } from '@/components/PlanGuide'
-import { Intro, Pricing, FAQ, Start } from '@/components/Sections'
+import { Intro, Pricing, FAQ } from '@/components/Sections'
 export const metadata = { title: 'تعرفه‌ها' }
 export default function Page() {
   return (
@@ -12,7 +12,6 @@ export default function Page() {
         <Pricing />
       </section>
       <FAQ />
-      <Start />
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { features } from '@/lib/content'
-import { Intro, Start } from '@/components/Sections'
+import { Workspace } from '@/components/Workspace'
+import { Intro } from '@/components/Sections'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 export const metadata = { title: 'امکانات' }
@@ -7,10 +8,15 @@ export default function Page() {
   return (
     <>
       <section className="wide">
-        <Intro title="امکانات میرای">
-          امروز می‌توانید سالن بسازید و اشتراک و دامنه را مدیریت کنید. با امکاناتی که در مراحل بعدی به پنل شما
-          اضافه می‌شوند، آشنا شوید.
-        </Intro>
+        <Intro title="امکانات میرای">با پنل مدیریت سالن شروع کنید و ببینید چه ابزارهایی در راه‌اند.</Intro>
+      </section>
+      <Workspace />
+      <section className="wide">
+        <div className="heading">
+          <span className="eyebrow">در حال ساخت</span>
+          <h2>ابزارهای آیندهٔ سالن شما</h2>
+          <p>هر ابزار را انتخاب کنید تا کاربردش را در یک روز کاری ببینید.</p>
+        </div>
         <div className="featureGrid">
           {features.map((f) => (
             <Link href={'/features/' + f.id} key={f.id}>
@@ -26,7 +32,6 @@ export default function Page() {
           ))}
         </div>
       </section>
-      <Start />
     </>
   )
 }

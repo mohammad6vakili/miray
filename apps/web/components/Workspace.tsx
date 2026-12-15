@@ -35,7 +35,8 @@ const steps = [
 ]
 export function Workspace() {
   const [current, setCurrent] = useState(0)
-  const Icon = steps[current].icon
+  const currentStep = Math.max(0, current)
+  const Icon = steps[currentStep].icon
   return (
     <section className="wide workspace" id="workspace" data-reveal>
       <div className="workspaceCopy">
@@ -44,7 +45,11 @@ export function Workspace() {
         <div className="steps">
           {steps.map(({ title, text, icon: Step, link, action }, i) => (
             <div key={title} className={i === current ? 'expanded' : ''}>
-              <button onClick={() => setCurrent(i)} aria-expanded={i === current} aria-controls={'step-' + i}>
+              <button
+                onClick={() => setCurrent(i === current ? -1 : i)}
+                aria-expanded={i === current}
+                aria-controls={'step-' + i}
+              >
                 <Step size={21} />
                 {title}
                 <ChevronDown size={18} />
@@ -69,25 +74,29 @@ export function Workspace() {
           height={747}
           alt="مدیر سالن در حال بررسی پنل میرای با موبایل"
         />
-        <div className="liveCard" key={current}>
-          <span>
-            <Icon size={22} />
-          </span>
-          <div>
-            <b>{['سالن زیبایی پرنیا', 'اشتراک حرفه‌ای', 'دامنهٔ اختصاصی', 'پاسخ جدید پشتیبانی'][current]}</b>
-            <small>
-              {
-                [
-                  'parnia.getmiray.ir',
-                  'اعتبار تا ۲۵ آبان ۱۴۰۶',
-                  'www.parnia.example',
-                  'راهنمای اتصال را برایتان فرستادیم.',
-                ][current]
-              }
-            </small>
+        {current >= 0 && (
+          <div className="liveCard" key={current}>
+            <span>
+              <Icon size={22} />
+            </span>
+            <div>
+              <b>
+                {['سالن زیبایی پرنیا', 'اشتراک حرفه‌ای', 'دامنهٔ اختصاصی', 'پاسخ جدید پشتیبانی'][currentStep]}
+              </b>
+              <small>
+                {
+                  [
+                    'parnia.getmiray.ir',
+                    'اعتبار تا ۲۵ آبان ۱۴۰۶',
+                    'www.parnia.example',
+                    'راهنمای اتصال را برایتان فرستادیم.',
+                  ][currentStep]
+                }
+              </small>
+            </div>
+            <i>{['فعال', '۶ ماهه', 'متصل', 'اکنون'][currentStep]}</i>
           </div>
-          <i>{['فعال', '۶ ماهه', 'متصل', 'اکنون'][current]}</i>
-        </div>
+        )}
       </div>
     </section>
   )

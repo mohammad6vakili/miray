@@ -18,10 +18,13 @@ corepack pnpm dev
 
 | مسیر محلی | کاربرد |
 | --- | --- |
-| [سایت میرای](http://localhost:3000) | معرفی محصول، تعرفه‌ها، امکانات، وبلاگ، راهنما، تماس و دمو |
+| [سایت میرای](http://localhost:3000) | معرفی محصول، تعرفه‌ها، امکانات، وبلاگ، راهنما، تماس و مشاوره |
+| [درخواست مشاوره](http://localhost:3000/consultation) | انتخاب زمان مناسب برای تماس تیم میرای و [پیگیری در پنل مدیریت](http://localhost:3000/admin?tab=consultations) |
+| [چک‌لیست روزانه](http://localhost:3000/resources/checklist) | ثبت پیشرفت روی همین مرورگر و چاپ فهرست بدون نیاز به حساب |
+| [متن‌های آمادهٔ پیام](http://localhost:3000/resources/messages) | شخصی‌سازی و کپی متن برای ارسال دستی به مشتری |
 | [ثبت‌نام](http://localhost:3000/register) | ساخت حساب و سالن با شمارهٔ موبایل |
 | [پنل سالن](http://localhost:3000/dashboard) | تغییر سالن، اطلاعات، حساب، اشتراک، دامنه و پشتیبانی |
-| [مدیریت میرای](http://localhost:3000/admin) | سالن‌ها، کاربران، تراکنش‌ها، دمو، دامنه و پیام‌ها |
+| [مدیریت میرای](http://localhost:3000/admin) | سالن‌ها، کاربران، تراکنش‌ها، مشاوره، دامنه و پیام‌ها |
 
 برای آزمایش، با شماره‌ای مانند `09120000001` وارد شوید و کد `1234` را بزنید. برای دیدن پنل مدیریت، در یک پنجرهٔ خصوصی با مقدار `MIRAY_ADMIN_PHONE` وارد شوید. اگر این تنظیم خالی باشد هیچ کاربری مدیر نیست. کد تستی و پرداخت شبیه‌سازی‌شده مخصوص توسعه‌اند و در حالت production غیرفعال می‌شوند.
 
@@ -48,4 +51,15 @@ corepack pnpm test
 corepack pnpm build
 ```
 
-تست‌ها با دیتابیس موقت، جداسازی داده‌ها در سطح سطر و مسیر کامل ورود، ساخت سالن، پرداخت تکراری، تغییر اشتراک، دامنه، دمو و پشتیبانی را بررسی می‌کنند.
+تست‌ها با دیتابیس موقت، جداسازی داده‌ها در سطح سطر و مسیر کامل ورود، ساخت سالن، پرداخت تکراری، تغییر اشتراک، دامنه، مشاوره و پشتیبانی را بررسی می‌کنند.
+
+## تصویر پذیرش سالن
+
+تصویر [پذیرش](apps/web/public/reception.webp) با ابزار داخلی ImageGen ساخته شده و در منوی منابع و پیش‌نمایش منشی هوشمند استفاده می‌شود.
+
+<details>
+<summary>متن ساخت تصویر</summary>
+
+Editorial photograph for Miray’s salon reception guide. A poised Iranian salon receptionist in her early 30s, dark hair loosely tied back, small gold hoop earrings and an elegant burgundy long-sleeve blouse. She is smiling during a phone call, holding one simple black telephone handset to her ear and glancing toward a cream desktop monitor in front of her. Waist-up environmental portrait at a sunlit pale travertine reception counter. The warm upscale Tehran hair salon behind her has softly blurred arched mirrors, muted light oak and dried flowers. Warm soft daylight, candid expression, natural skin texture, refined print magazine color grading, subtle film grain. Landscape 3:2, subject centered slightly to the right, face in upper middle, a little space above head, keep the desk in the lower quarter. No text, no signage, no watermarks, no graphics.
+
+</details>

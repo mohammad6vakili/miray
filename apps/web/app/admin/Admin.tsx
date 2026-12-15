@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Store,
   Users,
-  Video,
+  PhoneCall,
   WalletCards,
 } from 'lucide-react'
 import { api, ApiError, type AdminData } from '@/lib/api'
@@ -30,7 +30,7 @@ const views = [
   { key: 'salons', label: 'سالن‌ها', Icon: Store },
   { key: 'users', label: 'کاربران', Icon: Users },
   { key: 'payments', label: 'تراکنش‌ها', Icon: WalletCards },
-  { key: 'demos', label: 'درخواست‌های دمو', Icon: Video },
+  { key: 'consultations', label: 'درخواست‌های مشاوره', Icon: PhoneCall },
   { key: 'domains', label: 'دامنه‌ها', Icon: Globe },
   { key: 'tickets', label: 'پیام‌ها', Icon: MessagesSquare },
 ] as const
@@ -39,7 +39,8 @@ type View = RecordView | 'home'
 export function Admin() {
   const params = useSearchParams()
   const router = useRouter()
-  const page = views.find((view) => view.key === params.get('tab')) ?? views[0]
+  const tab = params.get('tab')
+  const page = views.find((view) => view.key === (tab === 'demos' ? 'consultations' : tab)) ?? views[0]
   const [data, setData] = useState<AdminData>()
   const [detail, setDetail] = useState<Detail>()
   const [issue, setIssue] = useState('')
@@ -144,7 +145,7 @@ export function Admin() {
   const pending: Partial<Record<View, number>> = {
     tickets: data.tickets.filter((t) => !t.reply).length,
     domains: data.salons.filter((s) => s.domainStatus === 'pending').length,
-    demos: data.demos.filter((d) => !d.done).length,
+    consultations: data.demos.filter((d) => !d.done).length,
   }
   const sections = views.map(({ key, label, Icon }) => (
     <Link

@@ -1,40 +1,106 @@
 'use client'
-
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import {
-  ChevronDown,
-  Menu,
-  X,
-  ArrowLeft,
-  BookOpen,
-  NotebookText,
-  CircleUserRound,
-  MessageCircle,
-  CalendarDays,
-  Compass,
-  type LucideIcon,
-} from 'lucide-react'
+import { ChevronDown, Menu, X, ArrowLeft, CircleUserRound, ArrowUpLeft } from 'lucide-react'
 import { Brand } from './Brand'
-import { features } from '@/lib/content'
+import { products, resources } from '@/lib/navigation'
 import { api, type Session } from '@/lib/api'
+import s from './Header.module.css'
 
-const resources: [string, string, LucideIcon][] = [
-  ['/docs', 'راهنمای استفاده', BookOpen],
-  ['/blog', 'مجلهٔ میرای', NotebookText],
-  ['/contact', 'تماس با ما', MessageCircle],
-  ['/demo', 'هماهنگی جلسهٔ دمو', CalendarDays],
-]
+const menus = {
+  products: {
+    title: 'امکانات',
+    groups: products,
+    feature: {
+      image: '/studio.webp',
+      label: 'پنل مدیریت میرای',
+      title: 'اولین سالن‌تان را بسازید',
+      text: 'اطلاعات سالن، اشتراک و دامنه را از یک جا مدیریت کنید.',
+      href: '/#workspace',
+      action: 'آشنایی با پنل',
+    },
+  },
+  resources: {
+    title: 'منابع',
+    groups: resources,
+    feature: {
+      image: '/reception.webp',
+      label: 'گفت‌وگو با میرای',
+      title: 'برای انتخاب به راهنمایی نیاز دارید؟',
+      text: 'در زمان دلخواهتان دربارهٔ نیازهای سالن صحبت کنیم.',
+      href: '/consultation',
+      action: 'درخواست مشاوره',
+    },
+  },
+}
+type MenuKey = keyof typeof menus
+
+function Panel({ id }: { id: MenuKey }) {
+  const { groups, feature } = menus[id]
+  return (
+    <div id={id} className={s.panel}>
+      <div className={s.columns} style={{ '--columns': groups.length } as React.CSSProperties}>
+        {groups.map((group) => (
+          <div className={s.group} key={group.title}>
+            <strong>{group.title}</strong>
+            {group.items.map(({ href, title, icon: Icon, note }) => (
+              <Link key={href} href={href} className={s.item}>
+                <Icon size={20} strokeWidth={1.7} aria-hidden />
+                <span>
+                  {title}
+                  <small>{note}</small>
+                </span>
+              </Link>
+            ))}
+          </div>
+        ))}
+        {id === 'products' && (
+          <div className={s.overview}>
+            <Link href="/features">
+              همهٔ امکانات میرای <ArrowLeft size={16} />
+            </Link>
+            <span>این ابزارها به‌تدریج به پنل اضافه می‌شوند.</span>
+          </div>
+        )}
+      </div>
+      <Link href={feature.href} className={s.feature}>
+        <div>
+          <img src={feature.image} alt="" />
+        </div>
+        <small>{feature.label}</small>
+        <b>{feature.title}</b>
+        <p>{feature.text}</p>
+        <span>
+          {feature.action} <ArrowUpLeft size={16} />
+        </span>
+      </Link>
+    </div>
+  )
+}
 
 export function Header({ signedIn }: { signedIn: boolean }) {
   const path = usePathname()
-  const [open, setOpen] = useState('')
+  const [open, setOpen] = useState<MenuKey | null>(null)
   const [mobile, setMobile] = useState(false)
   const [me, setMe] = useState<Session>()
   const root = useRef<HTMLElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
-  const toggles = useRef<Record<string, HTMLButtonElement | null>>({})
+  const toggles = useRef<Partial<Record<MenuKey, HTMLButtonElement | null>>>({})
+  const timer = useRef<number | undefined>(undefined)
+  const hoverOnly = useRef(false)
+  function clearTimer() {
+    window.clearTimeout(timer.current)
+  }
+  function closePanel() {
+    clearTimer()
+    hoverOnly.current = false
+    setOpen(null)
+  }
+  function close() {
+    closePanel()
+    setMobile(false)
+  }
   useEffect(() => {
     let active = true
     if (signedIn)
@@ -47,133 +113,151 @@ export function Header({ signedIn }: { signedIn: boolean }) {
       active = false
     }
   }, [signedIn])
-  function close() {
-    setOpen('')
-    setMobile(false)
-  }
   useEffect(close, [path])
   useEffect(() => {
-    function click(e: Event) {
+    if (mobile && open) toggles.current[open]?.scrollIntoView({ block: 'nearest' })
+  }, [open, mobile])
+  useEffect(() => {
+    const header = root.current!
+    function scroll() {
+      header.toggleAttribute('data-float', window.scrollY > 56)
+    }
+    const screen = matchMedia('(max-width: 980px)')
+    scroll()
+    window.addEventListener('scroll', scroll, { passive: true })
+    screen.addEventListener('change', close)
+    return () => {
+      clearTimer()
+      window.removeEventListener('scroll', scroll)
+      screen.removeEventListener('change', close)
+    }
+  }, [])
+  useEffect(() => {
+    if (!mobile && !open) return
+    function outside(e: Event) {
       if (!root.current?.contains(e.target as Node)) close()
     }
     function key(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
       if (open) {
         toggles.current[open]?.focus()
-        setOpen('')
+        closePanel()
       } else if (mobile) {
         menuToggle.current?.focus()
-        setMobile(false)
+        close()
       }
     }
-    document.addEventListener('pointerdown', click)
-    document.addEventListener('focusin', click)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
     document.addEventListener('keydown', key)
     return () => {
-      document.removeEventListener('pointerdown', click)
-      document.removeEventListener('focusin', click)
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
       document.removeEventListener('keydown', key)
     }
   }, [open, mobile])
-  function toggle(id: string, title: string) {
+
+  function dropdown(id: MenuKey) {
+    const expanded = open === id
+    function enter(e: PointerEvent) {
+      if (mobile || e.pointerType !== 'mouse') return
+      clearTimer()
+      if (!expanded)
+        timer.current = window.setTimeout(
+          () => {
+            hoverOnly.current = true
+            setOpen(id)
+          },
+          open ? 65 : 130,
+        )
+    }
     return (
-      <button
-        ref={(el) => {
-          toggles.current[id] = el
+      <div
+        className={s.dropdown}
+        onPointerEnter={enter}
+        onPointerLeave={(e) => {
+          if (mobile || e.pointerType !== 'mouse') return
+          clearTimer()
+          if (open) timer.current = window.setTimeout(closePanel, 200)
         }}
-        onClick={() => setOpen(open === id ? '' : id)}
-        aria-expanded={open === id}
-        aria-controls={open === id ? id : undefined}
+        onBlur={(e) => {
+          if (!mobile && expanded && !e.currentTarget.contains(e.relatedTarget)) closePanel()
+        }}
       >
+        <button
+          ref={(el) => {
+            toggles.current[id] = el
+          }}
+          onClick={(e) => {
+            clearTimer()
+            if (expanded && !(hoverOnly.current && e.detail > 0)) closePanel()
+            else {
+              hoverOnly.current = false
+              setOpen(id)
+            }
+          }}
+          aria-expanded={expanded}
+          aria-controls={expanded ? id : undefined}
+        >
+          {menus[id].title} <ChevronDown size={15} />
+        </button>
+        {expanded && <Panel id={id} />}
+      </div>
+    )
+  }
+  function link(href: string, title: string) {
+    return (
+      <Link href={href} aria-current={path === href ? 'page' : undefined}>
         {title}
-        <ChevronDown size={15} />
-      </button>
+      </Link>
     )
   }
   return (
     <header
       ref={root}
-      className="topbar"
+      className={s.header}
       onClick={(e) => {
         if ((e.target as Element).closest('a')) close()
       }}
     >
-      <div className="wide bar">
+      <div className={s.bar}>
         <button
-          className="navToggle"
+          className={s.toggle}
           aria-expanded={mobile}
+          aria-controls="primary-nav"
           aria-label={mobile ? 'بستن فهرست' : 'نمایش فهرست'}
           ref={menuToggle}
           onClick={() => {
-            setOpen('')
+            closePanel()
             setMobile(!mobile)
           }}
         >
           {mobile ? <X /> : <Menu />}
         </button>
-        <Link href="/" aria-label="میرای، صفحهٔ اصلی" className="barLogo">
+        <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.logo}>
           <Brand />
         </Link>
-        <nav aria-label="فهرست اصلی" className={mobile ? 'nav active' : 'nav'}>
-          <div className="dropdown">
-            {toggle('products', 'امکانات')}
-            {open === 'products' && (
-              <div id="products" className="dropdownBox mega">
-                <div className="megaInside">
-                  <Link href="/features" className="overviewLink">
-                    <Compass size={23} />
-                    <b>آشنایی با امکانات میرای</b>
-                    <ArrowLeft size={17} />
-                  </Link>
-                  {features.map((f) => (
-                    <Link className="menuItem" key={f.id} href={'/features/' + f.id}>
-                      <f.icon size={19} />
-                      {f.title}
-                    </Link>
-                  ))}
-                </div>
-                <Link href="/#workspace" className="megaAside">
-                  <img src="/studio.webp" alt="" />
-                  <span>
-                    پنل مدیریت سالن را ببینید <ArrowLeft size={16} />
-                  </span>
-                </Link>
-              </div>
-            )}
-          </div>
-          <Link href="/pricing" aria-current={path === '/pricing' ? 'page' : undefined}>
-            تعرفه‌ها
-          </Link>
-          <div className="dropdown">
-            {toggle('resources', 'منابع')}
-            {open === 'resources' && (
-              <div className="dropdownBox" id="resources">
-                {resources.map(([href, title, Icon]) => (
-                  <Link href={href} key={href} className="menuItem">
-                    <Icon size={18} />
-                    {title}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          <Link href="/about" aria-current={path === '/about' ? 'page' : undefined}>
-            درباره ما
-          </Link>
-          <Link href="/contact" aria-current={path === '/contact' ? 'page' : undefined}>
-            تماس با ما
+        <nav id="primary-nav" aria-label="فهرست اصلی" className={s.nav} data-open={mobile}>
+          {dropdown('products')}
+          {link('/#roles', 'راهکارها')}
+          {link('/pricing', 'تعرفه‌ها')}
+          {dropdown('resources')}
+          {link('/about', 'درباره ما')}
+          {link('/contact', 'تماس با ما')}
+          <Link className={s.mobileOnly} href="/consultation">
+            درخواست مشاوره <ArrowLeft size={16} />
           </Link>
           {me?.user.isAdmin && (
-            <Link className="mobileOnly" href="/admin">
+            <Link className={s.mobileOnly} href="/admin">
               مدیریت میرای
             </Link>
           )}
         </nav>
-        <div className="headerActions">
+        <div className={s.actions}>
           {me ? (
             <>
               {me.user.isAdmin && (
-                <Link href="/admin" className="desktopOnly">
+                <Link href="/admin" className={s.desktopOnly}>
                   مدیریت میرای
                 </Link>
               )}

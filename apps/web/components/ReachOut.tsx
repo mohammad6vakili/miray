@@ -4,43 +4,60 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowUpLeft,
-  CalendarDays,
+  Building2,
   Check,
   Clock3,
   Headphones,
   NotebookText,
-  Video,
+  Globe2,
+  PhoneCall,
+  Store,
+  Sunrise,
+  Sun,
+  Sunset,
 } from 'lucide-react'
 import Link from 'next/link'
-import { api, englishDigits } from '@/lib/api'
-import { FieldError, Select, validation } from '@/components/Controls'
+import { api, dismissToast, englishDigits } from '@/lib/api'
+import { FieldError, validation } from '@/components/Controls'
 import s from './ReachOut.module.css'
 
-const times = ['هر زمان در ساعت کاری', 'صبح، ۹ تا ۱۲', 'ظهر، ۱۲ تا ۱۵', 'عصر، ۱۵ تا ۱۸'].map((label) => ({
-  label,
-  value: label,
-}))
+const times = [
+  { title: 'هر زمان', range: 'ساعت کاری', value: 'هر زمان در ساعت کاری', icon: Clock3 },
+  { title: 'صبح', range: '۹ تا ۱۲', value: 'صبح، ۹ تا ۱۲', icon: Sunrise },
+  { title: 'ظهر', range: '۱۲ تا ۱۵', value: 'ظهر، ۱۲ تا ۱۵', icon: Sun },
+  { title: 'عصر', range: '۱۵ تا ۱۸', value: 'عصر، ۱۵ تا ۱۸', icon: Sunset },
+]
 
-function Information({ demo }: { demo: boolean }) {
-  if (demo)
+function Information({ consultation }: { consultation: boolean }) {
+  if (consultation)
     return (
-      <ul className={s.steps}>
-        <li>
-          <Clock3 size={20} aria-hidden />
-          زمان مناسب تماس را انتخاب می‌کنید.
-        </li>
-        <li>
-          <CalendarDays size={20} aria-hidden />
-          با شما برای تعیین وقت جلسه هماهنگ می‌کنیم.
-        </li>
-        <li>
-          <Video size={20} aria-hidden />
-          پنل را با هم می‌بینیم و به سؤال‌هایتان پاسخ می‌دهیم.
-        </li>
-      </ul>
+      <div className={s.topics}>
+        <h2>چه سؤال‌هایی می‌توانید بپرسید؟</h2>
+        <ul>
+          <li>
+            <Building2 size={20} aria-hidden />
+            با این تعداد شعبه و همکار، کدام اشتراک مناسب من است؟
+          </li>
+          <li>
+            <Store size={20} aria-hidden />
+            برای راه‌اندازی پنل سالن از کجا شروع کنم؟
+          </li>
+          <li>
+            <Globe2 size={20} aria-hidden />
+            چطور دامنهٔ فعلی سالن را به میرای وصل کنم؟
+          </li>
+        </ul>
+      </div>
     )
   return (
     <div className={s.help}>
+      <Link href="/consultation">
+        <PhoneCall size={22} aria-hidden />
+        <span>
+          درخواست مشاوره<small>راهنمایی تلفنی برای انتخاب اشتراک</small>
+        </span>
+        <ArrowUpLeft size={18} aria-hidden />
+      </Link>
       <Link href="/dashboard/support">
         <Headphones size={22} aria-hidden />
         <span>
@@ -59,7 +76,7 @@ function Information({ demo }: { demo: boolean }) {
   )
 }
 
-export function ReachOut({ demo = false }: { demo?: boolean }) {
+export function ReachOut({ consultation = false }: { consultation?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [done, setDone] = useState(false)
@@ -72,11 +89,13 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
   const errors = {
     name: validation.required(name, 'نام و نام خانوادگی', 2),
     phone: validation.phone(phone),
-    message: demo ? '' : validation.required(message, 'متن پیام'),
+    message: consultation ? '' : validation.required(message, 'متن پیام'),
   }
 
   useEffect(() => {
-    if (done) confirmation.current?.focus()
+    if (!done) return
+    confirmation.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0 })
   }, [done])
 
   function validity(key: keyof typeof errors) {
@@ -90,6 +109,7 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    if (attempted) dismissToast()
     setAttempted(true)
     const first = Object.keys(errors).find((key) => errors[key as keyof typeof errors])
     if (first) {
@@ -98,7 +118,7 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
     }
     setBusy(true)
     try {
-      if (demo) await api('/demos', 'POST', { name, phone, salonName, time })
+      if (consultation) await api('/demos', 'POST', { name, phone, salonName, time })
       else await api('/contact', 'POST', { name, phone, message })
       setDone(true)
     } catch {
@@ -112,31 +132,54 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
     <section className={s.backdrop}>
       <div className={s.grid}>
         <div className={s.intro}>
-          <h1>{demo ? 'درخواست دمو' : 'تماس با ما'}</h1>
-          <p>
-            {demo
-              ? 'در یک جلسهٔ رایگان، میرای را از نزدیک ببینید و دربارهٔ نیازهای سالن خودتان با ما صحبت کنید.'
-              : 'سؤال یا پیشنهادی برای تیم میرای دارید؟ پیامتان را بنویسید و شماره‌ای بگذارید که بتوانیم با شما تماس بگیریم.'}
-          </p>
+          <h1>
+            {consultation ? (
+              <>
+                درخواست <span>مشاوره</span>
+              </>
+            ) : (
+              'تماس با ما'
+            )}
+          </h1>
+          {done ? (
+            <p>
+              {consultation
+                ? 'پیش از تماس، تعداد اعضای تیم و شعبه‌ها را یادداشت کنید تا انتخاب اشتراک راحت‌تر شود.'
+                : 'اگر برای سالن خود راهنمایی می‌خواهید، می‌توانید از پشتیبانی داخل پنل هم کمک بگیرید.'}
+            </p>
+          ) : (
+            <p>
+              {consultation
+                ? 'شماره و زمان مناسب تماس را وارد کنید تا برای مشاورهٔ رایگان با شما تماس بگیریم.'
+                : 'سؤال یا پیشنهادی دارید؟ پیام و شمارهٔ تماس خود را برای تیم میرای بفرستید.'}
+            </p>
+          )}
         </div>
-        <Information demo={demo} />
+        <Information consultation={consultation} />
         {done ? (
           <section className={s.confirmed}>
             <span className={s.check}>
               <Check size={30} aria-hidden />
             </span>
             <h2 tabIndex={-1} ref={confirmation}>
-              {demo ? 'درخواست شما ثبت شد' : 'پیام شما ثبت شد'}
+              {consultation ? 'درخواست مشاوره ثبت شد' : 'پیام شما ثبت شد'}
             </h2>
             <p>
-              {demo ? (
+              {consultation ? (
                 <>
-                  برای هماهنگی جلسه با شمارهٔ <bdi dir="ltr">{phone}</bdi> تماس می‌گیریم.
+                  تیم میرای برای مشاوره با شمارهٔ <bdi dir="ltr">{phone}</bdi> تماس می‌گیرد.
                 </>
               ) : (
                 'ممنون که برای ما نوشتید. تیم میرای پیام شما را بررسی می‌کند.'
               )}
             </p>
+            {consultation && (
+              <div className={s.receipt}>
+                <Clock3 size={18} aria-hidden />
+                زمان ترجیحی تماس
+                <b>{time}</b>
+              </div>
+            )}
             <Link className={s.button} href="/">
               بازگشت به خانه <ArrowLeft size={18} aria-hidden />
             </Link>
@@ -176,7 +219,7 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
               />
               <FieldError message={attempted ? errors.phone : ''} id="phone-error" />
             </div>
-            {demo ? (
+            {consultation ? (
               <>
                 <div>
                   <label htmlFor="salonName">
@@ -192,17 +235,29 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
                     onChange={(event) => setSalonName(event.target.value)}
                   />
                 </div>
-                <div>
-                  <span className={s.caption}>زمان مناسب تماس</span>
-                  <Select
-                    label="زمان مناسب تماس"
-                    value={time}
-                    onChange={setTime}
-                    options={times}
-                    name="time"
-                    disabled={busy}
-                  />
-                </div>
+                <fieldset className={s.times} disabled={busy}>
+                  <legend>
+                    زمان ترجیحی تماس <small>(به وقت ایران)</small>
+                  </legend>
+                  <div>
+                    {times.map(({ value, title, range, icon: Icon }) => (
+                      <label key={value}>
+                        <input
+                          type="radio"
+                          name="time"
+                          value={value}
+                          checked={value === time}
+                          onChange={() => setTime(value)}
+                        />
+                        <span>
+                          <Icon size={20} aria-hidden />
+                          {title}
+                          <small>{range}</small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               </>
             ) : (
               <div>
@@ -222,7 +277,7 @@ export function ReachOut({ demo = false }: { demo?: boolean }) {
               </div>
             )}
             <button disabled={busy} type="submit" className={s.button}>
-              {busy ? 'در حال ارسال…' : demo ? 'ثبت درخواست دمو' : 'ارسال پیام'}
+              {busy ? 'در حال ارسال…' : consultation ? 'ثبت درخواست مشاوره' : 'ارسال پیام'}
               <ArrowLeft size={18} aria-hidden />
             </button>
           </form>

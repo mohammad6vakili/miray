@@ -17,7 +17,7 @@ export function PlanGuide() {
       (domain === 'no' || p.id !== 'base'),
   )!
   return (
-    <details className="guide">
+    <details className="guide" id="guide">
       <summary>
         <SlidersHorizontal size={18} />
         کدام اشتراک برای سالن من مناسب است؟

@@ -87,8 +87,8 @@
 }
 .nav a,
 .account > * {
-  gap: 12px;
-  padding: 10px 13px;
+  gap: 8px;
+  padding: 10px;
   color: #585260;
   border: 0;
   background: transparent;
@@ -701,7 +701,7 @@
 }
 @media (max-width: 1140px) {
   .shell {
-    grid-template-columns: 212px minmax(0, 1fr);
+    grid-template-columns: 228px minmax(0, 1fr);
   }
   .aside {
     padding-inline: 10px;

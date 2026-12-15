@@ -91,20 +91,6 @@ export function Intro({ title, children }: { title: string; children: React.Reac
     </div>
   )
 }
-export function Start() {
-  return (
-    <div className="start wide" data-reveal>
-      <div>
-        <h2>یک جلسه برای سالن شما</h2>
-        <p>با تیم میرای دربارهٔ نیازهای سالن صحبت کنید و پنل را از نزدیک ببینید.</p>
-      </div>
-      <Link href="/demo" className="btn">
-        درخواست دمو <ArrowLeft size={19} />
-      </Link>
-    </div>
-  )
-}
-
 export function Magazine() {
   return (
     <div className="magazine">

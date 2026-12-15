@@ -274,18 +274,18 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       )
   }
 
-  if (type === 'demos') {
-    const d = data.demos.find((demo) => demo.id === id)
+  if (type === 'consultations') {
+    const d = data.demos.find((request) => request.id === id)
     if (d)
       return show(
-        'درخواست دمو',
+        'درخواست مشاوره',
         <>
           <Details
             rows={[
               ['نام', d.name],
               ['موبایل', mobile(d.phone)],
               ['سالن', d.salonName],
-              ['زمان تماس', d.time],
+              ['زمان ترجیحی تماس', d.time],
               ['تاریخ درخواست', date(d.createdAt)],
             ]}
           />

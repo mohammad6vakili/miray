@@ -8,13 +8,13 @@ import {
   MessagesSquare,
   Store,
   Users,
-  Video,
+  PhoneCall,
 } from 'lucide-react'
 import { plans, type AdminData, type Salon, type User } from '@/lib/api'
 import { Badge, Table, Toolbar, date, normalize, number, type Row } from './ui'
 import styles from './admin.module.css'
 
-export type RecordView = 'salons' | 'payments' | 'users' | 'domains' | 'demos' | 'tickets'
+export type RecordView = 'salons' | 'payments' | 'users' | 'domains' | 'consultations' | 'tickets'
 export type Detail = { type: RecordView; id: string }
 type Props = { data: AdminData; open: (detail: Detail) => void }
 type Item = Row & { status: string; terms: string }
@@ -65,9 +65,9 @@ export function Overview({ data, open }: Props) {
   ]
   const queue = [
     {
-      title: 'درخواست دمو',
-      Icon: Video,
-      key: 'demos',
+      title: 'درخواست مشاوره',
+      Icon: PhoneCall,
+      key: 'consultations',
       filter: 'پیگیری نشده',
       amount: data.demos.filter((d) => !d.done).length,
     },
@@ -220,9 +220,9 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
           }
         }),
       }
-    case 'demos':
+    case 'consultations':
       return {
-        headings: ['درخواست‌کننده', 'سالن', 'زمان مناسب تماس', 'تاریخ', 'وضعیت'],
+        headings: ['درخواست‌کننده', 'سالن', 'زمان ترجیحی تماس', 'تاریخ', 'وضعیت'],
         placeholder: 'نام، سالن یا شماره موبایل',
         filters: ['پیگیری نشده', 'پیگیری شده'],
         items: data.demos.map((d) => {

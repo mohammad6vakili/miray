@@ -6,6 +6,9 @@ export function toast(message: string) {
     window.dispatchEvent(new CustomEvent(toastEvent, { detail: message }))
   }
 }
+export function dismissToast() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(toastEvent))
+}
 
 export class ApiError extends Error {
   constructor(

@@ -1,0 +1,118 @@
+.topics,
+.fields,
+.previews {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 18px;
+}
+.topics {
+  background: #f7f5f6;
+  padding: 5px;
+  border-radius: 17px;
+  gap: 5px;
+}
+.topics button {
+  padding: 8px;
+  min-height: 47px;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: none;
+  background: none;
+  border-radius: 13px;
+  transition:
+    color 0.18s,
+    background 0.18s;
+}
+.topics button:hover {
+  color: var(--primary);
+}
+.topics button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--primary);
+  box-shadow: 0 2px 6px #9c004120;
+}
+.fields {
+  margin-top: clamp(20px, 2.4vw, 32px);
+}
+.fields label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.fields input {
+  width: 100%;
+  scroll-margin-block: 120px;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 11px 0 24px;
+}
+.card {
+  padding: clamp(18px, 2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 19px;
+  background: #f6f5fb;
+  color: #3a3459;
+}
+.card + .card {
+  background: #fdf2ef;
+  color: #723b3a;
+}
+.previews .card h2 {
+  font-size: 19px;
+  letter-spacing: normal;
+}
+.card p {
+  margin: 13px 0 21px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  line-height: 1.94;
+  user-select: text;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+.actions button {
+  font-size: 14px;
+}
+.actions small {
+  flex: 1 1 175px;
+}
+@media (max-width: 760px) {
+  .topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .fields,
+  .previews {
+    grid-auto-flow: row;
+    gap: 14px;
+  }
+  .topics button {
+    font-size: 14px;
+    padding: 4px;
+    gap: 6px;
+  }
+  .topics svg {
+    width: 17px;
+  }
+}
+@media (max-width: 390px) {
+  .topics svg {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Intro } from '@/components/Sections'
+import { Toolkit } from '@/components/Toolkit'
 import { Plus } from 'lucide-react'
 export const metadata = { title: 'راهنمای استفاده' }
 const guides = [
@@ -42,25 +43,28 @@ const guides = [
 ]
 export default function Docs() {
   return (
-    <section className="wide">
-      <Intro title="راهنمای استفاده از میرای">
-        از ساخت سالن تا تمدید اشتراک، پاسخ هر سؤال را از فهرست زیر پیدا کنید.
-      </Intro>
-      <div className="faq article" style={{ display: 'block' }}>
-        {guides.map(([title, text, url, label], i) => (
-          <details key={title} id={i === 4 ? 'domains' : undefined} open={i === 4}>
-            <summary>
-              {title}
-              <Plus size={19} />
-            </summary>
-            <p>
-              {text}
-              <br />
-              <Link href={url}>{label}</Link>
-            </p>
-          </details>
-        ))}
-      </div>
-    </section>
+    <>
+      <section className="wide">
+        <Intro title="راهنمای استفاده از میرای">
+          از ساخت سالن تا تمدید اشتراک، پاسخ هر سؤال را از فهرست زیر پیدا کنید.
+        </Intro>
+        <div className="faq article" style={{ display: 'block' }}>
+          {guides.map(([title, text, url, label], i) => (
+            <details key={title} id={i === 4 ? 'domains' : undefined} open={i === 0}>
+              <summary>
+                {title}
+                <Plus size={19} />
+              </summary>
+              <p>
+                {text}
+                <br />
+                <Link href={url}>{label}</Link>
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <Toolkit />
+    </>
   )
 }

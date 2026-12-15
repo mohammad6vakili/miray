@@ -1,0 +1,100 @@
+import Link from 'next/link'
+import { ArrowLeft, ArrowUp, PhoneCall, Headphones } from 'lucide-react'
+import { Brand } from './Brand'
+import { Strands } from './Strands'
+import { features } from '@/lib/content'
+import { resources } from '@/lib/navigation'
+import s from './Footer.module.css'
+
+const columns = [
+  {
+    title: 'امکانات سالن',
+    links: ['booking', 'staff', 'crm', 'finance', 'inventory', 'assistant'].map(featureLink),
+  },
+  {
+    title: 'رشد و فروش',
+    links: ['site', 'shop', 'academy', 'marketing', 'notifications']
+      .map(featureLink)
+      .concat([['/features', 'همهٔ امکانات']]),
+  },
+  {
+    title: 'منابع',
+    links: [
+      ...resources[0].items.map((item) => [item.href, item.title]),
+      ['/docs', 'راهنمای استفاده'],
+      ['/#questions', 'پرسش‌های متداول'],
+    ],
+  },
+  {
+    title: 'میرای',
+    links: [
+      ['/about', 'دربارهٔ میرای'],
+      ['/#roles', 'راهکارهای سالن'],
+      ['/#workspace', 'آشنایی با پنل'],
+      ['/pricing', 'تعرفه‌ها'],
+      ['/consultation', 'درخواست مشاوره'],
+      ['/contact', 'تماس با ما'],
+    ],
+  },
+]
+
+function featureLink(id: string) {
+  return ['/features/' + id, features.find((feature) => feature.id === id)!.title]
+}
+
+export function Footer({ signedIn }: { signedIn: boolean }) {
+  return (
+    <footer className={s.footer}>
+      <div className={s.outro}>
+        <Strands className={s.strands} />
+        <div className={'wide ' + s.wrap}>
+          <h2>
+            وقت بیشتری برای <em>زیبایی</em>
+          </h2>
+          <p>با یک شماره موبایل، پنل سالن‌تان را بسازید.</p>
+          <div className={s.buttons}>
+            <Link className="btn" href={signedIn ? '/dashboard' : '/register'}>
+              {signedIn ? 'ورود به پنل' : 'شروع رایگان'}
+              <ArrowLeft size={18} />
+            </Link>
+            <Link className="btn" href="/consultation">
+              <PhoneCall size={17} />
+              درخواست مشاوره
+            </Link>
+          </div>
+        </div>
+      </div>
+      <div className="wide">
+        <div className={s.grid}>
+          <div className={s.company}>
+            <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.mark}>
+              <Brand />
+            </Link>
+            <p>میرای برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
+            <Link href="/dashboard/support" className={s.support}>
+              <Headphones size={18} />
+              پشتیبانی سالن
+              <ArrowLeft size={15} />
+            </Link>
+          </div>
+          {columns.map(({ title, links }) => (
+            <div className={s.column} key={title}>
+              <strong>{title}</strong>
+              {links.map(([href, label]) => (
+                <Link key={href} href={href}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className={s.foot}>
+          <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
+          <a href="#top">
+            بازگشت به بالا <ArrowUp size={16} />
+          </a>
+        </div>
+      </div>
+    </footer>
+  )
+}

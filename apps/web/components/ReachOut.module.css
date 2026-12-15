@@ -29,17 +29,27 @@
   line-height: 2;
   color: var(--muted);
 }
-.steps,
+.intro h1 span {
+  color: var(--primary);
+}
+.topics,
 .help {
   grid-area: information;
   align-self: start;
+  margin-top: 30px;
+}
+.grid .topics h2 {
+  font-size: 19px;
+  letter-spacing: normal;
+}
+.topics ul {
   display: grid;
-  margin: 30px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
   gap: 15px;
 }
-.steps li,
+.topics li,
 .help a,
 .button,
 .check {
@@ -47,25 +57,22 @@
   align-items: center;
   gap: 12px;
 }
-.steps li {
+.topics li {
   font-size: 15px;
-  font-weight: 510;
+  font-weight: 500;
 }
-.steps svg,
+.topics svg,
 .help svg {
   flex: none;
   color: var(--primary);
 }
-.steps svg,
+.topics svg,
 .help svg:first-child {
   width: 38px;
   height: 38px;
   border-radius: 12px;
   padding: 9px;
   background: #fbf0f3;
-}
-.help {
-  gap: 0;
 }
 .help a {
   border-top: 1px solid var(--border);
@@ -115,24 +122,21 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 19px;
 }
-.form label,
-.caption {
+.form label[for],
+.times legend {
   display: block;
+  padding: 0;
   margin-bottom: 7px;
   font-size: 15px;
   font-weight: 600;
 }
-.form input:not([type='hidden']),
-.form textarea,
-.form [role='combobox'] {
+.form input:not([type='radio']),
+.form textarea {
   display: block;
   width: 100%;
   padding: 11px 15px;
   font-size: 16px;
   min-height: 50px;
-}
-.form [role='combobox'] {
-  display: flex;
 }
 .form input[type='tel'] {
   letter-spacing: 1.1px;
@@ -140,6 +144,72 @@
 .form textarea {
   resize: vertical;
   min-height: 120px;
+}
+.times {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.times > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.times label {
+  position: relative;
+}
+.times input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.times span {
+  display: grid;
+  justify-items: center;
+  padding: 10px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid #ddd8dc;
+  border-radius: 12px;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.times svg {
+  margin-bottom: 3px;
+}
+.times label:hover span {
+  border-color: var(--primary);
+}
+.times input:checked + span {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--blush);
+}
+.times input:checked + span small {
+  color: inherit;
+}
+.times input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.receipt {
+  margin-top: 18px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--primary);
+  background: var(--blush);
+  font-size: 14px;
 }
 .button {
   justify-content: center;
@@ -220,11 +290,28 @@
   .form {
     gap: 16px;
   }
-  .steps,
+  .topics,
   .help {
     margin-top: 0;
   }
-  .steps li {
+  .topics li {
     font-size: 14px;
+  }
+}
+@media (max-width: 420px), (min-width: 761px) and (max-width: 860px) {
+  .times > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .times span {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    column-gap: 12px;
+    place-items: center start;
+    line-height: 1.55;
+    padding-block: 7px;
+  }
+  .times svg {
+    grid-row: span 2;
+    margin-bottom: 0;
   }
 }

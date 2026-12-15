@@ -1,5 +1,5 @@
-import { ReachOut } from '@/components/ReachOut'
-export const metadata = { title: 'درخواست دمو' }
+import { permanentRedirect } from 'next/navigation'
+
 export default function Page() {
-  return <ReachOut demo />
+  permanentRedirect('/consultation')
 }

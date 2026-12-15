@@ -1,9 +1,14 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Video } from 'lucide-react'
-import { Pricing, FAQ, Start, Magazine } from '@/components/Sections'
+import { ArrowLeft, PhoneCall } from 'lucide-react'
+import { Pricing, FAQ, Magazine } from '@/components/Sections'
 import { SalonShowcase } from '@/components/SalonShowcase'
+import { Strands } from '@/components/Strands'
+import { Roles } from '@/components/Roles'
+import { CallPreview } from '@/components/CallPreview'
+import { Toolkit } from '@/components/Toolkit'
+import { PlanGuide } from '@/components/PlanGuide'
 import { Workspace } from '@/components/Workspace'
 import { FeaturePreview } from '@/components/FeaturePreview'
 
@@ -27,7 +32,12 @@ export default async function Home() {
   return (
     <>
       <section className="hero">
+        <Strands className="heroStrands" />
         <div className="pitch">
+          <Link className="news" href="#free-resources">
+            <span>تازه</span>ابزارهای رایگان برای تیم سالن
+            <ArrowLeft size={15} />
+          </Link>
           <h1>
             مدیریت سالن زیبایی، <span>ساده‌تر از همیشه</span>
           </h1>
@@ -37,24 +47,28 @@ export default async function Home() {
               شروع رایگان
               <ArrowLeft size={19} />
             </Link>
-            <Link href="/demo" className="btn outline">
-              <Video size={20} />
-              درخواست دمو
+            <Link href="/consultation" className="btn outline">
+              <PhoneCall size={20} />
+              درخواست مشاوره
             </Link>
           </div>
         </div>
         <SalonShowcase />
       </section>
+      <Roles />
       <Workspace />
       <FeaturePreview />
+      <CallPreview />
       <section className="wide block" data-reveal>
         <div className="heading">
           <span className="eyebrow">تعرفه‌ها</span>
           <h2>اشتراک مناسب سالن شما</h2>
           <p>از یک تیم کوچک تا چند شعبه، متناسب با اندازهٔ سالن‌تان انتخاب کنید.</p>
         </div>
+        <PlanGuide />
         <Pricing />
       </section>
+      <Toolkit />
       <section className="wide block" data-reveal>
         <div className="rowHeading">
           <h2>از مجلهٔ میرای</h2>
@@ -66,7 +80,6 @@ export default async function Home() {
         <Magazine />
       </section>
       <FAQ />
-      <Start />
     </>
   )
 }
