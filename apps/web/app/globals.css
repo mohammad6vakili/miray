@@ -1,4 +1,22 @@
 @font-face {
+  font-family: 'Shabnam';
+  font-display: swap;
+  font-weight: 400 449;
+  src: url('/Shabnam.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Shabnam';
+  font-display: swap;
+  font-weight: 450 599;
+  src: url('/Shabnam-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Shabnam';
+  font-display: swap;
+  font-weight: 600 900;
+  src: url('/Shabnam-Bold.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Fraunces';
   font-style: normal;
   font-display: swap;
@@ -32,7 +50,7 @@ p {
 body {
   color: var(--ink);
   background: white;
-  font-family: 'Vazirmatn Variable', Tahoma, sans-serif;
+  font-family: 'Shabnam', Tahoma, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button,

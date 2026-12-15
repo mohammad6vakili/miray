@@ -400,9 +400,6 @@
 .name > span:last-child {
   min-width: 0;
 }
-.name small {
-  font-family: Arial, sans-serif;
-}
 .truncate {
   display: block;
   overflow: hidden;

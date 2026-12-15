@@ -1,7 +1,5 @@
 import type { Metadata } from 'next'
 import { ToastHost } from '@/components/Controls'
-import '@fontsource-variable/vazirmatn'
-import '@fontsource-variable/manrope'
 import './globals.css'
 
 export const metadata: Metadata = {
