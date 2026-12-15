@@ -10,7 +10,6 @@ import {
   CircleUserRound,
   Crown,
   Globe2,
-  Headset,
   House,
   LogOut,
   Plus,
@@ -26,7 +25,6 @@ const nav = [
   { href: '/dashboard', Icon: House, label: 'خانه' },
   { href: '/dashboard/subscription', Icon: Crown, label: 'اشتراک' },
   { href: '/dashboard/domain', Icon: Globe2, label: 'دامنه' },
-  { href: '/dashboard/support', Icon: Headset, label: 'پشتیبانی' },
   { href: '/dashboard/account', Icon: CircleUserRound, label: 'حساب کاربری' },
 ]
 const storageKey = 'miray:salon'
@@ -150,7 +148,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className={s.shell}>
         {salon && !newSalon ? (
           <aside className={s.sidebar}>
-            <Link href={tenantId ? '/dashboard' : '/'} className={s.brand} aria-label="میرای">
+            <Link href={tenantId ? '/dashboard' : '/'} className={s.brand} aria-label="میرآی">
               <Brand />
             </Link>
             <button className={s.switcher} onClick={() => setSwitching(true)}>
@@ -182,7 +180,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               {user.isAdmin && (
                 <Link className={s.navLink} href="/admin">
                   <Shield size={20} />
-                  مدیریت میرای
+                  مدیریت میرآی
                 </Link>
               )}
               <div>{profile}</div>
@@ -191,7 +189,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </aside>
         ) : (
           <header className={s.simpleHeader}>
-            <Link href={salon ? '/dashboard' : '/'} aria-label="میرای">
+            <Link href={salon ? '/dashboard' : '/'} aria-label="میرآی">
               <Brand />
             </Link>
             <div className={s.row}>
@@ -206,8 +204,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             {salon?.suspended && !newSalon && (
               <div className={s.suspended}>
                 <Notice kind="error">
-                  دسترسی این سالن موقتاً محدود است.{' '}
-                  <Link href="/dashboard/support">با پشتیبانی تماس بگیرید.</Link>
+                  دسترسی این سالن موقتاً محدود است. <Link href="/contact">تماس با تیم میرآی</Link>
                 </Notice>
               </div>
             )}

@@ -1,7 +1,7 @@
 import {
   BookOpen,
   MessagesSquare,
-  Headphones,
+  Mail,
   ListChecks,
   CircleHelp,
   Newspaper,
@@ -47,6 +47,8 @@ export const products = [
   },
 ]
 
+export const teamContact = { href: '/contact', title: 'تماس با تیم میرآی' }
+
 export const resources: MenuGroup[] = [
   {
     title: 'برای تیم سالن',
@@ -63,7 +65,7 @@ export const resources: MenuGroup[] = [
         note: 'یادآوری نوبت و پیگیری مشتری',
         icon: MessagesSquare,
       },
-      { href: '/blog', title: 'مجلهٔ میرای', note: 'تجربه‌ها و نکات مدیریت سالن', icon: Newspaper },
+      { href: '/blog', title: 'مجلهٔ میرآی', note: 'تجربه‌ها و نکات مدیریت سالن', icon: Newspaper },
       {
         href: '/pricing#guide',
         title: 'راهنمای انتخاب اشتراک',
@@ -73,16 +75,15 @@ export const resources: MenuGroup[] = [
     ],
   },
   {
-    title: 'راهنما و پشتیبانی',
+    title: 'راهنما و ارتباط',
     items: [
-      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرای', icon: BookOpen },
+      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرآی', icon: BookOpen },
       { href: '/docs#domains', title: 'اتصال دامنه', note: 'استفاده از آدرس شخصی سالن', icon: Globe2 },
       { href: '/#questions', title: 'پرسش‌های متداول', note: 'پاسخ‌های کوتاه برای شروع', icon: CircleHelp },
       {
-        href: '/dashboard/support',
-        title: 'پشتیبانی سالن',
-        note: 'ارسال و پیگیری پیام در پنل',
-        icon: Headphones,
+        ...teamContact,
+        note: 'ارسال سؤال یا پیشنهاد',
+        icon: Mail,
       },
     ],
   },

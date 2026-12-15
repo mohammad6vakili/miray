@@ -8,7 +8,7 @@ export default function Page() {
   return (
     <>
       <section className="wide">
-        <Intro title="امکانات میرای">با پنل مدیریت سالن شروع کنید و ببینید چه ابزارهایی در راه‌اند.</Intro>
+        <Intro title="امکانات میرآی">با پنل مدیریت سالن شروع کنید و ببینید چه ابزارهایی در راه‌اند.</Intro>
       </section>
       <Workspace />
       <section className="wide">

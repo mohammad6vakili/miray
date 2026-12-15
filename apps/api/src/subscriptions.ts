@@ -46,7 +46,7 @@ export class Subscriptions {
           }
           return salon
         }
-        if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
+        if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرآی تماس بگیرید.')
 
         const amountToman = source === 'admin' ? 0 : plan.price * months
         await query(

@@ -8,7 +8,7 @@ import {
   Building2,
   Check,
   Clock3,
-  Headphones,
+  Mail,
   NotebookText,
   Globe2,
   PhoneCall,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { api, dismissToast, englishDigits, persianDigits } from '@/lib/api'
+import { teamContact } from '@/lib/navigation'
 import { FieldError, validation } from '@/components/Controls'
 import s from './ReachOut.module.css'
 
@@ -29,7 +30,7 @@ const times = [
   { title: 'عصر', range: '۱۵ تا ۱۸', value: 'عصر، ۱۵ تا ۱۸', icon: Sunset },
 ]
 
-function Information({ consultation }: { consultation: boolean }) {
+function Information({ consultation, done }: { consultation: boolean; done: boolean }) {
   if (consultation)
     return (
       <div className={s.topics}>
@@ -45,7 +46,7 @@ function Information({ consultation }: { consultation: boolean }) {
           </li>
           <li>
             <Globe2 size={20} aria-hidden />
-            چطور دامنهٔ فعلی سالن را به میرای وصل کنم؟
+            چطور دامنهٔ فعلی سالن را به میرآی وصل کنم؟
           </li>
         </ul>
       </div>
@@ -59,17 +60,20 @@ function Information({ consultation }: { consultation: boolean }) {
         </span>
         <ArrowUpLeft size={18} aria-hidden />
       </Link>
-      <Link href="/dashboard/support">
-        <Headphones size={22} aria-hidden />
-        <span>
-          پشتیبانی سالن من<small>پیگیری درخواست‌های سالن از داخل پنل</small>
-        </span>
-        <ArrowUpLeft size={18} aria-hidden />
-      </Link>
+      {!done && (
+        <Link href={teamContact.href + '#contact-form'}>
+          <Mail size={22} aria-hidden />
+          <span>
+            {teamContact.title}
+            <small>رفتن به فرم ارسال پیام</small>
+          </span>
+          <ArrowUpLeft size={18} aria-hidden />
+        </Link>
+      )}
       <Link href="/docs">
         <NotebookText size={22} aria-hidden />
         <span>
-          راهنمای میرای<small>از ساخت حساب تا تمدید اشتراک</small>
+          راهنمای میرآی<small>از ساخت حساب تا تمدید اشتراک</small>
         </span>
         <ArrowUpLeft size={18} aria-hidden />
       </Link>
@@ -146,17 +150,17 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             <p>
               {consultation
                 ? 'پیش از تماس، تعداد اعضای تیم و شعبه‌ها را یادداشت کنید تا انتخاب اشتراک راحت‌تر شود.'
-                : 'اگر برای سالن خود راهنمایی می‌خواهید، می‌توانید از پشتیبانی داخل پنل هم کمک بگیرید.'}
+                : 'در صورت نیاز به اطلاعات بیشتر، از طریق شماره‌ای که وارد کردید با شما تماس می‌گیریم.'}
             </p>
           ) : (
             <p>
               {consultation
                 ? 'شماره و زمان مناسب تماس را وارد کنید تا برای مشاورهٔ رایگان با شما تماس بگیریم.'
-                : 'سؤال یا پیشنهادی دارید؟ پیام و شمارهٔ تماس خود را برای تیم میرای بفرستید.'}
+                : 'سؤال یا پیشنهادی دارید؟ پیام و شمارهٔ تماس خود را برای تیم میرآی بفرستید.'}
             </p>
           )}
         </div>
-        <Information consultation={consultation} />
+        <Information consultation={consultation} done={done} />
         {done ? (
           <section className={s.confirmed}>
             <span className={s.check}>
@@ -168,10 +172,10 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             <p>
               {consultation ? (
                 <>
-                  تیم میرای برای مشاوره با شمارهٔ <bdi dir="ltr">{persianDigits(phone)}</bdi> تماس می‌گیرد.
+                  تیم میرآی برای مشاوره با شمارهٔ <bdi dir="ltr">{persianDigits(phone)}</bdi> تماس می‌گیرد.
                 </>
               ) : (
-                'ممنون که برای ما نوشتید. تیم میرای پیام شما را بررسی می‌کند.'
+                'ممنون که برای ما نوشتید. تیم میرآی پیام شما را بررسی می‌کند.'
               )}
             </p>
             {consultation && (
@@ -186,7 +190,13 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             </Link>
           </section>
         ) : (
-          <form className={s.form} onSubmit={submit} noValidate aria-busy={busy}>
+          <form
+            id={consultation ? undefined : 'contact-form'}
+            className={s.form}
+            onSubmit={submit}
+            noValidate
+            aria-busy={busy}
+          >
             <div>
               <label htmlFor="name">نام و نام خانوادگی</label>
               <Input

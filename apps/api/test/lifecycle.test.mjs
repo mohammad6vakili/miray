@@ -88,7 +88,7 @@ function client(base, host = 'localhost') {
   return { send, login }
 }
 
-test('owner, tenant, admin and support flows on a disposable database', async (t) => {
+test('owner, tenant, admin and public contact flows on a disposable database', async (t) => {
   const base = await boot(t)
   const a = client(base),
     b = client(base),
@@ -154,23 +154,33 @@ test('owner, tenant, admin and support flows on a disposable database', async (t
   const custom = client(base, domain)
   await custom.send('/auth/request', 'POST', { phone: ownerPhone }, 404)
 
-  const { id: ticket } = await a.send(path + '/tickets', 'POST', { message: 'پشتیبانی' })
+  await a.send(path + '/tickets', 'GET', undefined, 404)
+  await a.send(path + '/tickets', 'POST', { message: 'درخواست' }, 404)
   const { id: demo } = await b.send('/demos', 'POST', {
     name: 'مریم',
     phone: ownerPhone,
     salonName: 'سالن مریم',
     time: 'صبح',
   })
-  await b.send('/contact', 'POST', { name: 'مریم', phone: ownerPhone, message: 'راهنمایی' })
+  const { id: contact } = await client(base).send('/contact', 'POST', {
+    name: 'مریم',
+    phone: ownerPhone,
+    message: 'راهنمایی',
+  })
   const session = await admin.login(adminPhone)
   assert.equal(session.user.isAdmin, true)
   const overview = await admin.send('/admin')
-  assert.equal(overview.tickets.length, 2)
+  assert.equal(overview.tickets.length, 1)
+  assert.equal(overview.tickets[0].id, contact)
+  assert.equal(overview.tickets[0].salonId, null)
+  assert.equal(overview.tickets[0].message, 'راهنمایی')
   assert.equal(overview.payments.find((payment) => payment.months === 3).amount, 11_970_000)
   assert.equal(overview.salons.find((s) => s.id === salon.id).owner.phone, ownerPhone)
   await admin.send('/admin/demos/' + demo, 'PATCH', { done: true })
-  await admin.send('/admin/tickets/' + ticket, 'PATCH', { reply: 'پاسخ' })
-  assert.equal((await a.send(path + '/tickets'))[0].reply, 'پاسخ')
+  const note = { reply: 'با کاربر تماس گرفتیم.' }
+  await a.send('/admin/tickets/' + contact, 'PATCH', note, 403)
+  await admin.send('/admin/tickets/' + contact, 'PATCH', note)
+  assert.equal((await admin.send('/admin')).tickets[0].reply, note.reply)
   const guide = { domain, domainStatus: 'pending', domainNote: 'راهنمای اتصال' }
   await admin.send('/admin' + path, 'PATCH', guide)
   assert.equal((await a.send('/me')).salons.find((s) => s.id === salon.id).domainNote, guide.domainNote)

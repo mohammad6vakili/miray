@@ -12,13 +12,12 @@ import {
   Req,
 } from '@nestjs/common'
 import type { Request } from 'express'
-import type { Payment, Salon, SlugAvailability, Ticket } from '../../../packages/contracts/index.js'
+import type { Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
 import { Access, salonColumns } from './access.js'
 import { Database } from './database.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
 
-export const ticketsQuery = `SELECT id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt" FROM tickets`
 export const domainEligible = `NOT suspended AND plan IN ('pro', 'infinite') AND expires_at>now()`
 
 @Controller('salons')
@@ -31,7 +30,7 @@ export class SalonsController {
 
   private async creationUser(req: Request) {
     const { user, tenantId } = await this.access.session(req)
-    if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
+    if (tenantId) throw new ForbiddenException('از وب‌سایت میرآی سالن جدید بسازید.')
     return user
   }
 
@@ -80,7 +79,7 @@ export class SalonsController {
         user.id,
       ],
     )
-    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
+    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرآی تماس بگیرید.')
     return updated
   }
 
@@ -121,7 +120,7 @@ export class SalonsController {
   @Delete(':id/domain')
   async removeDomain(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     const { user, salon } = await this.access.own(req, salonId)
-    if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
+    if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرآی تماس بگیرید.')
     // A pending request may have been approved or replaced while the owner was reviewing it.
     const expected =
       'domain' in data || 'domainStatus' in data
@@ -135,24 +134,5 @@ export class SalonsController {
     )
     if (!updated) throw new ConflictException('دامنه یا وضعیت آن تغییر کرده است. دوباره بررسی کنید.')
     return updated
-  }
-
-  @Get(':id/tickets')
-  async tickets(@Req() req: Request, @Param('id') salonId: string) {
-    const { user } = await this.access.own(req, salonId)
-    return this.db.scoped({ ownerId: user.id, salonId })<Ticket>(
-      ticketsQuery + ' WHERE salon_id=$1 ORDER BY created_at DESC',
-      [salonId],
-    )
-  }
-
-  @Post(':id/tickets')
-  async ticket(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
-    const { salon, user } = await this.access.own(req, salonId)
-    const [created] = await this.db.scoped({ ownerId: user.id, salonId })<Ticket>(
-      'INSERT INTO tickets(salon_id,name,phone,message) VALUES ($1,$2,$3,$4) RETURNING id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt"',
-      [salon.id, user.name || salon.name, user.phone, field(data.message, 'متن پیام', 3000)],
-    )
-    return created
   }
 }

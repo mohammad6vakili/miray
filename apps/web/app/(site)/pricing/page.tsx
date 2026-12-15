@@ -5,7 +5,7 @@ export default function Page() {
   return (
     <>
       <section className="wide">
-        <Intro title="تعرفه‌های میرای">
+        <Intro title="تعرفه‌های میرآی">
           با توجه به تعداد اعضای تیم و شعبه‌هایتان، اشتراک مناسب را انتخاب کنید.
         </Intro>
         <PlanGuide />

@@ -7,5 +7,8 @@ const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   allowedDevOrigins: ['*.localhost'],
+  async redirects() {
+    return [{ source: '/dashboard/support', destination: '/contact', permanent: false }]
+  },
 }
 export default config

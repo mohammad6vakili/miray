@@ -41,7 +41,7 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
     return new Response(upstream.body, { status: upstream.status, headers: respHeaders })
   } catch {
     return Response.json(
-      { message: 'ارتباط با میرای برقرار نشد. کمی بعد دوباره تلاش کنید.' },
+      { message: 'ارتباط با میرآی برقرار نشد. کمی بعد دوباره تلاش کنید.' },
       { status: 503 },
     )
   }

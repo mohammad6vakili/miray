@@ -3,9 +3,9 @@ import { ToastHost } from '@/components/Controls'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: { default: 'میرای | مدیریت سالن زیبایی', template: '%s | میرای' },
+  title: { default: 'میرآی | مدیریت سالن زیبایی', template: '%s | میرآی' },
   description:
-    'با میرای برای سالن زیبایی خود حساب بسازید، اشتراک و دامنه‌تان را مدیریت کنید و با تیم میرای در تماس باشید.',
+    'با میرآی برای سالن زیبایی خود حساب بسازید، اشتراک و دامنه‌تان را مدیریت کنید و با تیم میرآی در تماس باشید.',
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

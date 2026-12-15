@@ -33,7 +33,7 @@ const views = [
   { key: 'payments', label: 'تراکنش‌ها', Icon: WalletCards },
   { key: 'consultations', label: 'درخواست‌های مشاوره', Icon: PhoneCall },
   { key: 'domains', label: 'دامنه‌ها', Icon: Globe },
-  { key: 'tickets', label: 'پیام‌ها', Icon: MessagesSquare },
+  { key: 'tickets', label: 'پیام‌های سایت', Icon: MessagesSquare },
 ] as const
 type View = RecordView | 'home'
 
@@ -112,7 +112,7 @@ export function Admin() {
         {denied ? (
           <>
             <h1>دسترسی به این صفحه محدود است</h1>
-            <p>این بخش فقط برای مدیران میرای است.</p>
+            <p>این بخش فقط برای مدیران میرآی است.</p>
             <Link className={styles.primary} href="/dashboard">
               رفتن به پنل سالن
             </Link>
@@ -165,12 +165,12 @@ export function Admin() {
           >
             <Menu size={20} />
           </button>
-          <Link href="/" aria-label="سایت میرای">
+          <Link href="/" aria-label="سایت میرآی">
             <Brand />
           </Link>
           <span>مدیریت</span>
         </div>
-        <nav aria-label="مدیریت میرای" className={styles.nav}>
+        <nav aria-label="مدیریت میرآی" className={styles.nav}>
           {sections}
         </nav>
         <div className={styles.account}>
@@ -222,7 +222,7 @@ export function Admin() {
       </main>
       {menuOpen && (
         <Dialog title="بخش‌های مدیریت" onClose={() => setMenuOpen(false)} busy={false}>
-          <nav aria-label="مدیریت میرای" className={styles.nav}>
+          <nav aria-label="مدیریت میرآی" className={styles.nav}>
             {sections}
           </nav>
         </Dialog>

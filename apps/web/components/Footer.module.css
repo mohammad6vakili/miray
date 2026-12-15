@@ -41,7 +41,7 @@
   font-size: 18px;
 }
 .buttons,
-.support,
+.contact,
 .foot,
 .foot a {
   display: flex;
@@ -63,7 +63,7 @@
   gap: 10px;
 }
 .buttons a:last-child:hover,
-.support:hover {
+.contact:hover {
   background: #ffffff19;
 }
 .grid {
@@ -90,7 +90,8 @@
   line-height: 2;
   margin: 5px 0 8px;
 }
-.support {
+.contact {
+  flex-shrink: 0;
   gap: 9px;
   padding: 8px 14px;
   border: 1px solid #ffffff33;
@@ -141,7 +142,7 @@
     max-width: 320px;
     margin: 0;
   }
-  .support {
+  .contact {
     margin-inline-start: auto;
   }
 }
@@ -166,7 +167,7 @@
   .company p {
     max-width: none;
   }
-  .support {
+  .contact {
     margin: 0;
   }
   .foot {

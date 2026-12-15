@@ -36,7 +36,7 @@ export function salonStatus(salon: Salon) {
 }
 
 export const domains = { pending: 'در انتظار بررسی', active: 'تأیید شده', rejected: 'رد شده' }
-export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرای' : 'کاربر')
+export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرآی' : 'کاربر')
 export const mobile = (phone: string) => <bdi dir="ltr">{persianDigits(phone)}</bdi>
 
 function SalonName({ salon }: { salon: Salon }) {
@@ -186,7 +186,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
       return {
         headings: ['نام', 'موبایل', 'نقش', 'تعداد سالن‌ها'],
         placeholder: 'نام یا شماره موبایل',
-        filters: ['کاربر', 'مدیر میرای'],
+        filters: ['کاربر', 'مدیر میرآی'],
         items: data.users.map((u) => ({
           key: u.id,
           status: userRole(u),
@@ -281,23 +281,21 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
       }
     case 'tickets':
       return {
-        headings: ['فرستنده', 'مبدأ', 'پیام', 'تاریخ', 'وضعیت'],
+        headings: ['فرستنده', 'پیام', 'تاریخ', 'وضعیت'],
         placeholder: 'نام، شماره موبایل یا متن پیام',
         filters: ['جدید', 'رسیدگی شده'],
         items: data.tickets.map((t) => {
-          const source = t.salonId ? salons.get(t.salonId)?.name : 'تماس با ما'
           const state = t.reply ? 'رسیدگی شده' : 'جدید'
           return {
             key: t.id,
             status: state,
-            terms: [t.phone, t.name, t.message, source].join(' '),
+            terms: [t.phone, t.name, t.message].join(' '),
             action: action(t.id, t.reply ? 'جزئیات' : 'رسیدگی'),
             cells: [
               <span key="name">
                 {t.name}
                 <small>{mobile(t.phone)}</small>
               </span>,
-              source,
               <span key="message" className={styles.truncate}>
                 {t.message}
               </span>,

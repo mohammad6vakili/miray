@@ -226,10 +226,6 @@
   color: #5e4b82;
   background: #f2eff8;
 }
-.mint {
-  color: #168862;
-  background: #e6f8f1;
-}
 .badge {
   display: inline-flex;
   align-items: center;
@@ -657,28 +653,6 @@
   grid-template-columns: 1.15fr 1fr;
   gap: 22px;
 }
-.shortcut {
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-.shortcut:hover {
-  border-color: #d5aabb;
-}
-.shortcut .row {
-  width: 100%;
-}
-.shortcut h2 {
-  font-size: 17px;
-}
-.shortcut p {
-  margin-top: 4px;
-  font-size: 14px;
-  text-align: right;
-}
-.shortcut .row > svg {
-  color: #8d8896;
-}
 .shell .details {
   margin-top: 13px;
   font-size: 14px;
@@ -833,37 +807,8 @@
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.shell .empty {
-  margin-top: 20px;
-}
-.message {
-  padding: 22px 0;
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.message > div + div {
-  margin-top: 15px;
-}
-.message:last-child {
-  padding-bottom: 0;
-}
-.message:first-of-type {
-  margin-top: 18px;
-}
-.message [dir='auto'],
 .note {
   white-space: pre-wrap;
-}
-.reply {
-  padding: 16px;
-  border-radius: 13px;
-  background: #f9eff3;
-}
-.reply strong {
-  font-size: 14px;
-  color: var(--brand);
-  margin-bottom: 5px;
-  gap: 8px;
 }
 @media (max-width: 1120px) {
   .content {
@@ -927,7 +872,7 @@
     bottom: 0;
     left: 0;
     right: 0;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 0;
     padding: 8px 8px calc(7px + env(safe-area-inset-bottom));
     background: white;

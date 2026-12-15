@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto'
 import type { AdminData, Salon, User } from '../../../packages/contracts/index.js'
 import { Access, asUser, salonColumns } from './access.js'
 import { Database } from './database.js'
-import { domainEligible, ticketsQuery } from './salons.js'
+import { domainEligible } from './salons.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, flag, id, phone, type Fields } from './validation.js'
 
@@ -79,7 +79,10 @@ export class AdminController {
           users,
           salons: salons.map(({ ownerId, ...salon }) => ({ ...salon, owner: owners.get(ownerId)! })),
           payments: await query(paymentsQuery + ' ORDER BY created_at DESC'),
-          tickets: await query(ticketsQuery + ' ORDER BY created_at DESC'),
+          tickets: await query(
+            `SELECT id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt"
+             FROM tickets WHERE salon_id IS NULL ORDER BY created_at DESC`,
+          ),
           demos: await query(
             'SELECT id,name,phone,salon_name AS "salonName",preferred_time AS time,done,created_at AS "createdAt" FROM demos ORDER BY created_at DESC',
           ),
@@ -129,13 +132,13 @@ export class AdminController {
   }
 
   @Patch('tickets/:id')
-  async answer(@Req() req: Request, @Param('id') ticketId: string, @Body() data: Fields) {
+  async saveContactNote(@Req() req: Request, @Param('id') ticketId: string, @Body() data: Fields) {
     await this.access.admin(req)
     return found(
-      await this.db.scoped({ admin: true })('UPDATE tickets SET reply=$1 WHERE id=$2 RETURNING id, reply', [
-        field(data.reply, 'پاسخ', 3000),
-        id(ticketId),
-      ]),
+      await this.db.scoped({ admin: true })(
+        'UPDATE tickets SET reply=$1 WHERE id=$2 AND salon_id IS NULL RETURNING id, reply',
+        [field(data.reply, 'یادداشت پیگیری', 3000), id(ticketId)],
+      ),
     )
   }
 }

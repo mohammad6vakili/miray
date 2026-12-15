@@ -156,7 +156,7 @@ export default function Domain() {
             <span className={s.icon + ' ' + s.violet}>
               <Link2 size={22} />
             </span>
-            <h2>آدرس رایگان میرای</h2>
+            <h2>آدرس رایگان میرآی</h2>
           </div>
           <CopyAddress value={salon.slug + '.getmiray.ir'} />
         </section>
@@ -179,7 +179,7 @@ export default function Domain() {
                   <p>
                     {salon.domainNote
                       ? 'راهنمای اتصال را در ادامه بخوانید. پس از بررسی نهایی، وضعیت دامنه به‌روز می‌شود.'
-                      : 'تیم میرای دامنه را بررسی می‌کند. تا دریافت راهنمای اتصال، تنظیمات دامنه را تغییر ندهید.'}
+                      : 'تیم میرآی دامنه را بررسی می‌کند. تا دریافت راهنمای اتصال، تنظیمات دامنه را تغییر ندهید.'}
                   </p>
                   <button className={s.textAction} disabled={refreshing} onClick={checkStatus}>
                     <RefreshCw size={16} /> بررسی وضعیت
@@ -188,7 +188,7 @@ export default function Domain() {
               )}
               {salon.domainNote && (
                 <Notice>
-                  پیام میرای
+                  پیام میرآی
                   <br />
                   <span className={s.note}>{salon.domainNote}</span>
                 </Notice>
@@ -207,7 +207,7 @@ export default function Domain() {
           {allowed && (!salon.domain || salon.domainStatus === 'rejected') && (
             <form noValidate onSubmit={review} className={s.stack}>
               <p>
-                اگر قبلاً دامنه خریده‌اید، آدرس آن را ثبت کنید. تیم میرای پس از بررسی، راهنمای تنظیم نام‌سرورها
+                اگر قبلاً دامنه خریده‌اید، آدرس آن را ثبت کنید. تیم میرآی پس از بررسی، راهنمای تنظیم نام‌سرورها
                 (NS) را در اختیارتان می‌گذارد.
               </p>
               <label className={s.field}>
@@ -233,10 +233,7 @@ export default function Domain() {
             </form>
           )}
           {salon.domain && !salon.suspended && (
-            <div className={s.between}>
-              <Link href="/dashboard/support" className={s.textAction}>
-                تماس با پشتیبانی
-              </Link>
+            <div>
               <button
                 className={s.danger}
                 disabled={busy || refreshing}
@@ -257,7 +254,7 @@ export default function Domain() {
           icon={Globe2}
           description={
             <>
-              درخواست اتصال این دامنه به «{salon.name}» برای بررسی به تیم میرای فرستاده می‌شود.
+              درخواست اتصال این دامنه به «{salon.name}» برای بررسی به تیم میرآی فرستاده می‌شود.
               {salon.domainStatus === 'rejected' && ' این درخواست جایگزین درخواست قبلی خواهد شد.'}
             </>
           }
@@ -276,7 +273,7 @@ export default function Domain() {
           description={
             <>
               {pending ? 'بررسی درخواست اتصال این دامنه متوقف می‌شود.' : 'این دامنه از سالن شما حذف می‌شود.'}{' '}
-              آدرس رایگان میرای همچنان در دسترس است.
+              آدرس رایگان میرآی همچنان در دسترس است.
             </>
           }
           preview={<bdi dir="ltr">{action.domain}</bdi>}

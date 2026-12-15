@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
-import { ArrowLeft, ChevronDown, Store, Globe2, CreditCard, Headphones } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Store, Globe2, CreditCard, Mail } from 'lucide-react'
 import Link from 'next/link'
+import { teamContact } from '@/lib/navigation'
 
 const steps = [
   {
@@ -26,11 +27,11 @@ const steps = [
     action: 'راهنمای اتصال دامنه',
   },
   {
-    icon: Headphones,
-    title: 'دسترسی مستقیم به پشتیبانی',
-    text: 'از داخل پنل برای تیم میرای بنویسید. سؤال و پاسخ کنار هم می‌مانند تا هر زمان که خواستید به آن‌ها برگردید.',
-    link: '/contact',
-    action: 'ارتباط با میرای',
+    icon: Mail,
+    title: 'راهنمایی برای سالن شما',
+    text: 'دربارهٔ حساب، اشتراک یا دامنهٔ سالن سؤالی دارید؟ در صفحهٔ «تماس با ما» نام، شمارهٔ موبایل و پیامتان را بنویسید.',
+    link: teamContact.href,
+    action: teamContact.title,
   },
 ]
 export function Workspace() {
@@ -40,7 +41,7 @@ export function Workspace() {
   return (
     <section className="wide workspace" id="workspace" data-reveal>
       <div className="workspaceCopy">
-        <span className="eyebrow">پنل مدیریت میرای</span>
+        <span className="eyebrow">پنل مدیریت میرآی</span>
         <h2>از اینجا شروع کنید</h2>
         <div className="steps">
           {steps.map(({ title, text, icon: Step, link, action }, i) => (
@@ -72,7 +73,7 @@ export function Workspace() {
           src="/owner.webp"
           width={1120}
           height={747}
-          alt="مدیر سالن در حال بررسی پنل میرای با موبایل"
+          alt="مدیر سالن در حال بررسی پنل میرآی با موبایل"
         />
         {current >= 0 && (
           <div className="liveCard" key={current}>
@@ -81,7 +82,7 @@ export function Workspace() {
             </span>
             <div>
               <b>
-                {['سالن زیبایی پرنیا', 'اشتراک حرفه‌ای', 'دامنهٔ اختصاصی', 'پاسخ جدید پشتیبانی'][currentStep]}
+                {['سالن زیبایی پرنیا', 'اشتراک حرفه‌ای', 'دامنهٔ اختصاصی', 'پیام شما ثبت شد'][currentStep]}
               </b>
               <small>
                 {
@@ -89,7 +90,7 @@ export function Workspace() {
                     'parnia.getmiray.ir',
                     'اعتبار تا ۲۵ آبان ۱۴۰۶',
                     'www.parnia.example',
-                    'راهنمای اتصال را برایتان فرستادیم.',
+                    'تیم میرآی پیامتان را بررسی می‌کند.',
                   ][currentStep]
                 }
               </small>

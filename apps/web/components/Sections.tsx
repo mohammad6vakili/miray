@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Check, Plus, ArrowLeft } from 'lucide-react'
 import { articles } from '@/lib/articles'
 import { faqs } from '@/lib/content'
+import { teamContact } from '@/lib/navigation'
 import { plans, formatNumber } from '@/lib/api'
 
 export function Pricing() {
@@ -39,7 +40,7 @@ export function Pricing() {
               </li>
               <li>
                 <Check />
-                آدرس اختصاصی در میرای
+                آدرس اختصاصی در میرآی
               </li>
               {plan.id !== 'base' && (
                 <li>
@@ -49,7 +50,7 @@ export function Pricing() {
               )}
               <li>
                 <Check />
-                پشتیبانی از داخل پنل
+                مشاهدهٔ سوابق اشتراک
               </li>
             </ul>
           </article>
@@ -65,8 +66,8 @@ export function FAQ() {
       <div>
         <h2>پرسش‌های متداول</h2>
         <p>پاسخ سؤال‌تان را پیدا نکردید؟</p>
-        <Link className="more" href="/contact">
-          از تیم میرای بپرسید <ArrowLeft size={17} />
+        <Link className="more" href={teamContact.href}>
+          {teamContact.title} <ArrowLeft size={17} />
         </Link>
       </div>
       <div>

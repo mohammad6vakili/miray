@@ -10,7 +10,7 @@ export function FeaturePreview() {
     <section className="roadmap" id="capabilities" data-reveal>
       <div className="wide">
         <div className="heading">
-          <span className="eyebrow">در راه میرای</span>
+          <span className="eyebrow">در راه میرآی</span>
           <h2>برای هر بخش از کار سالن</h2>
           <p>با ابزارهایی آشنا شوید که به‌تدریج به پنل شما اضافه می‌شوند.</p>
         </div>
@@ -38,7 +38,7 @@ export function FeaturePreview() {
           })}
         </div>
         <Link className="more" href="/features">
-          همهٔ امکانات میرای <ArrowLeft size={18} />
+          همهٔ امکانات میرآی <ArrowLeft size={18} />
         </Link>
       </div>
     </section>

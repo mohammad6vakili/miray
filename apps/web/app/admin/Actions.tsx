@@ -1,6 +1,6 @@
 import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Send, Undo2 } from 'lucide-react'
+import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Undo2 } from 'lucide-react'
 import { plans, type AdminData, type Plan } from '@/lib/api'
 import { ConfirmDialog, type Confirmation } from '@/components/ConfirmDialog'
 import { FieldError, Select, validation } from '@/components/Controls'
@@ -164,7 +164,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['تلفن سالن', salon.phone && mobile(salon.phone)],
             ['نشانی', [salon.city, salon.address].filter(Boolean).join('، ')],
             [
-              'آدرس میرای',
+              'آدرس میرآی',
               <bdi dir="ltr" key="host">
                 {salon.slug}.getmiray.ir
               </bdi>,
@@ -463,7 +463,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     const ticket = data.tickets.find((t) => t.id === id)
     if (ticket)
       return show(
-        ticket.salonId ? 'پیام پشتیبانی' : 'تماس با ما',
+        'پیام فرم تماس با ما',
         <>
           <Details
             rows={[
@@ -474,49 +474,40 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
                   {mobile(ticket.phone)}
                 </a>,
               ],
-              ['مبدأ', ticket.salonId ? showSalon(ticket.salonId) : 'فرم تماس با ما'],
               ['تاریخ', date(ticket.createdAt)],
             ]}
           />
           <p className={styles.message}>{ticket.message}</p>
           {ticket.reply ? (
             <>
-              <h3>{ticket.salonId ? 'پاسخ ارسال‌شده' : 'یادداشت داخلی'}</h3>
+              <h3>یادداشت داخلی</h3>
               <p className={styles.message}>{ticket.reply}</p>
             </>
           ) : (
             <>
-              {note(ticket.salonId ? 'پاسخ به سالن' : 'یادداشت پیگیری', 3000)}
+              {note('یادداشت پیگیری', 3000)}
               <p className={styles.hint}>
-                {ticket.salonId
-                  ? 'پاسخ در پنل سالن نمایش داده می‌شود.'
-                  : 'بعد از تماس با این کاربر، نتیجه را ثبت کنید. این یادداشت فقط به مدیران میرای نمایش داده می‌شود.'}
+                پس از تماس با فرستنده، نتیجه را ثبت کنید. این یادداشت فقط برای مدیران میرآی نمایش داده می‌شود.
               </p>
               <button
                 className={styles.primary}
                 disabled={busy}
                 onClick={() => {
-                  if (!validNote(ticket.salonId ? 'پاسخ' : 'یادداشت پیگیری')) return
+                  if (!validNote('یادداشت پیگیری')) return
                   ask({
-                    title: ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجهٔ پیگیری',
-                    icon: ticket.salonId ? Send : CircleCheck,
-                    description: ticket.salonId ? (
-                      <>
-                        این پاسخ در پنل «
-                        {data.salons.find((item) => item.id === ticket.salonId)?.name || ticket.name}» نمایش
-                        داده می‌شود. بعد از ارسال امکان ویرایش آن را ندارید.
-                      </>
-                    ) : (
-                      <>این یادداشت برای پیام «{ticket.name}» ثبت می‌شود. فقط مدیران میرای آن را می‌بینند.</>
+                    title: 'ثبت نتیجهٔ پیگیری',
+                    icon: CircleCheck,
+                    description: (
+                      <>این یادداشت برای پیام «{ticket.name}» ثبت می‌شود. فقط مدیران میرآی آن را می‌بینند.</>
                     ),
                     preview: text.trim(),
-                    confirmLabel: ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجه',
+                    confirmLabel: 'ثبت نتیجه',
                     changes: { reply: text.trim() },
-                    success: ticket.salonId ? 'پاسخ برای سالن ثبت شد.' : 'نتیجه پیگیری ثبت شد.',
+                    success: 'نتیجه پیگیری ثبت شد.',
                   })
                 }}
               >
-                {ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجه'}
+                ثبت نتیجه
               </button>
             </>
           )}

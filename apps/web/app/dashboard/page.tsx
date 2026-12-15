@@ -3,7 +3,7 @@
 import { Input, Textarea } from '@/components/Inputs'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronLeft, Crown, Globe2, Headset, PencilLine, Plus, Store } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, Crown, Globe2, PencilLine, Plus, Store } from 'lucide-react'
 import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import {
@@ -110,7 +110,7 @@ export default function Overview() {
   const active = isActive(salon)
   return (
     <>
-      <PageTitle title={salon.name} description="اطلاعات و اشتراک سالن شما در میرای">
+      <PageTitle title={salon.name} description="اطلاعات و اشتراک سالن شما در میرآی">
         {!tenantId && (
           <Link className={s.secondary} href="/dashboard/new">
             <Plus size={18} />
@@ -122,7 +122,7 @@ export default function Overview() {
         <section className={s.hero}>
           <div>
             <div className={s.row}>
-              <Crown size={20} /> اشتراک میرای
+              <Crown size={20} /> اشتراک میرآی
             </div>
             <h2>{salon.plan ? 'پلن ' + planName(salon.plan) : 'انتخاب اشتراک'}</h2>
             <p>
@@ -174,33 +174,37 @@ export default function Overview() {
               </div>
             </dl>
           </section>
-          <div className={s.stack}>
-            <Link href="/dashboard/domain" className={s.panel + ' ' + s.shortcut}>
+          <section className={s.panel}>
+            <div className={s.between}>
               <div className={s.row}>
                 <span className={s.icon + ' ' + s.violet}>
                   <Globe2 size={22} />
                 </span>
-                <div className={s.grow}>
-                  <h2>دامنه سالن</h2>
-                  <p dir="ltr">{salon.domain || salon.slug + '.getmiray.ir'}</p>
-                  {salon.domain && <small className={s.subtle}>{domainLabel(salon)}</small>}
-                </div>
-                <ChevronLeft size={21} />
+                <h2>دامنه سالن</h2>
               </div>
-            </Link>
-            <Link href="/dashboard/support" className={s.panel + ' ' + s.shortcut}>
-              <div className={s.row}>
-                <span className={s.icon + ' ' + s.mint}>
-                  <Headset size={22} />
-                </span>
-                <div className={s.grow}>
-                  <h2>پشتیبانی میرای</h2>
-                  <p>سؤالی دارید؟ برایمان پیام بفرستید.</p>
-                </div>
-                <ChevronLeft size={21} />
+              <Link href="/dashboard/domain" className={s.textAction}>
+                مدیریت <ChevronLeft size={17} />
+              </Link>
+            </div>
+            <dl className={s.details}>
+              <div>
+                <dt>آدرس میرآی</dt>
+                <dd>
+                  <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
+                </dd>
               </div>
-            </Link>
-          </div>
+              <div>
+                <dt>دامنه اختصاصی</dt>
+                <dd>{salon.domain ? <bdi dir="ltr">{salon.domain}</bdi> : 'ثبت نشده'}</dd>
+              </div>
+              {salon.domain && (
+                <div>
+                  <dt>وضعیت اتصال</dt>
+                  <dd>{domainLabel(salon)}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
         </div>
       </div>
       {editing && <EditSalon salon={salon} close={() => setEditing(false)} />}

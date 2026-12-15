@@ -57,7 +57,7 @@ export function PlanGuide() {
             onChange={setDomain}
             label="آدرس سالن"
             options={[
-              { value: 'no', label: 'آدرس رایگان میرای کافی است' },
+              { value: 'no', label: 'آدرس رایگان میرآی کافی است' },
               { value: 'yes', label: 'دامنهٔ خودم را وصل می‌کنم' },
             ]}
           />
@@ -65,7 +65,7 @@ export function PlanGuide() {
       </div>
       <div className="rowHeading">
         <div aria-live="polite">
-          <b>پیشنهاد میرای، پلن {plan.name}</b> <span>ماهی {formatNumber(plan.price)} تومان</span>
+          <b>پیشنهاد میرآی، پلن {plan.name}</b> <span>ماهی {formatNumber(plan.price)} تومان</span>
         </div>
         <Link className="more" href={'/register?plan=' + plan.id}>
           انتخاب {plan.name}

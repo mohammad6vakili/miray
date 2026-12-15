@@ -17,7 +17,7 @@ export function Resource({ type, title, description, children }: ResourceProps) 
       <div className={'wide ' + s.wrap}>
         <div className={s.intro}>
           <div className={s.label}>
-            <Icon size={20} aria-hidden /> ابزارهای رایگان میرای
+            <Icon size={20} aria-hidden /> ابزارهای رایگان میرآی
           </div>
           <h1>{title}</h1>
           <p>{description}</p>

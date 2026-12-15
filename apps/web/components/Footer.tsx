@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, PhoneCall, Headphones } from 'lucide-react'
+import { ArrowLeft, ArrowUp, PhoneCall, Mail } from 'lucide-react'
 import { Brand } from './Brand'
 import { Strands } from './Strands'
 import { features } from '@/lib/content'
-import { resources } from '@/lib/navigation'
+import { resources, teamContact } from '@/lib/navigation'
 import s from './Footer.module.css'
 
 const columns = [
@@ -26,9 +26,9 @@ const columns = [
     ],
   },
   {
-    title: 'میرای',
+    title: 'میرآی',
     links: [
-      ['/about', 'دربارهٔ میرای'],
+      ['/about', 'دربارهٔ میرآی'],
       ['/#roles', 'راهکارهای سالن'],
       ['/#workspace', 'آشنایی با پنل'],
       ['/pricing', 'تعرفه‌ها'],
@@ -67,13 +67,13 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
       <div className="wide">
         <div className={s.grid}>
           <div className={s.company}>
-            <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.mark}>
+            <Link href="/" aria-label="میرآی، صفحهٔ اصلی" className={s.mark}>
               <Brand />
             </Link>
-            <p>میرای برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
-            <Link href="/dashboard/support" className={s.support}>
-              <Headphones size={18} />
-              پشتیبانی سالن
+            <p>میرآی برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
+            <Link href={teamContact.href} className={s.contact}>
+              <Mail size={18} />
+              {teamContact.title}
               <ArrowLeft size={15} />
             </Link>
           </div>
@@ -89,7 +89,7 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
           ))}
         </div>
         <div className={s.foot}>
-          <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
+          <span>تمام حقوق این وب‌سایت برای میرآی محفوظ است.</span>
           <Link href="#top" replace>
             بازگشت به بالا <ArrowUp size={16} />
           </Link>

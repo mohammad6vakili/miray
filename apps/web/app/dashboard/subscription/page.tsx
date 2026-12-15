@@ -153,7 +153,7 @@ function History({ salonId }: { salonId: string }) {
             </time>
           </div>
           <div>
-            <strong>{item.source === 'admin' ? 'ثبت توسط میرای' : 'فعال‌سازی بدون برداشت وجه'}</strong>
+            <strong>{item.source === 'admin' ? 'ثبت توسط میرآی' : 'فعال‌سازی بدون برداشت وجه'}</strong>
             {item.amount > 0 && <span className={s.subtle}>ارزش اشتراک {fa(item.amount)} تومان</span>}
           </div>
         </div>
@@ -226,7 +226,7 @@ export default function Subscription() {
                     </li>
                     <li>
                       <Check size={17} />
-                      {plan.id === 'base' ? 'آدرس رایگان میرای' : 'اتصال دامنه اختصاصی'}
+                      {plan.id === 'base' ? 'آدرس رایگان میرآی' : 'اتصال دامنه اختصاصی'}
                     </li>
                   </ul>
                   <button
