@@ -6,7 +6,7 @@ import { ChevronDown, ArrowLeft, CircleUserRound, ArrowUpLeft } from 'lucide-rea
 import { Brand } from './Brand'
 import { PhotoThumb } from '@/components/PhotoThumb'
 import { products, resources } from '@/lib/navigation'
-import { api, type Session } from '@/lib/api'
+import { useSiteRole } from './SiteSession'
 import s from './Header.module.css'
 
 const menus = {
@@ -39,6 +39,7 @@ type MenuKey = keyof typeof menus
 
 function Panel({ id, expanded }: { id: MenuKey; expanded: boolean }) {
   const { groups, feature } = menus[id]
+  const role = useSiteRole()
   return (
     <div id={id} className={s.panel} inert={!expanded}>
       <div className={s.columns} style={{ '--columns': groups.length } as React.CSSProperties}>
@@ -70,7 +71,7 @@ function Panel({ id, expanded }: { id: MenuKey; expanded: boolean }) {
           <img src={feature.image} width={560} height={373} loading="lazy" alt="" />
         </div>
         <small>{feature.label}</small>
-        <b>{feature.title}</b>
+        <b>{id === 'products' && role === 'admin' ? 'آشنایی با پنل سالن‌ها' : feature.title}</b>
         <p>{feature.text}</p>
         <span>
           {feature.action} <ArrowUpLeft size={16} />
@@ -80,11 +81,12 @@ function Panel({ id, expanded }: { id: MenuKey; expanded: boolean }) {
   )
 }
 
-export function Header({ signedIn }: { signedIn: boolean }) {
+export function Header() {
   const path = usePathname()
   const [open, setOpen] = useState<MenuKey | null>(null)
   const [mobile, setMobile] = useState(false)
-  const [me, setMe] = useState<Session>()
+  const role = useSiteRole()
+  const admin = role === 'admin'
   const root = useRef<HTMLElement>(null)
   const menuToggle = useRef<HTMLButtonElement>(null)
   const toggles = useRef<Partial<Record<MenuKey, HTMLButtonElement | null>>>({})
@@ -102,18 +104,6 @@ export function Header({ signedIn }: { signedIn: boolean }) {
     closePanel()
     setMobile(false)
   }
-  useEffect(() => {
-    let active = true
-    if (signedIn)
-      api<Session>('/me')
-        .then((r) => {
-          if (active) setMe(r)
-        })
-        .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [signedIn])
   useEffect(close, [path])
   useEffect(() => {
     if (mobile && open) toggles.current[open]?.scrollIntoView({ block: 'nearest' })
@@ -250,26 +240,26 @@ export function Header({ signedIn }: { signedIn: boolean }) {
           <Link className={s.mobileOnly} href="/consultation">
             درخواست مشاوره <ArrowLeft size={16} />
           </Link>
-          {me?.user.isAdmin && (
+          {admin && (
             <Link className={s.mobileOnly} href="/admin">
               مدیریت میرای
             </Link>
           )}
         </nav>
         <div className={s.actions}>
-          {me ? (
+          {admin || role === 'owner' ? (
             <>
-              {me.user.isAdmin && (
+              {admin && (
                 <Link href="/admin" className={s.desktopOnly}>
                   مدیریت میرای
                 </Link>
               )}
-              <Link className="btn small" href="/dashboard">
+              <Link className="btn small" href={admin ? '/dashboard/account' : '/dashboard'}>
                 <CircleUserRound size={18} />
                 حساب کاربری
               </Link>
             </>
-          ) : (
+          ) : role === 'guest' ? (
             <>
               <Link href="/login">ورود</Link>
               <Link href="/register" className="btn small">
@@ -277,7 +267,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
                 <ArrowLeft size={17} />
               </Link>
             </>
-          )}
+          ) : null}
         </div>
       </div>
     </header>

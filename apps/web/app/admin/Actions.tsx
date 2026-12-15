@@ -303,11 +303,15 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               ['نقش', userRole(user)],
             ]}
           />
-          <h3>سالن‌های کاربر</h3>
-          {owned.length ? (
-            owned.map((s) => showSalon(s.id))
-          ) : (
-            <p className={styles.hint}>هنوز سالنی ساخته نشده است.</p>
+          {!user.isAdmin && (
+            <>
+              <h3>سالن‌های کاربر</h3>
+              {owned.length ? (
+                owned.map((s) => showSalon(s.id))
+              ) : (
+                <p className={styles.hint}>هنوز سالنی ساخته نشده است.</p>
+              )}
+            </>
           )}
         </>,
       )

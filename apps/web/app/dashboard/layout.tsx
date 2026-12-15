@@ -14,7 +14,6 @@ import {
   LogOut,
   MessageSquareText,
   Plus,
-  Shield,
   Store,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
@@ -79,14 +78,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   // A prepaid successor takes effect on the server even if this tab stays open.
   usePeriodEnd(salon?.expiresAt, () => refresh().catch((err) => setError(errorMessage(err))))
 
-  const needsSetup = !!session && !salon && path !== '/dashboard/new' && path !== '/dashboard/account'
+  const admin = session?.user.isAdmin
+  const adminRedirect = admin && path !== '/dashboard/account'
+  const needsSetup =
+    !!session && !admin && !salon && path !== '/dashboard/new' && path !== '/dashboard/account'
   const onTenantNew = !!session?.tenantId && path === '/dashboard/new'
   useEffect(() => {
-    if (needsSetup) router.replace('/dashboard/new' + window.location.search)
-    if (onTenantNew) router.replace('/dashboard')
-  }, [needsSetup, onTenantNew, router])
+    if (adminRedirect) router.replace('/admin')
+    else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
+    else if (onTenantNew) router.replace('/dashboard')
+  }, [adminRedirect, needsSetup, onTenantNew, router])
 
-  if (!session || needsSetup || onTenantNew) {
+  if (!session || adminRedirect || needsSetup || onTenantNew) {
     return (
       <main className={s.shell}>
         <div className={s.center}>
@@ -182,12 +185,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className={s.foot}>
-              {user.isAdmin && (
-                <Link className={s.navLink} href="/admin">
-                  <Shield size={20} />
-                  مدیریت میرای
-                </Link>
-              )}
               <div>{profile}</div>
               {logoutButton}
             </div>

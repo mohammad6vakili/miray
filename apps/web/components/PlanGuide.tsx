@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { PhotoThumb } from './PhotoThumb'
 import { Select } from './Controls'
+import { SalonActions } from './SiteSession'
 import {
   featureCatalog,
   formatNumber,
@@ -95,10 +96,12 @@ export function PlanGuide({ months }: { months: Period }) {
             {formatNumber(months)} ماه، {formatNumber(planTotal(plan.id, months))} تومان
           </span>
         </div>
-        <Link className="more" href={'/register?plan=' + plan.id + '&months=' + months}>
-          انتخاب {plan.name}
-          <ArrowLeft size={17} aria-hidden />
-        </Link>
+        <SalonActions>
+          <Link className="more" href={'/register?plan=' + plan.id + '&months=' + months}>
+            انتخاب {plan.name}
+            <ArrowLeft size={17} aria-hidden />
+          </Link>
+        </SalonActions>
       </div>
     </details>
   )

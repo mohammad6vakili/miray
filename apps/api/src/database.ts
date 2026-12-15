@@ -74,7 +74,9 @@ export class Database implements OnModuleInit, OnModuleDestroy {
   transaction<T>(work: (query: Query) => Promise<T>, scope?: Scope): Promise<T> {
     return this.run(async (query, exec) => {
       if (this.local) await exec('SET LOCAL ROLE miray_app')
-      await query("SELECT set_config('miray.scope',$1,true)", [JSON.stringify(scope ?? {})])
+      await query("SELECT set_config('miray.scope',$1,true)", [
+        JSON.stringify({ ...scope, adminPhone: process.env.MIRAY_ADMIN_PHONE }),
+      ])
       return work(query)
     })
   }

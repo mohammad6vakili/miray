@@ -29,9 +29,12 @@ export const sessionHash = (req: Request) => hash(req.cookies[sessionCookie] || 
 export const hostOf = (req: Request) =>
   (req.get('x-miray-host') || req.get('host') || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
 
-export function asUser(record: Omit<User, 'isAdmin'>, atRoot = true): User {
-  return { ...record, isAdmin: atRoot && record.phone === process.env.MIRAY_ADMIN_PHONE }
+export function asUser(record: Omit<User, 'isAdmin'>): User {
+  return { ...record, isAdmin: record.phone === process.env.MIRAY_ADMIN_PHONE }
 }
+
+const adminOnly = () =>
+  new ForbiddenException('حساب مدیر میرای برای مدیریت پلتفرم است. برای مدیریت سالن با شمارهٔ دیگری وارد شوید.')
 
 @Injectable()
 export class Access {
@@ -68,6 +71,12 @@ export class Access {
   }
 
   async describe(account: Omit<User, 'isAdmin'>, tenantId: string | null): Promise<Session> {
+    const user = asUser(account)
+    if (user.isAdmin) {
+      // A hostname must never turn the platform administrator into a salon owner.
+      if (tenantId) throw adminOnly()
+      return { user, salons: [], tenantId: null }
+    }
     const salons = await this.db.scoped({ ownerId: account.id, salonId: tenantId })<Salon>(
       'SELECT ' +
         salonColumns +
@@ -75,11 +84,17 @@ export class Access {
       [account.id, tenantId],
     )
     if (tenantId && !salons.length) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
-    return { user: asUser(account, !tenantId), salons, tenantId }
+    return { user, salons, tenantId }
+  }
+
+  async ownerSession(req: Request) {
+    const session = await this.session(req)
+    if (session.user.isAdmin) throw adminOnly()
+    return session
   }
 
   async own(req: Request, salonId: string) {
-    const session = await this.session(req)
+    const session = await this.ownerSession(req)
     const salon = session.salons.find((item) => item.id === id(salonId))
     if (!salon) throw new NotFoundException('سالن پیدا نشد.')
     return { salon, user: session.user }

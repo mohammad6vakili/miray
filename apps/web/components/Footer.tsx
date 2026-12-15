@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowUp, PhoneCall, Mail } from 'lucide-react'
 import { Brand } from './Brand'
 import { Strands } from './Strands'
+import { SalonActions } from './SiteSession'
 import { features } from '@/lib/content'
 import { resources, teamContact } from '@/lib/navigation'
 import s from './Footer.module.css'
@@ -51,12 +52,22 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
           <h2>
             وقت بیشتری برای <em>زیبایی</em>
           </h2>
-          <p>با یک شماره موبایل، پنل سالن‌تان را بسازید.</p>
+          <SalonActions adminFallback={<p>سالن‌ها و اشتراک‌ها را در پنل مدیریت میرای ببینید.</p>}>
+            <p>با یک شماره موبایل، پنل سالن‌تان را بسازید.</p>
+          </SalonActions>
           <div className={s.buttons}>
-            <Link className="btn" href={signedIn ? '/dashboard' : '/register'}>
-              {signedIn ? 'ورود به پنل' : 'شروع رایگان'}
-              <ArrowLeft size={18} />
-            </Link>
+            <SalonActions
+              adminFallback={
+                <Link className="btn" href="/admin">
+                  مدیریت میرای <ArrowLeft size={18} />
+                </Link>
+              }
+            >
+              <Link className="btn" href={signedIn ? '/dashboard' : '/register'}>
+                {signedIn ? 'ورود به پنل' : 'شروع رایگان'}
+                <ArrowLeft size={18} />
+              </Link>
+            </SalonActions>
             <Link className="btn" href="/consultation">
               <PhoneCall size={17} />
               درخواست مشاوره

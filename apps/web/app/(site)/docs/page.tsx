@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { PhotoThumb } from '@/components/PhotoThumb'
 import { Intro } from '@/components/Sections'
 import { Toolkit } from '@/components/Toolkit'
+import { SalonActions } from '@/components/SiteSession'
 import { teamContact } from '@/lib/navigation'
 import { Plus } from 'lucide-react'
 export const metadata = { title: 'راهنمای استفاده' }
@@ -73,8 +74,10 @@ export default function Docs() {
               </summary>
               <p>
                 {text}
-                <br />
-                <Link href={url}>{label}</Link>
+                <SalonActions ownerOnly={url !== teamContact.href}>
+                  <br />
+                  <Link href={url}>{label}</Link>
+                </SalonActions>
               </p>
             </details>
           ))}

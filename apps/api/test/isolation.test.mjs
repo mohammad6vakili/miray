@@ -10,6 +10,7 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
   const dir = await mkdtemp(join(tmpdir(), 'miray-rls-'))
   process.env.NODE_ENV = 'test'
   process.env.DATABASE_URL = ''
+  process.env.MIRAY_ADMIN_PHONE = '09120000002'
   process.env.MIRAY_DATA_DIR = dir
   const { Database } = loadTS('../src/database.ts', import.meta.url)
   const db = new Database()
@@ -27,10 +28,23 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
     "INSERT INTO users(phone) VALUES ('09120000000'),('09120000001') RETURNING id",
   )
   const platform = db.scoped({ admin: true })
+  const [admin] = await db.query('INSERT INTO users(phone) VALUES ($1) RETURNING id', [
+    process.env.MIRAY_ADMIN_PHONE,
+  ])
+  await assert.rejects(
+    db.scoped({ ownerId: admin.id })(
+      "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Blocked','blocked')",
+      [admin.id],
+    ),
+    { code: '42501' },
+  )
   const [a, b, c] = await platform(
     "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'A','aaa'),($1,'B','bbb'),($2,'C','ccc') RETURNING id, owner_id",
     [alice.id, bob.id],
   )
+  await assert.rejects(platform('UPDATE salons SET owner_id=$1 WHERE id=$2', [admin.id, a.id]), {
+    code: '42501',
+  })
   for (const salon of [a, b, c]) {
     await platform("INSERT INTO tickets(salon_id,name,phone,message) VALUES ($1,'demo','000','hello')", [
       salon.id,

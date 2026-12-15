@@ -35,7 +35,10 @@ export default function Account() {
 
   return (
     <div className={s.narrow}>
-      <PageTitle title="حساب کاربری" description="این اطلاعات برای همه سالن‌های شما یکسان است." />
+      <PageTitle
+        title="حساب کاربری"
+        description={user.isAdmin ? 'حساب مدیر میرای' : 'این اطلاعات برای همه سالن‌های شما یکسان است.'}
+      />
       <section className={s.panel}>
         <div className={s.sectionHead}>
           <span className={s.icon + ' ' + s.rose}>
@@ -72,7 +75,7 @@ export default function Account() {
             <button className={s.primary} type="submit" disabled={busy}>
               {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
             </button>
-            {!salon && (
+            {!salon && !user.isAdmin && (
               <Link className={s.secondary} href="/dashboard/new">
                 ساخت سالن
               </Link>

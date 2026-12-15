@@ -174,9 +174,9 @@ export function Admin() {
           {sections}
         </nav>
         <div className={styles.account}>
-          <Link href="/dashboard" title="پنل سالن" aria-label="پنل سالن">
+          <Link href="/dashboard/account" title="حساب کاربری" aria-label="حساب کاربری">
             <CircleUserRound size={20} />
-            <span>پنل سالن</span>
+            <span>حساب کاربری</span>
             <ChevronLeft size={15} />
           </Link>
           <LogoutButton disabled={busy} redirectTo="/login" title="خروج" aria-label="خروج از حساب">

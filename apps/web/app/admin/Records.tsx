@@ -230,7 +230,12 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
           status: userRole(u),
           terms: u.name + ' ' + u.phone,
           action: action(u.id),
-          cells: [u.name || 'بدون نام', mobile(u.phone), userRole(u), number(owned.get(u.id) ?? 0)],
+          cells: [
+            u.name || 'بدون نام',
+            mobile(u.phone),
+            userRole(u),
+            u.isAdmin ? '—' : number(owned.get(u.id) ?? 0),
+          ],
         })),
       }
     }

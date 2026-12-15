@@ -20,8 +20,11 @@ import s from './SignIn.module.css'
 
 function destination(session: Session, register: boolean) {
   const query = new URLSearchParams(location.search)
-  const plan = plans.find((p) => p.id === query.get('plan'))
   const next = query.get('next')
+  if (session.user.isAdmin) {
+    return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
+  }
+  const plan = plans.find((p) => p.id === query.get('plan'))
   if (plan) {
     const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
     const page = session.salons.length ? '/dashboard/subscription' : '/dashboard/new'
@@ -29,7 +32,6 @@ function destination(session: Session, register: boolean) {
   }
   if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
   if (register && !session.tenantId) return '/dashboard/new'
-  if (session.user.isAdmin) return '/admin'
   return session.salons.length ? '/dashboard' : '/dashboard/new'
 }
 

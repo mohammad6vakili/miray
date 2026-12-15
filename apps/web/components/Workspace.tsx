@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import { PhotoThumb } from './PhotoThumb'
+import { SalonActions } from './SiteSession'
 import { teamContact } from '@/lib/navigation'
 
 const steps = [
@@ -57,10 +58,12 @@ export function Workspace() {
               <div className="stepPanel" id={'step-' + i} inert={i !== current}>
                 <div className="stepContent">
                   <p>{text}</p>
-                  <Link className="more" href={link}>
-                    {action}
-                    <ArrowLeft size={16} />
-                  </Link>
+                  <SalonActions ownerOnly={link === '/register'}>
+                    <Link className="more" href={link}>
+                      {action}
+                      <ArrowLeft size={16} />
+                    </Link>
+                  </SalonActions>
                 </div>
               </div>
             </div>

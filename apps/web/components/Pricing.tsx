@@ -15,6 +15,7 @@ import {
   type Plan,
 } from '@/lib/api'
 import { PlanGuide } from './PlanGuide'
+import { SalonActions } from './SiteSession'
 import s from './Pricing.module.css'
 
 const descriptions = {
@@ -66,10 +67,12 @@ function PlanCard({
             : 'برای ' + formatNumber(months) + ' ماه، ماهی ' + formatNumber(plan.price) + ' تومان'}
         </p>
       </div>
-      <Link className={'btn ' + (plan.id === 'pro' ? '' : 'outline')} href={choose(plan.id, months)}>
-        انتخاب {plan.name}
-        <ArrowLeft size={18} aria-hidden />
-      </Link>
+      <SalonActions>
+        <Link className={'btn ' + (plan.id === 'pro' ? '' : 'outline')} href={choose(plan.id, months)}>
+          انتخاب {plan.name}
+          <ArrowLeft size={18} aria-hidden />
+        </Link>
+      </SalonActions>
       <ul>
         {highlights.map((item) => (
           <li key={item}>
@@ -199,21 +202,23 @@ function Comparison({ months }: { months: Period }) {
             </tr>
           ))}
         </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">اشتراک {formatNumber(months)} ماهه</th>
-            {plans.map((plan) => (
-              <td key={plan.id}>
-                <Link
-                  href={choose(plan.id, months)}
-                  aria-label={'انتخاب ' + plan.name + ' برای ' + formatNumber(months) + ' ماه'}
-                >
-                  انتخاب
-                </Link>
-              </td>
-            ))}
-          </tr>
-        </tfoot>
+        <SalonActions>
+          <tfoot>
+            <tr>
+              <th scope="row">اشتراک {formatNumber(months)} ماهه</th>
+              {plans.map((plan) => (
+                <td key={plan.id}>
+                  <Link
+                    href={choose(plan.id, months)}
+                    aria-label={'انتخاب ' + plan.name + ' برای ' + formatNumber(months) + ' ماه'}
+                  >
+                    انتخاب
+                  </Link>
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </SalonActions>
       </table>
     </section>
   )
