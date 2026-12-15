@@ -1,8 +1,8 @@
 /** Each plan's price is the monthly fee in whole tomans. */
 export const plans = [
   { id: 'base', name: 'پایه', price: 1990000, providers: 5, branches: 1, smsPerMonth: 100 },
-  { id: 'pro', name: 'حرفه‌ای', price: 3990000, providers: 20, branches: 3, smsPerMonth: 150 },
-  { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null, smsPerMonth: 200 },
+  { id: 'pro', name: 'حرفه‌ای', price: 3990000, providers: 20, branches: 3, smsPerMonth: 300 },
+  { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null, smsPerMonth: 500 },
 ] as const
 export type Plan = (typeof plans)[number]['id']
 export const smsUnitPrice = 300

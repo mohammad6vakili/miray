@@ -24,7 +24,7 @@ const message = (text) => ({ text, to: '09120000000', requestId: randomUUID() })
 test('SMS quantities and charges use whole tomans independently of subscriptions', () => {
   assert.deepEqual(
     plans.map((p) => p.smsPerMonth),
-    [100, 150, 200],
+    [100, 300, 500],
   )
   assert.equal(smsUnitPrice, 300)
   assert.equal(smsTotal(1), 300)
@@ -116,26 +116,27 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       await check(1, 8)
       await change('base', 1)
       await change('pro', 0)
-      assert.equal((await check(51, 8)).resetAt, initial.resetAt)
+      assert.equal((await check(300 - 99, 8)).resetAt, initial.resetAt)
       await change('infinite', 0)
       const next = await change('base', 1)
-      assert.equal((await check(101, 8)).resetAt, initial.resetAt)
+      assert.equal((await check(500 - 99, 8)).resetAt, initial.resetAt)
       await subscriptions.cancel(salonId, ownerId, { paymentId: next.scheduled.paymentId })
       await sms.topUp(scope, purchase(2))
       const [salon] = await q('SELECT billing_credit,expires_at FROM salons WHERE id=$1', [salonId])
       assert.equal(Number(salon.billing_credit), 1_990_000)
       assert.equal(salon.expires_at.toISOString(), next.expiresAt.toISOString())
-      await check(101, 10)
+      await check(500 - 99, 10)
     },
   )
   await t.test(
     'debits free first, releases rejected reservations, blocks overspending and reconciles timeouts once',
     async () => {
-      const reject = await sms.send(scope, message('-'.repeat(105)))
-      assert.deepEqual([reject.free, reject.paid, reject.status], [101, 4, 'rejected'])
-      await check(101, 10)
-      const sent = await sms.send(scope, message('x'.repeat(109)))
-      assert.deepEqual([sent.free, sent.paid], [101, 8])
+      const remainingFree = 500 - 99
+      const reject = await sms.send(scope, message('-'.repeat(remainingFree + 4)))
+      assert.deepEqual([reject.free, reject.paid, reject.status], [remainingFree, 4, 'rejected'])
+      await check(remainingFree, 10)
+      const sent = await sms.send(scope, message('x'.repeat(remainingFree + 8)))
+      assert.deepEqual([sent.free, sent.paid], [remainingFree, 8])
       await check(0, 2)
       const hold = message('?')
       await assert.rejects(sms.send(scope, hold), /timeout/)
@@ -170,14 +171,14 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       await q("UPDATE payments SET starts_at=now()-interval '1 millisecond' WHERE id=$1", [
         next.scheduled.paymentId,
       ])
-      await check(150, 50)
+      await check(300, 50)
       await sms.send(scope, message('hello'))
-      await check(145, 50)
+      await check(295, 50)
       await q('UPDATE salons SET suspended=true WHERE id=$1', [salonId])
       await assert.rejects(sms.topUp(scope, purchase(2)), status(403))
       await assert.rejects(sms.send(scope, message('a')), status(403))
       await q('UPDATE salons SET suspended=false WHERE id=$1', [salonId])
-      await check(145, 50)
+      await check(295, 50)
       await q(
         "UPDATE salons SET expires_at=now()-interval '1 month',next_expires_at=now()-interval '1 day' WHERE id=$1",
         [salonId],
