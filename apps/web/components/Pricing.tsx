@@ -106,6 +106,16 @@ const groups = [true, false].flatMap((available) => {
   }))
 })
 
+function GroupHeading({ title, note }: { title: string; note: string }) {
+  return (
+    <tr>
+      <th colSpan={plans.length + 1} scope="rowgroup">
+        {title} <span>{note}</span>
+      </th>
+    </tr>
+  )
+}
+
 function Comparison({ months }: { months: Period }) {
   const [different, setDifferent] = useState(false)
   return (
@@ -134,11 +144,7 @@ function Comparison({ months }: { months: Period }) {
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <th colSpan={plans.length + 1} scope="rowgroup">
-              پیامک <span>برای هر سالن</span>
-            </th>
-          </tr>
+          <GroupHeading title="پیامک" note="برای هر سالن" />
           <tr>
             <th scope="row">پیامک رایگان در ماه</th>
             {plans.map((plan) => (
@@ -159,12 +165,7 @@ function Comparison({ months }: { months: Period }) {
           if (!features.length) return null
           return (
             <tbody key={group + available}>
-              <tr>
-                <th colSpan={plans.length + 1} scope="rowgroup">
-                  {group}
-                  <span>{available ? 'فعال' : 'در راه'}</span>
-                </th>
-              </tr>
+              <GroupHeading title={group} note={available ? 'فعال' : 'در راه'} />
               {features.map((feature) => (
                 <tr key={feature.id}>
                   <th scope="row">{feature.title}</th>
@@ -188,11 +189,7 @@ function Comparison({ months }: { months: Period }) {
           )
         })}
         <tbody>
-          <tr>
-            <th colSpan={plans.length + 1} scope="rowgroup">
-              ظرفیت هر سالن <span>پس از عرضه</span>
-            </th>
-          </tr>
+          <GroupHeading title="ظرفیت هر سالن" note="پس از عرضه" />
           {(['providers', 'branches'] as const).map((key) => (
             <tr key={key}>
               <th scope="row">{key === 'providers' ? 'خدمت‌دهنده' : 'شعبه'}</th>
