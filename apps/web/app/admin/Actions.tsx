@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Phone } from 'lucide-react'
 import { plans, type AdminData, type Plan } from '@/lib/api'
+import { FieldError, Select, validation } from '@/components/Controls'
 import { domains, mobile, planName, salonStatus, status, userRole, type Detail } from './Records'
 import { Alert, date, Details, Dialog, number } from './ui'
 import styles from './admin.module.css'
@@ -23,13 +24,34 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   const [step, setStep] = useState<'grant' | 'suspend' | 'approve' | 'reject' | 'guide' | null>(null)
   const grant = useRef<{ plan: Plan; months: number; requestId: string } | null>(null)
 
-  async function submit(path: string, changes: object, message: string) {
-    setError('')
-    try {
-      await update(path, changes, message)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'تغییرات ذخیره نشد. دوباره تلاش کنید.')
-    }
+  const field = useRef<HTMLTextAreaElement>(null)
+  function validNote(label: string) {
+    const problem = validation.required(text, label)
+    setError(problem)
+    if (problem) field.current?.focus()
+    return !problem
+  }
+  function note(label: string, limit: number, rows = 4) {
+    return (
+      <label>
+        {label}
+        <textarea
+          ref={field}
+          rows={rows}
+          required
+          aria-invalid={!!error}
+          aria-describedby={error ? 'note-error' : undefined}
+          value={text}
+          maxLength={limit}
+          disabled={busy}
+          onChange={(e) => {
+            setText(e.target.value)
+            if (error) setError(validation.required(e.target.value, label))
+          }}
+        />
+        <FieldError message={error} id="note-error" />
+      </label>
+    )
   }
 
   function confirm(label: string, callback: () => void, destructive = false) {
@@ -62,7 +84,6 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     return (
       <Dialog title={title} onClose={onClose} busy={busy}>
         {contents}
-        {error && <Alert>{error}</Alert>}
       </Dialog>
     )
   }
@@ -91,7 +112,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       if (!grant.current || grant.current.plan !== plan || grant.current.months !== months) {
         grant.current = { plan, months, requestId: crypto.randomUUID() }
       }
-      void submit('salons/' + id, grant.current, 'اشتراک سالن به‌روزرسانی شد.')
+      void update('salons/' + id, grant.current, 'اشتراک سالن به‌روزرسانی شد.')
     }
     return show(
       salon.name,
@@ -132,7 +153,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             {confirm(
               toggle,
               () =>
-                submit(
+                update(
                   'salons/' + id,
                   { suspended: !suspended },
                   suspended ? 'تعلیق سالن برداشته شد.' : 'سالن تعلیق شد.',
@@ -161,26 +182,26 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               <>
                 <h3>ثبت اشتراک توسط مدیر</h3>
                 <div className={styles.fields}>
-                  <label>
+                  <div>
                     پلن
-                    <select value={plan} onChange={(e) => setPlan(e.target.value as Plan)}>
-                      {plans.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
+                    <Select
+                      label="پلن"
+                      value={plan}
+                      onChange={(v) => setPlan(v as Plan)}
+                      options={plans.map((p) => ({ value: p.id, label: p.name }))}
+                      disabled={busy}
+                    />
+                  </div>
+                  <div>
                     مدت
-                    <select value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-                      {[1, 3, 6, 12].map((m) => (
-                        <option key={m} value={m}>
-                          {number(m)} ماه
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <Select
+                      label="مدت"
+                      value={String(months)}
+                      onChange={(v) => setMonths(Number(v))}
+                      options={[1, 3, 6, 12].map((m) => ({ value: String(m), label: number(m) + ' ماه' }))}
+                      disabled={busy}
+                    />
+                  </div>
                 </div>
               </>
             )}
@@ -245,8 +266,8 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ],
             ['پلن', planName(p.plan)],
             ['مدت', number(p.months) + ' ماه'],
-            ['مبلغ', number(p.amount) + ' تومان'],
-            ['نوع', p.source === 'admin' ? 'ثبت توسط مدیر' : 'پرداخت آزمایشی'],
+            ['ارزش اشتراک', number(p.amount) + ' تومان'],
+            ['نوع', p.source === 'admin' ? 'ثبت توسط مدیر' : 'بدون برداشت وجه'],
             ['تاریخ', date(p.createdAt)],
           ]}
         />,
@@ -276,7 +297,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             <button
               className={styles.primary}
               disabled={busy}
-              onClick={() => submit('demos/' + id, { done: !d.done }, 'وضعیت پیگیری به‌روزرسانی شد.')}
+              onClick={() => update('demos/' + id, { done: !d.done }, 'وضعیت پیگیری به‌روزرسانی شد.')}
             >
               {d.done ? 'بازگشت به صف پیگیری' : 'پیگیری شد'}
             </button>
@@ -288,11 +309,8 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   if (type === 'domains' && salon?.domain && salon.domainStatus) {
     const eligible = status(salon) === 'فعال' && salon.plan !== 'base'
     function review(approve: boolean) {
-      if (!approve && !text.trim()) {
-        setError('دلیل رد درخواست را بنویسید.')
-        return
-      }
-      void submit(
+      if (!approve && !validNote('دلیل رد درخواست')) return
+      void update(
         'salons/' + id,
         {
           domainStatus: approve ? 'active' : 'rejected',
@@ -326,16 +344,13 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
           </p>
         ) : step === 'guide' ? (
           <>
-            <label>
-              مراحل اتصال و نام‌سرورهای این دامنه
-              <textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} rows={5} />
-            </label>
+            {note('مراحل اتصال و نام‌سرورهای این دامنه', 500, 5)}
             <p className={styles.hint}>
               راهنما در پنل مالک نمایش داده می‌شود. تا تأیید شما دامنه در حال بررسی می‌ماند.
             </p>
             {confirm('ثبت راهنما', () => {
-              if (!text.trim()) return setError('راهنمای اتصال را بنویسید.')
-              void submit(
+              if (!validNote('راهنمای اتصال')) return
+              void update(
                 'salons/' + id,
                 { domain: salon.domain, domainStatus: 'pending', domainNote: text.trim() },
                 'راهنمای اتصال در پنل سالن ثبت شد.',
@@ -352,10 +367,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
           </>
         ) : step === 'reject' ? (
           <>
-            <label>
-              دلیل رد درخواست برای مالک سالن
-              <textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} rows={4} />
-            </label>
+            {note('دلیل رد درخواست برای مالک سالن', 500)}
             {confirm('ثبت رد درخواست', () => review(false), true)}
           </>
         ) : (
@@ -427,10 +439,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             </>
           ) : (
             <>
-              <label>
-                {ticket.salonId ? 'پاسخ به سالن' : 'یادداشت پیگیری'}
-                <textarea rows={4} value={text} maxLength={3000} onChange={(e) => setText(e.target.value)} />
-              </label>
+              {note(ticket.salonId ? 'پاسخ به سالن' : 'یادداشت پیگیری', 3000)}
               <p className={styles.hint}>
                 {ticket.salonId
                   ? 'پاسخ در پنل سالن نمایش داده می‌شود.'
@@ -438,14 +447,15 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               </p>
               <button
                 className={styles.primary}
-                disabled={busy || !text.trim()}
-                onClick={() =>
-                  submit(
+                disabled={busy}
+                onClick={() => {
+                  if (!validNote(ticket.salonId ? 'پاسخ' : 'یادداشت پیگیری')) return
+                  void update(
                     'tickets/' + id,
                     { reply: text.trim() },
                     ticket.salonId ? 'پاسخ برای سالن ثبت شد.' : 'نتیجه پیگیری ثبت شد.',
                   )
-                }
+                }}
               >
                 {ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجه'}
               </button>

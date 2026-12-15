@@ -1,8 +1,18 @@
 'use client'
 
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
 import { ApiError, plans, type Salon, type Session, type Plan } from '@/lib/api'
+import { FieldError, toast } from '@/components/Controls'
 import s from './dashboard.module.css'
 
 type DashboardContext = Session & {
@@ -32,6 +42,49 @@ export function errorMessage(err: unknown) {
     return err.message
   }
   return 'ارتباط با میرای برقرار نشد. اینترنت را بررسی و دوباره تلاش کنید.'
+}
+
+// API failures are already announced globally. Only handle lost sessions and local exceptions here.
+export function handleFailure(err: unknown) {
+  if (!(err instanceof ApiError)) toast('درخواست انجام نشد. دوباره تلاش کنید.')
+  else if (err.status === 401) redirectLogin()
+}
+
+export function useValidation<K extends string>(rules: Record<K, (value: string) => string>) {
+  const id = useId()
+  const [errors, setErrors] = useState<Partial<Record<K, string>>>({})
+  function validate(form: HTMLFormElement) {
+    const data = new FormData(form)
+    const next: Partial<Record<K, string>> = {}
+    let first: K | undefined
+    for (const name of Object.keys(rules) as K[]) {
+      const error = rules[name](String(data.get(name) ?? ''))
+      if (error) {
+        next[name] = error
+        first ??= name
+      }
+    }
+    setErrors(next)
+    if (first) form.querySelector<HTMLElement>('[name="' + first + '"]')?.focus()
+    return !first
+  }
+  function input(name: K) {
+    return {
+      name,
+      'aria-invalid': !!errors[name],
+      'aria-describedby': errors[name] ? id + name : undefined,
+      onInput(event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        if (errors[name]) {
+          const error = rules[name](event.currentTarget.value)
+          setErrors((previous) => ({ ...previous, [name]: error }))
+        }
+      },
+    }
+  }
+  function message(name: K) {
+    return <FieldError message={errors[name]} id={id + name} />
+  }
+  return { validate, input, message }
 }
 
 export const fa = (value: number) => value.toLocaleString('fa-IR')
@@ -113,13 +166,29 @@ export function Dialog({
   useEffect(() => {
     const node = dialog.current!
     node.showModal()
-    return () => node.close()
+    const old = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      node.close()
+      document.body.style.overflow = old
+    }
   }, [])
   return (
     <dialog
       ref={dialog}
       className={s.dialog}
       aria-labelledby={titleId}
+      onClick={(event) => {
+        if (busy || event.target !== event.currentTarget) return
+        const box = event.currentTarget.getBoundingClientRect()
+        if (
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom
+        )
+          close()
+      }}
       onCancel={(event) => {
         event.preventDefault()
         if (!busy) close()

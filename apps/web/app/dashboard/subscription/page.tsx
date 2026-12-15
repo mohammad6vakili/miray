@@ -4,10 +4,11 @@ import { useSearchParams } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { Check, Crown, ReceiptText, RefreshCw } from 'lucide-react'
 import { api, plans, type Payment, type Salon } from '@/lib/api'
+import { Select } from '@/components/Controls'
 import {
   date,
   Dialog,
-  errorMessage,
+  handleFailure,
   fa,
   isActive,
   Loading,
@@ -39,7 +40,6 @@ function Checkout({
   success: (next: Salon) => void
 }) {
   const [months, setMonths] = useState(1)
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const request = useRef('')
 
@@ -47,7 +47,6 @@ function Checkout({
     event.preventDefault()
     if (busy) return
     setBusy(true)
-    setError('')
     try {
       request.current ||= crypto.randomUUID()
       const result = await api<Salon>('/salons/' + salon.id + '/subscribe', 'POST', {
@@ -57,13 +56,13 @@ function Checkout({
       })
       success(result)
     } catch (err) {
-      setError(errorMessage(err))
+      handleFailure(err)
       setBusy(false)
     }
   }
   return (
     <Dialog title="بررسی اشتراک" close={close} busy={busy}>
-      <form className={s.stack} onSubmit={submit}>
+      <form noValidate className={s.stack} onSubmit={submit}>
         <div className={s.review}>
           <div>
             <span>سالن</span>
@@ -78,39 +77,37 @@ function Checkout({
             <strong>{fa(plan.price)} تومان</strong>
           </div>
         </div>
-        <label className={s.field}>
+        <div className={s.field}>
           مدت اشتراک
-          <select
-            value={months}
-            onChange={(event) => {
-              setMonths(Number(event.target.value))
+          <Select
+            label="مدت اشتراک"
+            value={String(months)}
+            options={[1, 3, 6, 12].map((n) => ({ value: String(n), label: fa(n) + ' ماه' }))}
+            onChange={(value) => {
+              setMonths(Number(value))
               request.current = ''
-              setError('')
             }}
             disabled={busy}
-          >
-            {[1, 3, 6, 12].map((n) => (
-              <option key={n} value={n}>
-                {fa(n)} ماه
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
         <p>
           {reviewNote(salon, plan)}{' '}
           {plan.id === 'base' && salon.domain && 'در پلن پایه، دامنه اختصاصی غیرفعال می‌شود.'}
         </p>
         <div className={s.review}>
           <div>
-            <b>مبلغ کل</b>
+            <span>ارزش اشتراک</span>
             <strong>{fa(plan.price * months)} تومان</strong>
           </div>
+          <div>
+            <b>قابل پرداخت</b>
+            <strong>۰ تومان</strong>
+          </div>
         </div>
-        <Notice>پرداخت آزمایشی است. هیچ مبلغی از حساب شما کم نمی‌شود.</Notice>
-        <Notice kind="error">{error}</Notice>
+        <Notice>اشتراک بدون برداشت وجه فعال می‌شود.</Notice>
         <div className={s.actions}>
           <button className={s.primary + ' ' + s.grow} disabled={busy}>
-            {busy ? 'در حال ثبت…' : 'تأیید و پرداخت آزمایشی'}
+            {busy ? 'در حال ثبت…' : 'تأیید و فعال‌سازی'}
           </button>
           <button type="button" className={s.secondary} onClick={close} disabled={busy}>
             انصراف
@@ -153,8 +150,8 @@ function History({ salonId }: { salonId: string }) {
             </time>
           </div>
           <div>
-            <strong>{fa(item.amount)} تومان</strong>
-            <span className={s.subtle}>{item.source === 'admin' ? 'ثبت توسط میرای' : 'پرداخت آزمایشی'}</span>
+            <strong>{item.source === 'admin' ? 'ثبت توسط میرای' : 'فعال‌سازی بدون برداشت وجه'}</strong>
+            {item.amount > 0 && <span className={s.subtle}>ارزش اشتراک {fa(item.amount)} تومان</span>}
           </div>
         </div>
       ))}
@@ -178,7 +175,7 @@ export default function Subscription() {
       <div className={s.stack}>
         {revision > 0 && (
           <Notice kind="success">
-            پرداخت آزمایشی ثبت شد. اشتراک {planName(salon.plan)} تا {date(salon.expiresAt!)} اعتبار دارد.
+            اشتراک {planName(salon.plan)} تا {date(salon.expiresAt!)} فعال شد.
           </Notice>
         )}
         {salon.plan && (

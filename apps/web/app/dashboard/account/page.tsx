@@ -4,29 +4,28 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { CircleUserRound, LogOut, Shield } from 'lucide-react'
 import { api } from '@/lib/api'
-import { errorMessage, Notice, PageTitle, useDashboard } from '../shared'
+import { validation } from '@/components/Controls'
+import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import s from '../dashboard.module.css'
 
 export default function Account() {
   const { user, salon, saveName, logout, loggingOut } = useDashboard()
   const [name, setName] = useState(user.name || '')
-  const [error, setError] = useState('')
+  const fields = useValidation({ name: (value) => validation.required(value, 'نام و نام خانوادگی', 2) })
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || !fields.validate(event.currentTarget)) return
     const next = name.trim()
-    if (next.length < 2) return setError('نام و نام خانوادگی خود را وارد کنید.')
-    setError('')
     setBusy(true)
     try {
       await api('/me', 'PATCH', { name: next })
       saveName(next)
       setSaved(true)
     } catch (err) {
-      setError(errorMessage(err))
+      handleFailure(err)
     } finally {
       setBusy(false)
     }
@@ -42,11 +41,12 @@ export default function Account() {
           </span>
           <h2>اطلاعات شخصی</h2>
         </div>
-        <form onSubmit={submit} className={s.stack}>
+        <form noValidate onSubmit={submit} className={s.stack}>
           <label className={s.field}>
             نام و نام خانوادگی
             <input
-              name="name"
+              {...fields.input('name')}
+              placeholder="نام و نام خانوادگی‌تان را بنویسید"
               autoComplete="name"
               required
               minLength={2}
@@ -58,13 +58,13 @@ export default function Account() {
                 setSaved(false)
               }}
             />
+            {fields.message('name')}
           </label>
           <label className={s.field}>
             شماره موبایل
             <input type="tel" dir="ltr" value={user.phone} readOnly />
             <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
           </label>
-          <Notice kind="error">{error}</Notice>
           {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
           <div className={s.actions}>
             <button className={s.primary} type="submit" disabled={busy}>

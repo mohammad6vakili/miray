@@ -3,14 +3,15 @@
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronLeft, Crown, Globe2, Headset, PencilLine, Plus, Store } from 'lucide-react'
-import { api, type Salon } from '@/lib/api'
+import { api, englishDigits, type Salon } from '@/lib/api'
+import { validation } from '@/components/Controls'
 import {
   date,
   Dialog,
   domainLabel,
-  errorMessage,
+  handleFailure,
+  useValidation,
   isActive,
-  Notice,
   PageTitle,
   planName,
   useDashboard,
@@ -20,50 +21,78 @@ import s from './dashboard.module.css'
 function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
   const { saveSalon } = useDashboard()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const edit = useValidation({
+    name: (value) => validation.required(value, 'نام سالن', 2),
+    phone: (value) => {
+      const phone = englishDigits(value)
+        .replace(/[\s()-]/g, '')
+        .replace(/^(?:\+98|0098)/, '0')
+      return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
+    },
+  })
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || !edit.validate(event.currentTarget)) return
     const fields = Object.fromEntries(new FormData(event.currentTarget))
-    if (String(fields.name).trim().length < 2) return setError('نام سالن را کامل بنویسید.')
     setBusy(true)
-    setError('')
     try {
       saveSalon(await api<Salon>('/salons/' + salon.id, 'PATCH', fields))
       close()
     } catch (err) {
-      setError(errorMessage(err))
+      handleFailure(err)
       setBusy(false)
     }
   }
   return (
     <Dialog title="ویرایش اطلاعات سالن" close={close} busy={busy}>
-      <form onSubmit={submit} className={s.stack}>
+      <form noValidate onSubmit={submit} className={s.stack}>
         <label className={s.field}>
           نام سالن
-          <input required name="name" minLength={2} maxLength={100} defaultValue={salon.name} />
+          <input
+            required
+            disabled={busy}
+            {...edit.input('name')}
+            minLength={2}
+            maxLength={100}
+            defaultValue={salon.name}
+          />
+          {edit.message('name')}
         </label>
         <label className={s.field}>
           تلفن سالن
           <input
-            name="phone"
+            {...edit.input('phone')}
+            disabled={busy}
             type="tel"
             inputMode="tel"
             maxLength={30}
             dir="ltr"
             defaultValue={salon.phone}
-            placeholder="02112345678"
+            placeholder="02188776655"
           />
+          {edit.message('phone')}
         </label>
         <label className={s.field}>
           شهر
-          <input name="city" maxLength={80} defaultValue={salon.city} />
+          <input
+            name="city"
+            disabled={busy}
+            autoComplete="address-level2"
+            maxLength={80}
+            defaultValue={salon.city}
+          />
         </label>
         <label className={s.field}>
           نشانی
-          <textarea name="address" rows={2} maxLength={500} defaultValue={salon.address} />
+          <textarea
+            name="address"
+            disabled={busy}
+            autoComplete="street-address"
+            rows={2}
+            maxLength={500}
+            defaultValue={salon.address}
+          />
         </label>
-        <Notice kind="error">{error}</Notice>
         <button disabled={busy} className={s.primary}>
           {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
         </button>
@@ -106,11 +135,7 @@ export default function Overview() {
               <ArrowLeft size={18} />
             </Link>
           </div>
-          <div aria-hidden className={s.petal}>
-            {Array.from({ length: 9 }, (_, index) => (
-              <i key={index} style={{ transform: 'rotate(' + index * 40 + 'deg)' }} />
-            ))}
-          </div>
+          <div aria-hidden className={s.monogram} />
         </section>
 
         <div className={s.grid}>

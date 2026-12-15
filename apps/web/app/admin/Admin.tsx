@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   CalendarDays,
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   Globe,
   LayoutGrid,
   LogOut,
+  Menu,
   MessagesSquare,
   RefreshCw,
   Store,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError, type AdminData } from '@/lib/api'
 import { Brand } from '@/components/Brand'
-import { date, number, Alert } from './ui'
+import { date, number, Alert, Dialog } from './ui'
 import { Records, Overview, type RecordView, type Detail } from './Records'
 import { Actions } from './Actions'
 import styles from './admin.module.css'
@@ -46,7 +47,7 @@ export function Admin() {
   const [busy, setBusy] = useState(true)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
-  const nav = useRef<HTMLElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const refresh = useCallback(async () => {
     setBusy(true)
@@ -77,12 +78,6 @@ export function Admin() {
     setNotice('')
   }, [page.key])
   useEffect(() => {
-    const menu = nav.current
-    if (menu && menu.scrollWidth > menu.clientWidth) {
-      menu.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
-    }
-  }, [page.key, !!data])
-  useEffect(() => {
     if (!notice) return
     const id = window.setTimeout(() => setNotice(''), 5000)
     return () => window.clearTimeout(id)
@@ -94,7 +89,6 @@ export function Admin() {
       await api('/auth/logout', 'POST')
       window.location.replace('/login')
     } catch {
-      setIssue('خروج از حساب انجام نشد. دوباره تلاش کنید.')
       setBusy(false)
     }
   }
@@ -112,7 +106,6 @@ export function Admin() {
         await refresh()
         return
       }
-      throw error
     } finally {
       setSaving(false)
     }
@@ -134,7 +127,6 @@ export function Admin() {
             <button className={styles.link} disabled={busy} onClick={logout}>
               خروج از حساب
             </button>
-            {issue && <Alert>{issue}</Alert>}
           </>
         ) : issue ? (
           <>
@@ -154,28 +146,40 @@ export function Admin() {
     domains: data.salons.filter((s) => s.domainStatus === 'pending').length,
     demos: data.demos.filter((d) => !d.done).length,
   }
+  const sections = views.map(({ key, label, Icon }) => (
+    <Link
+      key={key}
+      href={key === 'home' ? '/admin' : '/admin?tab=' + key}
+      aria-current={key === page.key ? 'page' : undefined}
+      onClick={() => setMenuOpen(false)}
+    >
+      <Icon size={19} strokeWidth={1.8} />
+      {label}
+      {!!pending[key] && <span aria-label="نیازمند بررسی">{number(pending[key]!)}</span>}
+    </Link>
+  ))
 
   return (
     <div className={styles.shell}>
       <aside className={styles.aside}>
         <div className={styles.brand}>
+          <button
+            type="button"
+            className={styles.iconButton + ' ' + styles.menuButton}
+            aria-label="فهرست مدیریت"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={20} />
+          </button>
           <Link href="/" aria-label="سایت میرای">
             <Brand />
           </Link>
           <span>مدیریت</span>
         </div>
-        <nav ref={nav} aria-label="مدیریت میرای" className={styles.nav}>
-          {views.map(({ key, label, Icon }) => (
-            <Link
-              key={key}
-              href={key === 'home' ? '/admin' : '/admin?tab=' + key}
-              aria-current={key === page.key ? 'page' : undefined}
-            >
-              <Icon size={19} strokeWidth={1.8} />
-              {label}
-              {!!pending[key] && <span aria-label="نیازمند بررسی">{number(pending[key]!)}</span>}
-            </Link>
-          ))}
+        <nav aria-label="مدیریت میرای" className={styles.nav}>
+          {sections}
         </nav>
         <div className={styles.account}>
           <Link href="/dashboard" title="پنل سالن" aria-label="پنل سالن">
@@ -207,7 +211,6 @@ export function Admin() {
             <RefreshCw size={17} />
           </button>
         </header>
-        {issue && <Alert>{issue}</Alert>}
         {notice && (
           <div className={styles.notice}>
             <Alert success>{notice}</Alert>
@@ -225,6 +228,13 @@ export function Admin() {
           />
         )}
       </main>
+      {menuOpen && (
+        <Dialog title="بخش‌های مدیریت" onClose={() => setMenuOpen(false)} busy={false}>
+          <nav aria-label="مدیریت میرای" className={styles.nav}>
+            {sections}
+          </nav>
+        </Dialog>
+      )}
       {detail && (
         <Actions
           key={detail.type + detail.id}

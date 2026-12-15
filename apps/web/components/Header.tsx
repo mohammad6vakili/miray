@@ -1,7 +1,8 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
-import Link from 'next/link'
+
+import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import Link from 'next/link'
 import {
   ChevronDown,
   Menu,
@@ -9,23 +10,31 @@ import {
   ArrowLeft,
   BookOpen,
   NotebookText,
-  LayoutGrid,
   CircleUserRound,
+  MessageCircle,
+  CalendarDays,
+  Compass,
+  type LucideIcon,
 } from 'lucide-react'
 import { Brand } from './Brand'
 import { features } from '@/lib/content'
 import { api, type Session } from '@/lib/api'
 
-const resources = [
-  { title: 'راهنمای استفاده', href: '/docs', icon: BookOpen },
-  { title: 'وبلاگ میرای', href: '/blog', icon: NotebookText },
+const resources: [string, string, LucideIcon][] = [
+  ['/docs', 'راهنمای استفاده', BookOpen],
+  ['/blog', 'مجلهٔ میرای', NotebookText],
+  ['/contact', 'تماس با ما', MessageCircle],
+  ['/demo', 'هماهنگی جلسهٔ دمو', CalendarDays],
 ]
+
 export function Header({ signedIn }: { signedIn: boolean }) {
   const path = usePathname()
   const [open, setOpen] = useState('')
   const [mobile, setMobile] = useState(false)
   const [me, setMe] = useState<Session>()
   const root = useRef<HTMLElement>(null)
+  const menuToggle = useRef<HTMLButtonElement>(null)
+  const toggles = useRef<Record<string, HTMLButtonElement | null>>({})
   useEffect(() => {
     let active = true
     if (signedIn)
@@ -38,106 +47,137 @@ export function Header({ signedIn }: { signedIn: boolean }) {
       active = false
     }
   }, [signedIn])
-  useEffect(() => {
+  function close() {
     setOpen('')
     setMobile(false)
-  }, [path])
+  }
+  useEffect(close, [path])
   useEffect(() => {
     function click(e: Event) {
-      if (!root.current?.contains(e.target as Node)) {
-        setOpen('')
-        setMobile(false)
-      }
+      if (!root.current?.contains(e.target as Node)) close()
     }
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return
+      if (open) {
+        toggles.current[open]?.focus()
         setOpen('')
+      } else if (mobile) {
+        menuToggle.current?.focus()
         setMobile(false)
       }
     }
-    document.addEventListener('click', click)
+    document.addEventListener('pointerdown', click)
+    document.addEventListener('focusin', click)
     document.addEventListener('keydown', key)
     return () => {
-      document.removeEventListener('click', click)
+      document.removeEventListener('pointerdown', click)
+      document.removeEventListener('focusin', click)
       document.removeEventListener('keydown', key)
     }
-  }, [])
+  }, [open, mobile])
+  function toggle(id: string, title: string) {
+    return (
+      <button
+        ref={(el) => {
+          toggles.current[id] = el
+        }}
+        onClick={() => setOpen(open === id ? '' : id)}
+        aria-expanded={open === id}
+        aria-controls={open === id ? id : undefined}
+      >
+        {title}
+        <ChevronDown size={15} />
+      </button>
+    )
+  }
   return (
-    <header ref={root} className="topbar">
+    <header
+      ref={root}
+      className="topbar"
+      onClick={(e) => {
+        if ((e.target as Element).closest('a')) close()
+      }}
+    >
       <div className="wide bar">
         <button
-          aria-label={mobile ? 'بستن فهرست' : 'نمایش فهرست'}
           className="navToggle"
           aria-expanded={mobile}
-          onClick={() => setMobile(!mobile)}
+          aria-label={mobile ? 'بستن فهرست' : 'نمایش فهرست'}
+          ref={menuToggle}
+          onClick={() => {
+            setOpen('')
+            setMobile(!mobile)
+          }}
         >
           {mobile ? <X /> : <Menu />}
         </button>
-        <Link href="/" aria-label="میرای، صفحهٔ اصلی">
+        <Link href="/" aria-label="میرای، صفحهٔ اصلی" className="barLogo">
           <Brand />
         </Link>
-        <nav
-          className={mobile ? 'nav active' : 'nav'}
-          onClick={(e) => {
-            if ((e.target as Element).closest('a')) {
-              setOpen('')
-              setMobile(false)
-            }
-          }}
-        >
+        <nav aria-label="فهرست اصلی" className={mobile ? 'nav active' : 'nav'}>
           <div className="dropdown">
-            <button
-              onClick={() => setOpen(open === 'product' ? '' : 'product')}
-              aria-expanded={open === 'product'}
-            >
-              امکانات <ChevronDown size={16} />
-            </button>
-            {open === 'product' && (
-              <div className="dropdownBox mega">
-                {features.slice(0, 6).map((f) => (
-                  <Link key={f.id} href={'/features/' + f.id}>
-                    <f.icon size={20} color={f.color} />
-                    {f.title}
+            {toggle('products', 'امکانات')}
+            {open === 'products' && (
+              <div id="products" className="dropdownBox mega">
+                <div className="megaInside">
+                  <Link href="/features" className="overviewLink">
+                    <Compass size={23} />
+                    <b>آشنایی با امکانات میرای</b>
+                    <ArrowLeft size={17} />
                   </Link>
-                ))}
-                <Link href="/features">
-                  <LayoutGrid size={18} />
-                  همهٔ امکانات
-                  <ArrowLeft size={16} />
+                  {features.map((f) => (
+                    <Link className="menuItem" key={f.id} href={'/features/' + f.id}>
+                      <f.icon size={19} />
+                      {f.title}
+                    </Link>
+                  ))}
+                </div>
+                <Link href="/#workspace" className="megaAside">
+                  <img src="/studio.webp" alt="" />
+                  <span>
+                    پنل مدیریت سالن را ببینید <ArrowLeft size={16} />
+                  </span>
                 </Link>
               </div>
             )}
           </div>
-          <Link href="/pricing">تعرفه‌ها</Link>
+          <Link href="/pricing" aria-current={path === '/pricing' ? 'page' : undefined}>
+            تعرفه‌ها
+          </Link>
           <div className="dropdown">
-            <button
-              onClick={() => setOpen(open === 'resources' ? '' : 'resources')}
-              aria-expanded={open === 'resources'}
-            >
-              منابع <ChevronDown size={16} />
-            </button>
+            {toggle('resources', 'منابع')}
             {open === 'resources' && (
-              <div className="dropdownBox">
-                {resources.map((r) => (
-                  <Link href={r.href} key={r.href}>
-                    <r.icon size={18} />
-                    {r.title}
+              <div className="dropdownBox" id="resources">
+                {resources.map(([href, title, Icon]) => (
+                  <Link href={href} key={href} className="menuItem">
+                    <Icon size={18} />
+                    {title}
                   </Link>
                 ))}
               </div>
             )}
           </div>
-          <Link href="/about">درباره ما</Link>
-          <Link href="/contact">تماس با ما</Link>
-          <Link className="mobileOnly" href="/demo">
-            درخواست دمو
+          <Link href="/about" aria-current={path === '/about' ? 'page' : undefined}>
+            درباره ما
           </Link>
+          <Link href="/contact" aria-current={path === '/contact' ? 'page' : undefined}>
+            تماس با ما
+          </Link>
+          {me?.user.isAdmin && (
+            <Link className="mobileOnly" href="/admin">
+              مدیریت میرای
+            </Link>
+          )}
         </nav>
         <div className="headerActions">
           {me ? (
             <>
-              {me.user.isAdmin && <Link href="/admin">مدیریت</Link>}
-              <Link href="/dashboard" className="btn small">
+              {me.user.isAdmin && (
+                <Link href="/admin" className="desktopOnly">
+                  مدیریت میرای
+                </Link>
+              )}
+              <Link className="btn small" href="/dashboard">
                 <CircleUserRound size={18} />
                 حساب کاربری
               </Link>
@@ -145,8 +185,9 @@ export function Header({ signedIn }: { signedIn: boolean }) {
           ) : (
             <>
               <Link href="/login">ورود</Link>
-              <Link className="btn small" href="/register">
+              <Link href="/register" className="btn small">
                 ثبت‌نام رایگان
+                <ArrowLeft size={17} />
               </Link>
             </>
           )}

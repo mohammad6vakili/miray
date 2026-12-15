@@ -1,9 +1,11 @@
 'use client'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, PencilLine } from 'lucide-react'
-import { api, englishDigits, plans, type Session } from '@/lib/api'
-import { Brand } from './Brand'
+
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ClipboardEvent } from 'react'
+import { ArrowLeft, ChevronRight, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
+import { api, ApiError, englishDigits, formatNumber, plans, type Session } from '@/lib/api'
+import { FieldError, validation } from '@/components/Controls'
+import { Brand } from './Brand'
 import s from './SignIn.module.css'
 
 function destination(session: Session, register: boolean) {
@@ -16,13 +18,19 @@ function destination(session: Session, register: boolean) {
   if (session.user.isAdmin) return '/admin'
   return session.salons.length ? '/dashboard' : '/dashboard/new'
 }
+
+const blank = ['', '', '', '']
+
 export function SignIn({ register = false }: { register?: boolean }) {
-  const codeInput = useRef<HTMLInputElement>(null)
+  const mobile = useRef<HTMLInputElement>(null)
+  const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [phone, setPhone] = useState('')
-  const [code, setCode] = useState('')
+  const [digits, setDigits] = useState(blank)
   const [verify, setVerify] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resendWait, setResendWait] = useState(0)
+
   useEffect(() => {
     let active = true
     api<Session>('/me')
@@ -34,109 +42,206 @@ export function SignIn({ register = false }: { register?: boolean }) {
       active = false
     }
   }, [register])
-  async function send(event: FormEvent) {
-    event.preventDefault()
+
+  useEffect(() => {
+    if (!resendWait) return
+    const timer = window.setTimeout(() => setResendWait((seconds) => seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendWait])
+
+  function focus(index: number) {
+    const input = boxes.current[index]
+    input?.focus()
+    input?.select()
+  }
+
+  function updateDigits(index: number, input: string) {
     if (busy) return
+    const numbers = englishDigits(input).replace(/\D/g, '')
+    if (input && !numbers) {
+      setError('فقط رقم وارد کنید.')
+      return
+    }
+    const start = numbers.length >= digits.length ? 0 : index
+    const next = [...digits]
+    if (!numbers) next[start] = ''
+    else next.splice(start, numbers.length, ...numbers.slice(0, digits.length - start))
+    setDigits(next)
+    setError('')
+    if (numbers) focus(Math.min(digits.length - 1, start + numbers.length))
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (busy) return
+    if (event.key === 'Backspace' && !digits[index] && index > 0) {
+      event.preventDefault()
+      updateDigits(index - 1, '')
+      focus(index - 1)
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      focus(index + (event.key === 'ArrowLeft' ? -1 : 1))
+    }
+  }
+
+  function paste(event: ClipboardEvent<HTMLInputElement>, index: number) {
+    event.preventDefault()
+    updateDigits(index, event.clipboardData.getData('text'))
+  }
+
+  async function requestCode() {
+    const message = validation.phone(phone)
+    if (message) {
+      setError(message)
+      mobile.current?.focus()
+      return
+    }
     setError('')
     setBusy(true)
     try {
-      if (verify) {
-        const session = await api<Session>('/auth/verify', 'POST', { phone, code })
-        location.replace(destination(session, register))
-        return
-      }
       await api('/auth/request', 'POST', { phone })
+      setDigits(blank)
       setVerify(true)
-    } catch (e) {
-      setError((e as Error).message)
-      setCode('')
-      codeInput.current?.focus()
+      if (verify) {
+        setResendWait(30)
+        focus(0)
+      }
+    } catch {
+      mobile.current?.focus()
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    if (!verify) return requestCode()
+    const firstEmpty = digits.indexOf('')
+    if (firstEmpty !== -1) {
+      setError('کد تأیید را کامل وارد کنید.')
+      focus(firstEmpty)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const session = await api<Session>('/auth/verify', 'POST', { phone, code: digits.join('') })
+      location.replace(destination(session, register))
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 400) {
+        setDigits(blank)
+        focus(0)
+      }
+      setBusy(false)
+    }
+  }
+
   return (
     <main className={s.wrap}>
-      <div className={s.card}>
-        <Link href="/" aria-label="میرای">
+      <section className={s.card}>
+        <Link href="/" aria-label="میرای" className={s.brand}>
           <Brand />
         </Link>
         <h1>{verify ? 'کد تأیید را وارد کنید' : register ? 'ساخت حساب میرای' : 'ورود به میرای'}</h1>
-        <p>
+        {verify ? (
+          <div className={s.number}>
+            <bdi dir="ltr">{phone}</bdi>
+            <button
+              type="button"
+              className={s.edit}
+              disabled={busy}
+              onClick={() => {
+                setVerify(false)
+                setError('')
+                setResendWait(0)
+                setDigits(blank)
+              }}
+            >
+              <PencilLine size={15} aria-hidden /> ویرایش شماره
+            </button>
+          </div>
+        ) : (
+          <p>
+            {register
+              ? 'با شماره موبایل خودتان حساب سالن را بسازید.'
+              : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
+          </p>
+        )}
+        <form onSubmit={submit} noValidate aria-busy={busy}>
           {verify ? (
+            <div className={s.code} dir="ltr" role="group" aria-label="کد تأیید چهاررقمی">
+              {digits.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(node) => {
+                    boxes.current[index] = node
+                  }}
+                  type="text"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoFocus={index === 0}
+                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  enterKeyHint={index === digits.length - 1 ? 'done' : 'next'}
+                  value={digit}
+                  readOnly={busy}
+                  required
+                  aria-label={'رقم ' + formatNumber(index + 1)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  onFocus={(event) => event.target.select()}
+                  onClick={(event) => event.currentTarget.select()}
+                  onKeyDown={(event) => keyDown(event, index)}
+                  onPaste={(event) => paste(event, index)}
+                  onChange={(event) => updateDigits(index, event.target.value)}
+                />
+              ))}
+            </div>
+          ) : (
             <>
-              برای شمارهٔ <bdi dir="ltr">{phone}</bdi>{' '}
-              <button
-                className={s.edit}
-                type="button"
-                onClick={() => {
-                  setVerify(false)
-                  setError('')
-                  setCode('')
-                }}
-              >
-                <PencilLine size={15} />
-                ویرایش
-              </button>
+              <label htmlFor="mobile">شماره موبایل</label>
+              <div className={s.phone}>
+                <Smartphone size={20} aria-hidden />
+                <input
+                  ref={mobile}
+                  id="mobile"
+                  name="phone"
+                  type="tel"
+                  dir="ltr"
+                  autoFocus
+                  autoComplete="tel"
+                  placeholder="0912 000 0000"
+                  required
+                  maxLength={24}
+                  readOnly={busy}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  value={phone}
+                  onChange={(event) => {
+                    const next = englishDigits(event.target.value)
+                    setPhone(next)
+                    if (error) setError(validation.phone(next))
+                  }}
+                />
+              </div>
             </>
-          ) : register ? (
-            'با شمارهٔ موبایل خودتان شروع کنید.'
-          ) : (
-            'اگر حساب ندارید با همین شماره ثبت‌نام می‌کنید.'
           )}
-        </p>
-        <form onSubmit={send}>
-          {verify ? (
-            <label>
-              کد چهاررقمی
-              <input
-                ref={codeInput}
-                key="code"
-                className={s.code}
-                required
-                minLength={4}
-                maxLength={4}
-                dir="ltr"
-                inputMode="numeric"
-                autoFocus
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => {
-                  setError('')
-                  setCode(englishDigits(e.target.value).replace(/\D/g, ''))
-                }}
-              />
-            </label>
-          ) : (
-            <label>
-              شماره موبایل
-              <input
-                key="phone"
-                type="tel"
-                dir="ltr"
-                placeholder="0912 345 6789"
-                autoFocus
-                autoComplete="tel"
-                required
-                maxLength={22}
-                value={phone}
-                onChange={(e) => setPhone(englishDigits(e.target.value))}
-              />
-            </label>
-          )}
-          {verify && process.env.NODE_ENV === 'development' && (
-            <p className={s.hint}>
-              کد آزمایشی <bdi dir="ltr">1234</bdi>
-            </p>
-          )}
-          {error && <p role="alert">{error}</p>}
+          <FieldError message={error} id="login-error" />
           <button type="submit" className={s.next} disabled={busy}>
             {busy ? 'کمی صبر کنید…' : verify ? 'تأیید و ادامه' : 'دریافت کد تأیید'}
-            <ArrowLeft size={19} />
+            <ArrowLeft size={19} aria-hidden />
           </button>
+          {verify && (
+            <button className={s.resend} type="button" disabled={busy || !!resendWait} onClick={requestCode}>
+              <RefreshCw size={15} aria-hidden />
+              {resendWait
+                ? 'درخواست دوباره تا ' + formatNumber(resendWait) + ' ثانیهٔ دیگر'
+                : 'درخواست دوبارهٔ کد'}
+            </button>
+          )}
         </form>
-      </div>
+      </section>
       <Link href="/" className={s.home}>
-        <ChevronRight size={17} />
+        <ChevronRight size={17} aria-hidden />
         بازگشت به صفحهٔ اصلی
       </Link>
     </main>

@@ -198,12 +198,12 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
     }
     case 'payments':
       return {
-        headings: ['سالن', 'پلن', 'مدت', 'مبلغ (تومان)', 'نوع', 'تاریخ'],
+        headings: ['سالن', 'پلن', 'مدت', 'ارزش اشتراک (تومان)', 'نوع', 'تاریخ'],
         placeholder: 'نام سالن یا شناسه تراکنش',
-        filters: ['آزمایشی', 'توسط مدیر'],
+        filters: ['بدون برداشت وجه', 'توسط مدیر'],
         items: data.payments.map((p) => {
           const s = salons.get(p.salonId)
-          const source = p.source === 'admin' ? 'توسط مدیر' : 'آزمایشی'
+          const source = p.source === 'admin' ? 'توسط مدیر' : 'بدون برداشت وجه'
           return {
             key: p.id,
             status: source,

@@ -4,46 +4,47 @@ import { features } from '@/lib/content'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
+const groups = [
+  { name: 'ادارهٔ سالن', ids: ['booking', 'staff', 'finance', 'inventory'] },
+  { name: 'ارتباط با مشتری', ids: ['crm', 'assistant', 'notifications'] },
+  { name: 'فروش و آموزش', ids: ['site', 'shop', 'academy', 'marketing'] },
+]
 export function FeaturePreview() {
   const [tab, setTab] = useState(0)
-  const current = features[tab]
   return (
-    <section className="featureBlock">
+    <section className="roadmap" id="capabilities" data-reveal>
       <div className="wide">
-        <div className="tools">
-          {features.slice(0, 7).map((f, i) => (
-            <button key={f.id} onClick={() => setTab(i)} aria-pressed={tab === i}>
-              <span style={{ background: f.bg, color: f.color }}>
-                <f.icon size={26} strokeWidth={1.8} />
-              </span>
-              {f.title}
+        <div className="heading">
+          <span className="eyebrow">در راه میرای</span>
+          <h2>برای هر بخش از کار سالن</h2>
+          <p>با ابزارهایی آشنا شوید که به‌تدریج به پنل شما اضافه می‌شوند.</p>
+        </div>
+        <div className="segments">
+          {groups.map(({ name }, i) => (
+            <button key={name} aria-pressed={tab === i} onClick={() => setTab(i)}>
+              {name}
             </button>
           ))}
         </div>
-        <div className="preview" style={{ background: current.bg }}>
-          <div>
-            <span className="coming">در برنامهٔ توسعه</span>
-            <h2>{current.heading}</h2>
-            <p>{current.text}</p>
-            <Link href={'/features/' + current.id} className="more">
-              آشنایی با {current.title}
-              <ArrowLeft size={17} />
-            </Link>
-          </div>
-          <ul>
-            {current.items.map((item, i) => (
-              <li key={item}>
-                <span style={{ background: current.bg, color: current.color }}>
-                  {(i + 1).toLocaleString('fa-IR')}
+        <div key={tab} className="tools">
+          {groups[tab].ids.map((id) => {
+            const feature = features.find((f) => f.id === id)!
+            return (
+              <Link key={id} href={'/features/' + feature.id}>
+                <span className="symbol" style={{ background: feature.bg, color: feature.color }}>
+                  <feature.icon size={25} strokeWidth={1.75} />
                 </span>
-                {item}
-              </li>
-            ))}
-          </ul>
+                <h3>{feature.title}</h3>
+                <p>{feature.text}</p>
+                <span className="more">
+                  جزئیات <ArrowLeft size={17} />
+                </span>
+              </Link>
+            )
+          })}
         </div>
-        <Link href="/features" className="more">
-          دیدن همهٔ امکانات میرای
-          <ArrowLeft size={17} />
+        <Link className="more" href="/features">
+          همهٔ امکانات میرای <ArrowLeft size={18} />
         </Link>
       </div>
     </section>

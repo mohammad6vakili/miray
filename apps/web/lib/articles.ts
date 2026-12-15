@@ -1,6 +1,7 @@
 export const articles = [
   {
     slug: 'salon-address',
+    image: '/studio.webp',
     title: 'چطور یک آدرس اینترنتی به‌یادماندنی برای سالن انتخاب کنیم؟',
     topic: 'برند سالن',
     intro:
@@ -22,6 +23,7 @@ export const articles = [
   },
   {
     slug: 'salon-demo',
+    image: '/owner.webp',
     title: 'سه سؤال برای جلسهٔ معرفی نرم‌افزار سالن',
     topic: 'مدیریت سالن',
     intro:
@@ -43,6 +45,7 @@ export const articles = [
   },
   {
     slug: 'shift-handover',
+    image: '/stylist.jpg',
     title: 'سه یادداشت کوتاه برای تحویل شیفت پذیرش',
     topic: 'کار تیمی',
     intro:

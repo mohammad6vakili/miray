@@ -20,6 +20,9 @@ export default async function Post({ params }: Props) {
         </Link>
         <h1>{post.title}</h1>
         <p>{post.intro}</p>
+        <div className="story">
+          <img className="coverPhoto" src={post.image} alt="" />
+        </div>
         {post.parts.map(([title, text]) => (
           <section key={title}>
             <h2>{title}</h2>

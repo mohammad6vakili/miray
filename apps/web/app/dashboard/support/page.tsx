@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react'
 import { Headset, RefreshCw, Send } from 'lucide-react'
 import { api, type Ticket } from '@/lib/api'
-import { date, errorMessage, Loading, Notice, PageTitle, useDashboard } from '../shared'
+import { validation } from '@/components/Controls'
+import { date, handleFailure, useValidation, Loading, Notice, PageTitle, useDashboard } from '../shared'
 import { useCollection } from '../useCollection'
 import s from '../dashboard.module.css'
 
@@ -12,23 +13,21 @@ export default function Support() {
   const path = '/salons/' + salon!.id + '/tickets'
   const { items, error, reload } = useCollection<Ticket>(path)
   const [message, setMessage] = useState('')
-  const [formError, setFormError] = useState('')
+  const fields = useValidation({ message: (value) => validation.required(value, 'پیام') })
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
-    if (!message.trim()) return setFormError('پیام خود را بنویسید.')
+    if (busy || !fields.validate(event.currentTarget)) return
     setBusy(true)
-    setFormError('')
     try {
       await api(path, 'POST', { message: message.trim() })
       setSent(true)
       setMessage('')
       await reload()
     } catch (err) {
-      setFormError(errorMessage(err))
+      handleFailure(err)
     } finally {
       setBusy(false)
     }
@@ -41,10 +40,11 @@ export default function Support() {
         description="پیام خود را برای تیم میرای بفرستید و پاسخ را همین‌جا ببینید."
       />
       <div className={s.stack}>
-        <form className={s.panel + ' ' + s.stack} onSubmit={submit}>
+        <form noValidate className={s.panel + ' ' + s.stack} onSubmit={submit}>
           <label className={s.field}>
             پیام شما
             <textarea
+              {...fields.input('message')}
               value={message}
               required
               maxLength={3000}
@@ -56,8 +56,8 @@ export default function Support() {
                 setSent(false)
               }}
             />
+            {fields.message('message')}
           </label>
-          <Notice kind="error">{formError}</Notice>
           {sent && <Notice kind="success">پیام شما به پشتیبانی رسید.</Notice>}
           <div>
             <button className={s.primary} disabled={busy}>

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { api, type Session, type Salon } from '@/lib/api'
-import { Dashboard, Dialog, errorMessage, Loading, Notice } from './shared'
+import { Dashboard, Dialog, errorMessage, handleFailure, Loading, Notice } from './shared'
 import s from './dashboard.module.css'
 
 const nav = [
@@ -129,7 +129,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       await api('/auth/logout', 'POST')
       window.location.replace(tenantId ? '/login' : '/')
     } catch (err) {
-      setError(errorMessage(err))
+      handleFailure(err)
       setLoggingOut(false)
     }
   }
@@ -214,7 +214,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
         <main className={salon && !newSalon ? s.content : s.simple}>
           <div className={s.container}>
-            <Notice kind="error">{error}</Notice>
             {salon?.suspended && !newSalon && (
               <div className={s.suspended}>
                 <Notice kind="error">

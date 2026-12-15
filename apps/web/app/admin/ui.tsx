@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Check, CircleAlert, Inbox, Search, X } from 'lucide-react'
 import { englishDigits, formatNumber } from '@/lib/api'
+import { Select } from '@/components/Controls'
 import styles from './admin.module.css'
 
 const calendar = new Intl.DateTimeFormat('fa-IR', {
@@ -143,27 +144,41 @@ export function Toolbar({
   setFilter: (value: string) => void
   count: number
 }) {
+  const searchField = useRef<HTMLInputElement>(null)
   return (
     <div className={styles.toolbar}>
-      <label className={styles.search}>
+      <div className={styles.search}>
         <Search size={18} />
         <input
+          ref={searchField}
           type="search"
           aria-label={placeholder}
           placeholder={placeholder}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-      </label>
+        {search && (
+          <button
+            type="button"
+            aria-label="پاک کردن جست‌وجو"
+            onClick={() => {
+              setSearch('')
+              searchField.current?.focus()
+            }}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
       {filters.length > 0 && (
-        <select aria-label="فیلتر فهرست" value={filter} onChange={(event) => setFilter(event.target.value)}>
-          <option value="">همه</option>
-          {filters.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
+        <div className={styles.filter}>
+          <Select
+            label="فیلتر فهرست"
+            value={filter}
+            onChange={setFilter}
+            options={[{ value: '', label: 'همه' }, ...filters.map((value) => ({ value, label: value }))]}
+          />
+        </div>
       )}
       <span className={styles.count} aria-live="polite">
         {number(count)} مورد

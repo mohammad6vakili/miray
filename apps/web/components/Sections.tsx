@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Check, Plus, ArrowLeft } from 'lucide-react'
+import { articles } from '@/lib/articles'
 import { faqs } from '@/lib/content'
 import { plans, formatNumber } from '@/lib/api'
 
@@ -54,16 +55,20 @@ export function Pricing() {
           </article>
         ))}
       </div>
-      <p className="explain">
-        پرداخت فعلاً آزمایشی است. تعداد شعبه و خدمت‌دهنده، ظرفیت هر پلن پس از عرضهٔ ابزارهای مدیریت سالن است.
-      </p>
+      <p className="explain">تعداد شعبه و خدمت‌دهنده، ظرفیت هر پلن پس از عرضهٔ ابزارهای مدیریت سالن است.</p>
     </>
   )
 }
 export function FAQ() {
   return (
-    <section className="faq block wide">
-      <h2>پرسش‌های متداول</h2>
+    <section className="faq block wide" id="questions" data-reveal>
+      <div>
+        <h2>پرسش‌های متداول</h2>
+        <p>پاسخ سؤال‌تان را پیدا نکردید؟</p>
+        <Link className="more" href="/contact">
+          از تیم میرای بپرسید <ArrowLeft size={17} />
+        </Link>
+      </div>
       <div>
         {faqs.map(([q, a]) => (
           <details key={q}>
@@ -88,14 +93,34 @@ export function Intro({ title, children }: { title: string; children: React.Reac
 }
 export function Start() {
   return (
-    <div className="start wide">
+    <div className="start wide" data-reveal>
       <div>
-        <h2>با میرای آشنا شوید</h2>
-        <p>در یک جلسهٔ کوتاه، پنل سالن را با هم ببینیم.</p>
+        <h2>یک جلسه برای سالن شما</h2>
+        <p>با تیم میرای دربارهٔ نیازهای سالن صحبت کنید و پنل را از نزدیک ببینید.</p>
       </div>
       <Link href="/demo" className="btn">
         درخواست دمو <ArrowLeft size={19} />
       </Link>
+    </div>
+  )
+}
+
+export function Magazine() {
+  return (
+    <div className="magazine">
+      {articles.map((post) => (
+        <Link key={post.slug} href={'/blog/' + post.slug}>
+          <div className="story">
+            <img src={post.image} loading="lazy" alt="" className="coverPhoto" />
+          </div>
+          <span>{post.topic}</span>
+          <h3>{post.title}</h3>
+          <p>{post.intro}</p>
+          <span className="more">
+            خواندن مطلب <ArrowLeft size={16} />
+          </span>
+        </Link>
+      ))}
     </div>
   )
 }

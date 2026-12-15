@@ -2,15 +2,18 @@
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
-  gap: 6px;
+  gap: 0.18em;
   font:
-    810 32px/1 'Manrope Variable',
-    Arial,
-    sans-serif;
-  letter-spacing: -1.9px;
-  color: #1b1820;
+    620 34px/1 'Fraunces',
+    Georgia,
+    serif;
+  font-variation-settings: 'opsz' 75;
+  letter-spacing: -0.05em;
+  color: #201820;
 }
 .brand svg {
-  display: block;
+  height: 1em;
+  width: 1.17em;
   flex: none;
+  display: block;
 }

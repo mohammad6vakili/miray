@@ -1,14 +1,22 @@
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fraunces.woff2') format('woff2');
+}
 *,
 :before,
 :after {
   box-sizing: border-box;
 }
 :root {
-  --primary: #eb0079;
-  --ink: #1c1922;
-  --muted: #65606d;
+  --primary: #9c0041;
+  --primary-hover: #810036;
+  --ink: #211b20;
+  --muted: #696169;
   --border: #e9e6ea;
-  --blush: #fff3f8;
+  --blush: #fbf1f5;
   color-scheme: light;
 }
 body,
@@ -45,18 +53,51 @@ a {
   text-decoration: none;
 }
 :focus-visible {
-  outline: 3px solid #ce006a;
+  outline: 3px solid #9c0041;
   outline-offset: 4px;
 }
 ::selection {
-  background: #ffdaed;
+  background: #f5d6e2;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,
   *:after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+:where(input, textarea) {
+  appearance: none;
+  min-width: 0;
+  border: 1px solid #ddd8dc;
+  border-radius: 12px;
+  background: #fff;
+  padding: 11px 14px;
+  font-size: 16px;
+  line-height: 1.6;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+  caret-color: var(--primary);
+}
+:where(input, textarea):focus {
+  outline: 0;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px #9c004114;
+}
+:where(input, textarea)::placeholder {
+  color: #92878f;
+}
+:where(input, textarea, button)[aria-invalid='true'] {
+  border-color: #ce2638;
+}
+:where(input, textarea, button)[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px #ce263812;
+}
+:where(a, button, input, textarea) {
+  -webkit-tap-highlight-color: transparent;
 }

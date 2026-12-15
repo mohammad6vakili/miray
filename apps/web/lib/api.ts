@@ -1,5 +1,12 @@
 export * from '../../../packages/contracts'
 
+export const toastEvent = 'miray:toast'
+export function toast(message: string) {
+  if (typeof window !== 'undefined' && message.trim()) {
+    window.dispatchEvent(new CustomEvent(toastEvent, { detail: message }))
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -21,14 +28,21 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       signal: AbortSignal.timeout(20000),
     })
   } catch {
-    throw new ApiError(0, 'ارتباط برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.')
+    const error = new ApiError(0, 'ارتباط برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.')
+    toast(error.message)
+    throw error
   }
   const result = await response.json().catch(() => null)
   if (!response.ok) {
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
-      typeof result?.message === 'string' ? result.message : 'درخواست انجام نشد. دوباره تلاش کنید.',
+      typeof result?.message === 'string' && /[\u0600-\u06ff]/.test(result.message)
+        ? result.message
+        : 'درخواست انجام نشد. دوباره تلاش کنید.',
     )
+    const checkingSession = method === 'GET' && (path === '/me' || path === '/admin')
+    if (!(checkingSession && error.status === 401)) toast(error.message)
+    throw error
   }
   return result as T
 }
