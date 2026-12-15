@@ -35,7 +35,7 @@ export function LogoutButton({ redirectTo, disabled, ...props }: Props) {
       {open && (
         <ConfirmDialog
           title="خروج از حساب"
-          description="از حساب میرآی در این مرورگر خارج می‌شوید. برای ورود دوباره به کد تأیید نیاز دارید."
+          description="از حساب میرای در این مرورگر خارج می‌شوید. برای ورود دوباره به کد تأیید نیاز دارید."
           icon={LogOut}
           confirmLabel="خروج از حساب"
           busy={busy}

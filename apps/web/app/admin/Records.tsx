@@ -36,7 +36,7 @@ export function salonStatus(salon: Salon) {
 }
 
 export const domains = { pending: 'در انتظار بررسی', active: 'تأیید شده', rejected: 'رد شده' }
-export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرآی' : 'کاربر')
+export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرای' : 'کاربر')
 export const mobile = (phone: string) => <bdi dir="ltr">{persianDigits(phone)}</bdi>
 
 function SalonName({ salon }: { salon: Salon }) {
@@ -186,7 +186,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
       return {
         headings: ['نام', 'موبایل', 'نقش', 'تعداد سالن‌ها'],
         placeholder: 'نام یا شماره موبایل',
-        filters: ['کاربر', 'مدیر میرآی'],
+        filters: ['کاربر', 'مدیر میرای'],
         items: data.users.map((u) => ({
           key: u.id,
           status: userRole(u),

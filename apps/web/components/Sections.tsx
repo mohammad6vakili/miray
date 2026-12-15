@@ -40,7 +40,7 @@ export function Pricing() {
               </li>
               <li>
                 <Check />
-                آدرس اختصاصی در میرآی
+                آدرس اختصاصی در میرای
               </li>
               {plan.id !== 'base' && (
                 <li>

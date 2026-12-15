@@ -18,7 +18,7 @@ export default async function Page({ params }: Props) {
   return (
     <article className="wide featureDetail">
       <Link className="breadcrumb" href="/features">
-        امکانات میرآی <ChevronLeft size={16} /> {f.title}
+        امکانات میرای <ChevronLeft size={16} /> {f.title}
       </Link>
       <div className="detailBody">
         <div>
@@ -45,7 +45,7 @@ export default async function Page({ params }: Props) {
         </aside>
       </div>
       <div className="rowHeading">
-        <p>این قابلیت در برنامهٔ توسعهٔ میرآی قرار دارد.</p>
+        <p>این قابلیت در برنامهٔ توسعهٔ میرای قرار دارد.</p>
         <Link className="more" href={'/features/' + next.id}>
           آشنایی با {next.title}
           <ArrowLeft size={17} />

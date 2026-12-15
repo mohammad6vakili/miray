@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import { Admin } from './Admin'
 
 export const metadata = {
-  title: 'مدیریت میرآی',
+  title: 'مدیریت میرای',
   robots: { index: false, follow: false },
 }
 

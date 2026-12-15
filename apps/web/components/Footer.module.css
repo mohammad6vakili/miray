@@ -4,6 +4,10 @@
   margin-top: var(--block);
   --muted: #e4ced8;
 }
+.footer a {
+  font-family: inherit;
+  text-decoration: none;
+}
 .footer :focus-visible {
   outline-color: #ffbbd3;
 }
@@ -107,11 +111,17 @@
 .column a {
   color: #f4e3eb;
 }
-.column a:hover,
-.foot a:hover {
-  color: white;
-  text-decoration: underline;
-  text-underline-offset: 5px;
+.grid a,
+.foot a {
+  font-weight: 500;
+}
+.column a,
+.foot a {
+  transition: color 0.18s;
+}
+.column a:is(:hover, :focus-visible),
+.foot a:is(:hover, :focus-visible) {
+  color: #ffafcf;
 }
 .foot {
   border-top: 1px solid #ffffff24;
@@ -123,6 +133,7 @@
 }
 .foot a {
   gap: 8px;
+  font-size: 14px;
 }
 @media (max-width: 1050px) {
   .grid {

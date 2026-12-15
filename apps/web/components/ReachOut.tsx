@@ -33,7 +33,7 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
           </li>
           <li>
             <PhotoThumb name="domain" />
-            چطور دامنهٔ فعلی سالن را به میرآی وصل کنم؟
+            چطور دامنهٔ فعلی سالن را به میرای وصل کنم؟
           </li>
         </ul>
       </div>
@@ -60,7 +60,7 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
       <Link href="/docs">
         <PhotoThumb name="guide" />
         <span>
-          راهنمای میرآی<small>از ساخت حساب تا تمدید اشتراک</small>
+          راهنمای میرای<small>از ساخت حساب تا تمدید اشتراک</small>
         </span>
         <ArrowUpLeft size={18} aria-hidden />
       </Link>
@@ -143,7 +143,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             <p>
               {consultation
                 ? 'شماره و زمان مناسب تماس را وارد کنید تا برای مشاورهٔ رایگان با شما تماس بگیریم.'
-                : 'سؤال یا پیشنهادی دارید؟ پیام و شمارهٔ تماس خود را برای تیم میرآی بفرستید.'}
+                : 'سؤال یا پیشنهادی دارید؟ پیام و شمارهٔ تماس خود را برای تیم میرای بفرستید.'}
             </p>
           )}
         </div>
@@ -159,10 +159,10 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             <p>
               {consultation ? (
                 <>
-                  تیم میرآی برای مشاوره با شمارهٔ <bdi dir="ltr">{persianDigits(phone)}</bdi> تماس می‌گیرد.
+                  تیم میرای برای مشاوره با شمارهٔ <bdi dir="ltr">{persianDigits(phone)}</bdi> تماس می‌گیرد.
                 </>
               ) : (
-                'ممنون که برای ما نوشتید. تیم میرآی پیام شما را بررسی می‌کند.'
+                'ممنون که برای ما نوشتید. تیم میرای پیام شما را بررسی می‌کند.'
               )}
             </p>
             {consultation && (

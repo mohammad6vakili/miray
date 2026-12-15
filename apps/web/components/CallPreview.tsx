@@ -39,7 +39,7 @@ export function CallPreview() {
           <span>
             <PhoneCall size={18} />
           </span>
-          <b>مکالمه با دستیار میرآی</b>
+          <b>مکالمه با دستیار میرای</b>
           <div key={active}>
             {[10, 18, 8, 15, 28, 21, 34, 11, 20, 7, 17, 25, 11, 28, 19, 10, 22, 12, 6].map((h, i) => (
               <i key={i} style={{ height: h, animationDelay: i * 0.055 + 's' }} />
@@ -51,7 +51,7 @@ export function CallPreview() {
         <span className="eyebrow">پیش‌نمایش منشی هوشمند</span>
         <h2>وقتی تلفن سالن زنگ می‌زند</h2>
         <p>
-          اگر پذیرش مشغول باشد، دستیار تلفنی میرآی چطور به مشتری پاسخ می‌دهد؟ یک نمونهٔ مکالمه را انتخاب کنید.
+          اگر پذیرش مشغول باشد، دستیار تلفنی میرای چطور به مشتری پاسخ می‌دهد؟ یک نمونهٔ مکالمه را انتخاب کنید.
         </p>
         <div className={s.topics} role="group" aria-label="موضوع تماس">
           {calls.map(({ label }, i) => (

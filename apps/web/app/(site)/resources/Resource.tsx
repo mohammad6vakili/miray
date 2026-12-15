@@ -19,7 +19,7 @@ export function Resource({ type, title, description, children }: ResourceProps) 
             <source media="(max-width: 740px)" srcSet={'/photos/thumbs/' + type + '.webp'} />
             <img src={'/photos/' + type + '.webp'} width={750} height={500} alt="" />
           </picture>
-          <div className={s.label}>ابزارهای رایگان میرآی</div>
+          <div className={s.label}>ابزارهای رایگان میرای</div>
           <h1>{title}</h1>
           <p>{description}</p>
         </div>

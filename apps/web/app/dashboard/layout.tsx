@@ -148,7 +148,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className={s.shell}>
         {salon && !newSalon ? (
           <aside className={s.sidebar}>
-            <Link href={tenantId ? '/dashboard' : '/'} className={s.brand} aria-label="میرآی">
+            <Link href={tenantId ? '/dashboard' : '/'} className={s.brand} aria-label="میرای">
               <Brand />
             </Link>
             <button className={s.switcher} onClick={() => setSwitching(true)}>
@@ -180,7 +180,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               {user.isAdmin && (
                 <Link className={s.navLink} href="/admin">
                   <Shield size={20} />
-                  مدیریت میرآی
+                  مدیریت میرای
                 </Link>
               )}
               <div>{profile}</div>
@@ -189,7 +189,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </aside>
         ) : (
           <header className={s.simpleHeader}>
-            <Link href={salon ? '/dashboard' : '/'} aria-label="میرآی">
+            <Link href={salon ? '/dashboard' : '/'} aria-label="میرای">
               <Brand />
             </Link>
             <div className={s.row}>
@@ -204,7 +204,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             {salon?.suspended && !newSalon && (
               <div className={s.suspended}>
                 <Notice kind="error">
-                  دسترسی این سالن موقتاً محدود است. <Link href="/contact">تماس با تیم میرآی</Link>
+                  دسترسی این سالن موقتاً محدود است. <Link href="/contact">تماس با تیم میرای</Link>
                 </Notice>
               </div>
             )}

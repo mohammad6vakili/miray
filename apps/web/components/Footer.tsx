@@ -26,9 +26,9 @@ const columns = [
     ],
   },
   {
-    title: 'میرآی',
+    title: 'میرای',
     links: [
-      ['/about', 'دربارهٔ میرآی'],
+      ['/about', 'دربارهٔ میرای'],
       ['/#roles', 'راهکارهای سالن'],
       ['/#workspace', 'آشنایی با پنل'],
       ['/pricing', 'تعرفه‌ها'],
@@ -67,10 +67,10 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
       <div className="wide">
         <div className={s.grid}>
           <div className={s.company}>
-            <Link href="/" aria-label="میرآی، صفحهٔ اصلی" className={s.mark}>
+            <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.mark}>
               <Brand />
             </Link>
-            <p>میرآی برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
+            <p>میرای برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
             <Link href={teamContact.href} className={s.contact}>
               <Mail size={18} />
               {teamContact.title}
@@ -89,7 +89,7 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
           ))}
         </div>
         <div className={s.foot}>
-          <span>تمام حقوق این وب‌سایت برای میرآی محفوظ است.</span>
+          <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
           <Link href="#top" replace>
             بازگشت به بالا <ArrowUp size={16} />
           </Link>

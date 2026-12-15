@@ -140,10 +140,10 @@ export function SignIn({ register = false }: { register?: boolean }) {
   return (
     <main className={s.wrap}>
       <section className={s.card}>
-        <Link href="/" aria-label="میرآی" className={s.brand}>
+        <Link href="/" aria-label="میرای" className={s.brand}>
           <Brand />
         </Link>
-        <h1>{verify ? 'کد تأیید را وارد کنید' : register ? 'ساخت حساب میرآی' : 'ورود به میرآی'}</h1>
+        <h1>{verify ? 'کد تأیید را وارد کنید' : register ? 'ساخت حساب میرای' : 'ورود به میرای'}</h1>
         {verify ? (
           <div className={s.number}>
             <bdi dir="ltr">{persianDigits(phone)}</bdi>

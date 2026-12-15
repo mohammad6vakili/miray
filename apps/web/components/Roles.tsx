@@ -159,7 +159,7 @@ export function Roles() {
   return (
     <section className={'wide ' + s.roles} id="roles" data-reveal>
       <div className="heading">
-        <span className="eyebrow">راهکارهای میرآی</span>
+        <span className="eyebrow">راهکارهای میرای</span>
         <h2>از نگاه شما چه چیزی مهم است؟</h2>
         <p>نقش‌تان را انتخاب کنید و پیش‌نمایش ابزارهای در حال ساخت را ببینید.</p>
       </div>

@@ -164,7 +164,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['تلفن سالن', salon.phone && mobile(salon.phone)],
             ['نشانی', [salon.city, salon.address].filter(Boolean).join('، ')],
             [
-              'آدرس میرآی',
+              'آدرس میرای',
               <bdi dir="ltr" key="host">
                 {salon.slug}.getmiray.ir
               </bdi>,
@@ -487,7 +487,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             <>
               {note('یادداشت پیگیری', 3000)}
               <p className={styles.hint}>
-                پس از تماس با فرستنده، نتیجه را ثبت کنید. این یادداشت فقط برای مدیران میرآی نمایش داده می‌شود.
+                پس از تماس با فرستنده، نتیجه را ثبت کنید. این یادداشت فقط برای مدیران میرای نمایش داده می‌شود.
               </p>
               <button
                 className={styles.primary}
@@ -498,7 +498,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
                     title: 'ثبت نتیجهٔ پیگیری',
                     icon: CircleCheck,
                     description: (
-                      <>این یادداشت برای پیام «{ticket.name}» ثبت می‌شود. فقط مدیران میرآی آن را می‌بینند.</>
+                      <>این یادداشت برای پیام «{ticket.name}» ثبت می‌شود. فقط مدیران میرای آن را می‌بینند.</>
                     ),
                     preview: text.trim(),
                     confirmLabel: 'ثبت نتیجه',

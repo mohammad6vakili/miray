@@ -110,7 +110,7 @@ export default function Overview() {
   const active = isActive(salon)
   return (
     <>
-      <PageTitle title={salon.name} description="اطلاعات و اشتراک سالن شما در میرآی">
+      <PageTitle title={salon.name} description="اطلاعات و اشتراک سالن شما در میرای">
         {!tenantId && (
           <Link className={s.secondary} href="/dashboard/new">
             <Plus size={18} />
@@ -122,7 +122,7 @@ export default function Overview() {
         <section className={s.hero}>
           <div>
             <div className={s.row}>
-              <Crown size={20} /> اشتراک میرآی
+              <Crown size={20} /> اشتراک میرای
             </div>
             <h2>{salon.plan ? 'پلن ' + planName(salon.plan) : 'انتخاب اشتراک'}</h2>
             <p>
@@ -188,7 +188,7 @@ export default function Overview() {
             </div>
             <dl className={s.details}>
               <div>
-                <dt>آدرس میرآی</dt>
+                <dt>آدرس میرای</dt>
                 <dd>
                   <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
                 </dd>

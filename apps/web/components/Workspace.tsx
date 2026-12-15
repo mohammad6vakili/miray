@@ -40,7 +40,7 @@ export function Workspace() {
   return (
     <section className="wide workspace" id="workspace" data-reveal>
       <div className="workspaceCopy">
-        <span className="eyebrow">پنل مدیریت میرآی</span>
+        <span className="eyebrow">پنل مدیریت میرای</span>
         <h2>از اینجا شروع کنید</h2>
         <div className="steps">
           {steps.map(({ title, text, photo, link, action }, i) => (
@@ -72,7 +72,7 @@ export function Workspace() {
           src="/photos/manager.webp"
           width={750}
           height={500}
-          alt="مدیر سالن در حال بررسی پنل میرآی با موبایل"
+          alt="مدیر سالن در حال بررسی پنل میرای با موبایل"
         />
         {current >= 0 && (
           <div className="liveCard" key={current}>
@@ -85,7 +85,7 @@ export function Workspace() {
                     'parnia.getmiray.ir',
                     'اعتبار تا ۲۵ آبان ۱۴۰۶',
                     'www.parnia.example',
-                    'تیم میرآی پیامتان را بررسی می‌کند.',
+                    'تیم میرای پیامتان را بررسی می‌کند.',
                   ][current]
                 }
               </small>

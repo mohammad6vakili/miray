@@ -36,7 +36,7 @@ export const products = [
   },
 ]
 
-export const teamContact = { href: '/contact', title: 'تماس با تیم میرآی' }
+export const teamContact = { href: '/contact', title: 'تماس با تیم میرای' }
 
 export const resources: MenuGroup[] = [
   {
@@ -56,7 +56,7 @@ export const resources: MenuGroup[] = [
       },
       {
         href: '/blog',
-        title: 'مجلهٔ میرآی',
+        title: 'مجلهٔ میرای',
         note: 'تجربه‌ها و نکات مدیریت سالن',
         photo: 'magazine',
       },
@@ -71,7 +71,7 @@ export const resources: MenuGroup[] = [
   {
     title: 'راهنما و ارتباط',
     items: [
-      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرآی', photo: 'guide' },
+      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرای', photo: 'guide' },
       {
         href: '/docs#domains',
         title: 'اتصال دامنه',

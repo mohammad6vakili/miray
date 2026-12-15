@@ -15,7 +15,7 @@ export default async function Post({ params }: Props) {
   return (
     <article className="article">
       <Link href="/blog">
-        وبلاگ میرآی <ChevronLeft size={16} /> {post.topic}
+        وبلاگ میرای <ChevronLeft size={16} /> {post.topic}
       </Link>
       <h1>{post.title}</h1>
       <p>{post.intro}</p>

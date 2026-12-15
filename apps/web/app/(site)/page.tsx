@@ -41,7 +41,7 @@ export default async function Home() {
           <h1>
             مدیریت سالن زیبایی، <span>ساده‌تر از همیشه</span>
           </h1>
-          <p>میرآی، همراه شما برای مدیریت نوبت‌ها، تیم سالن و ارتباط با مشتریان</p>
+          <p>میرای، همراه شما برای مدیریت نوبت‌ها، تیم سالن و ارتباط با مشتریان</p>
           <div className="heroActions">
             <Link href="/register" className="btn">
               شروع رایگان
@@ -71,7 +71,7 @@ export default async function Home() {
       <Toolkit />
       <section className="wide block" data-reveal>
         <div className="rowHeading">
-          <h2>از مجلهٔ میرآی</h2>
+          <h2>از مجلهٔ میرای</h2>
           <Link className="more" href="/blog">
             همهٔ مطالب
             <ArrowLeft size={17} />

@@ -15,7 +15,7 @@ const menus = {
     groups: products,
     feature: {
       image: '/photos/studio-menu.webp',
-      label: 'پنل مدیریت میرآی',
+      label: 'پنل مدیریت میرای',
       title: 'اولین سالن‌تان را بسازید',
       text: 'اطلاعات سالن، اشتراک و دامنه را از یک جا مدیریت کنید.',
       href: '/#workspace',
@@ -27,7 +27,7 @@ const menus = {
     groups: resources,
     feature: {
       image: '/photos/reception-menu.webp',
-      label: 'گفت‌وگو با میرآی',
+      label: 'گفت‌وگو با میرای',
       title: 'برای انتخاب به راهنمایی نیاز دارید؟',
       text: 'در زمان دلخواهتان دربارهٔ نیازهای سالن صحبت کنیم.',
       href: '/consultation',
@@ -59,7 +59,7 @@ function Panel({ id }: { id: MenuKey }) {
         {id === 'products' && (
           <div className={s.overview}>
             <Link href="/features">
-              همهٔ امکانات میرآی <ArrowLeft size={16} />
+              همهٔ امکانات میرای <ArrowLeft size={16} />
             </Link>
             <span>این ابزارها به‌تدریج به پنل اضافه می‌شوند.</span>
           </div>
@@ -235,7 +235,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
         >
           {mobile ? <X /> : <Menu />}
         </button>
-        <Link href="/" aria-label="میرآی، صفحهٔ اصلی" className={s.logo}>
+        <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.logo}>
           <Brand />
         </Link>
         <nav id="primary-nav" aria-label="فهرست اصلی" className={s.nav} data-open={mobile}>
@@ -250,7 +250,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
           </Link>
           {me?.user.isAdmin && (
             <Link className={s.mobileOnly} href="/admin">
-              مدیریت میرآی
+              مدیریت میرای
             </Link>
           )}
         </nav>
@@ -259,7 +259,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
             <>
               {me.user.isAdmin && (
                 <Link href="/admin" className={s.desktopOnly}>
-                  مدیریت میرآی
+                  مدیریت میرای
                 </Link>
               )}
               <Link className="btn small" href="/dashboard">

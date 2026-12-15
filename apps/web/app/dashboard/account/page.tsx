@@ -65,7 +65,7 @@ export default function Account() {
           <label className={s.field}>
             شماره موبایل
             <Input type="tel" dir="ltr" value={user.phone} readOnly />
-            <span className={s.subtle}>با این شماره وارد میرآی می‌شوید.</span>
+            <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
           </label>
           {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
           <div className={s.actions}>
@@ -87,7 +87,7 @@ export default function Account() {
         </LogoutButton>
         {user.isAdmin && (
           <Link className={s.secondary} href="/admin">
-            <Shield size={18} /> مدیریت میرآی
+            <Shield size={18} /> مدیریت میرای
           </Link>
         )}
       </div>

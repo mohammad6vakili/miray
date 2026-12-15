@@ -31,7 +31,7 @@ export function errorMessage(err: unknown) {
     if (err.status === 401) redirectLogin()
     return err.message
   }
-  return 'ارتباط با میرآی برقرار نشد. اینترنت را بررسی و دوباره تلاش کنید.'
+  return 'ارتباط با میرای برقرار نشد. اینترنت را بررسی و دوباره تلاش کنید.'
 }
 
 // API failures are already announced globally. Only handle lost sessions and local exceptions here.

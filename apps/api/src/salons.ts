@@ -30,7 +30,7 @@ export class SalonsController {
 
   private async creationUser(req: Request) {
     const { user, tenantId } = await this.access.session(req)
-    if (tenantId) throw new ForbiddenException('از وب‌سایت میرآی سالن جدید بسازید.')
+    if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
     return user
   }
 
@@ -79,7 +79,7 @@ export class SalonsController {
         user.id,
       ],
     )
-    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرآی تماس بگیرید.')
+    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
     return updated
   }
 
@@ -120,7 +120,7 @@ export class SalonsController {
   @Delete(':id/domain')
   async removeDomain(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     const { user, salon } = await this.access.own(req, salonId)
-    if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرآی تماس بگیرید.')
+    if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
     // A pending request may have been approved or replaced while the owner was reviewing it.
     const expected =
       'domain' in data || 'domainStatus' in data
