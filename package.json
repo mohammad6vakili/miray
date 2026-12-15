@@ -1,0 +1,23 @@
+{
+  "name": "miray",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "start": "turbo start",
+    "test": "node --test apps/api/test/*.test.mjs",
+    "format": "prettier --write 'apps/**/*.{ts,tsx,css,mjs}' packages"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "tsx": "^4",
+    "typescript": "~5.9.3",
+    "turbo": "^2",
+    "prettier": "^3"
+  }
+}

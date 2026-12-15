@@ -1,0 +1,178 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { spawn } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const adminPhone = '09120000000'
+const ownerPhone = '09120000001'
+
+async function boot(t) {
+  const block = createServer().listen(0, '127.0.0.1')
+  await once(block, 'listening')
+  const { port } = block.address()
+  block.close()
+  const base = 'http://127.0.0.1:' + port + '/api'
+  const dir = await mkdtemp(join(tmpdir(), 'miray-api-'))
+  const server = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+    cwd: new URL('../', import.meta.url),
+    env: {
+      ...process.env,
+      TSX_TSCONFIG_PATH: 'tsconfig.json',
+      NODE_ENV: 'test',
+      API_PORT: String(port),
+      DATABASE_URL: '',
+      MIRAY_DATA_DIR: dir,
+      MIRAY_ADMIN_PHONE: adminPhone,
+    },
+  })
+  let log = ''
+  for (const stream of [server.stdout, server.stderr])
+    stream.on('data', (chunk) => {
+      log += chunk
+    })
+  t.after(async () => {
+    if (server.exitCode === null) {
+      const closed = once(server, 'exit')
+      server.kill()
+      await closed
+    }
+    await rm(dir, { recursive: true, force: true })
+  })
+  for (let i = 0; i < 200 && server.exitCode === null; i++) {
+    await delay(100)
+    const status = await fetch(base + '/me')
+      .then((response) => response.status)
+      .catch(() => 0)
+    if (status === 401) return base
+  }
+  assert.fail('API failed to start\n' + log)
+}
+
+function client(base, host = 'localhost') {
+  const cookies = new Map()
+  async function send(path, method = 'GET', data, expected, overrideHost = host) {
+    const response = await fetch(base + path, {
+      method,
+      headers: {
+        'x-miray-host': overrideHost,
+        'content-type': 'application/json',
+        cookie: Array.from(cookies)
+          .map(([k, v]) => k + '=' + v)
+          .join('; '),
+      },
+      body: JSON.stringify(data),
+    })
+    for (const header of response.headers.getSetCookie()) {
+      const [k, v] = header.split(';')[0].split('=')
+      cookies.set(k, v)
+    }
+    const result = await response.json()
+    assert.equal(
+      response.status,
+      expected ?? (method === 'POST' ? 201 : 200),
+      method + ' ' + path + ' ' + JSON.stringify(result),
+    )
+    return result
+  }
+  async function login(phone) {
+    await send('/auth/request', 'POST', { phone })
+    await send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
+    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
+  }
+  return { send, login }
+}
+
+test('owner, tenant, admin and support flows on a disposable database', async (t) => {
+  const base = await boot(t)
+  const a = client(base),
+    b = client(base),
+    admin = client(base)
+  const first = await a.login('۰۹۱۲۰۰۰۰۰۰۱')
+  assert.equal(first.user.phone, ownerPhone)
+  await a.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
+  await a.send('/me', 'PATCH', { name: 'مالک سالن' })
+  assert.equal((await a.send('/me')).user.name, 'مالک سالن')
+  const salon = await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose' })
+  const path = '/salons/' + salon.id
+  await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose-two' })
+  await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose' }, 409)
+  await a.send('/admin', 'GET', undefined, 403)
+  await b.login('09120000002')
+  await b.send(path + '/payments', 'GET', undefined, 404)
+  await b.send(path, 'PATCH', { name: 'سالن دیگر' }, 404)
+
+  const tenant = client(base, 'rose.localhost')
+  const restricted = await tenant.login(ownerPhone)
+  assert.equal(restricted.tenantId, salon.id)
+  assert.deepEqual(
+    restricted.salons.map((s) => s.id),
+    [salon.id],
+  )
+  await tenant.send('/salons', 'POST', { name: 'سالن جدید', slug: 'extra' }, 403)
+  await tenant.send('/me', 'GET', undefined, 401, 'localhost')
+  await tenant.send('/admin', 'GET', undefined, 403)
+
+  const domain = 'salon.example.com'
+  await a.send(path + '/domain', 'POST', { domain }, 403)
+  const purchase = { plan: 'pro', months: 1, requestId: randomUUID() }
+  const [paid, retry] = await Promise.all([
+    a.send(path + '/subscribe', 'POST', purchase),
+    a.send(path + '/subscribe', 'POST', purchase),
+  ])
+  assert.equal(paid.expiresAt, retry.expiresAt)
+  const history = await a.send(path + '/payments')
+  assert.equal(history.length, 1)
+  assert.equal(history[0].amount, 3990000)
+  await a.send(path + '/subscribe', 'POST', { ...purchase, months: 3 }, 409)
+  const next = await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() })
+  assert.ok(new Date(next.expiresAt) > new Date(paid.expiresAt))
+  await a.send(path + '/domain', 'POST', { domain: 'admin.getmiray.ir' }, 400)
+  await a.send(path + '/domain', 'POST', { domain })
+  const custom = client(base, domain)
+  await custom.send('/auth/request', 'POST', { phone: ownerPhone }, 404)
+
+  const { id: ticket } = await a.send(path + '/tickets', 'POST', { message: 'پشتیبانی' })
+  const { id: demo } = await b.send('/demos', 'POST', {
+    name: 'مریم',
+    phone: ownerPhone,
+    salonName: 'سالن مریم',
+    time: 'صبح',
+  })
+  await b.send('/contact', 'POST', { name: 'مریم', phone: ownerPhone, message: 'راهنمایی' })
+  const session = await admin.login(adminPhone)
+  assert.equal(session.user.isAdmin, true)
+  const overview = await admin.send('/admin')
+  assert.equal(overview.tickets.length, 2)
+  assert.equal(overview.salons.find((s) => s.id === salon.id).owner.phone, ownerPhone)
+  await admin.send('/admin/demos/' + demo, 'PATCH', { done: true })
+  await admin.send('/admin/tickets/' + ticket, 'PATCH', { reply: 'پاسخ' })
+  assert.equal((await a.send(path + '/tickets'))[0].reply, 'پاسخ')
+  const guide = { domain, domainStatus: 'pending', domainNote: 'راهنمای اتصال' }
+  await admin.send('/admin' + path, 'PATCH', guide)
+  assert.equal((await a.send('/me')).salons.find((s) => s.id === salon.id).domainNote, guide.domainNote)
+  await custom.send('/auth/request', 'POST', { phone: ownerPhone }, 404)
+  await admin.send('/admin' + path, 'PATCH', { domain, domainStatus: 'active', domainNote: '' })
+  await admin.send('/admin' + path, 'PATCH', guide, 409)
+  assert.equal((await custom.login(ownerPhone)).tenantId, salon.id)
+  await admin.send('/admin' + path, 'PATCH', { suspended: true })
+  await custom.send('/me', 'GET', undefined, 404)
+  await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() }, 403)
+  await admin.send('/admin' + path, 'PATCH', { suspended: false })
+  const changed = await admin.send('/admin' + path, 'PATCH', {
+    plan: 'base',
+    months: 1,
+    requestId: randomUUID(),
+  })
+  assert.ok(new Date(changed.expiresAt) > new Date(next.expiresAt))
+  await custom.send('/me', 'GET', undefined, 404)
+  assert.equal((await a.send(path + '/payments'))[0].amount, 0)
+  assert.equal((await a.send(path + '/domain', 'DELETE')).domain, null)
+  await a.send('/auth/logout', 'POST')
+  await a.send('/me', 'GET', undefined, 401)
+})

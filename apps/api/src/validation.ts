@@ -1,0 +1,109 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
+
+export type Fields = Record<string, unknown>
+
+export function digits(value: string) {
+  return value.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 15))
+}
+
+export function field(value: unknown, label: string, max: number, min = 1): string {
+  if (value == null && min === 0) return ''
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (text.length < min || text.length > max || text.includes('\0')) {
+    throw new BadRequestException(label + ' را بررسی کنید.')
+  }
+  return text
+}
+
+export function phone(value: unknown, mobile = true) {
+  const cleaned = digits(field(value, 'شماره تماس', 30, mobile ? 1 : 0))
+    .replace(/[\s()-]/g, '')
+    .replace(/^(?:\+98|0098)/, '0')
+  if (mobile ? !/^09\d{9}$/.test(cleaned) : cleaned && !/^0\d{10}$/.test(cleaned)) {
+    throw new BadRequestException(
+      mobile ? 'شماره موبایل را درست وارد کنید.' : 'شماره تماس را با پیش‌شماره وارد کنید.',
+    )
+  }
+  return cleaned
+}
+
+export function flag(value: unknown) {
+  if (typeof value !== 'boolean') throw new BadRequestException('وضعیت را بررسی کنید.')
+  return value
+}
+
+export function id(value: string) {
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value))
+    throw new NotFoundException('موردی پیدا نشد.')
+  return value
+}
+
+const reserved = new Set([
+  'admin',
+  'api',
+  'www',
+  'app',
+  'account',
+  'auth',
+  'help',
+  'docs',
+  'blog',
+  'cdn',
+  'static',
+  'assets',
+  'support',
+  'dashboard',
+  'mail',
+  'ns1',
+  'ns2',
+  'miray',
+  'billing',
+  'staging',
+  'localhost',
+  'super-admin',
+  'login',
+])
+
+export function slug(value: unknown) {
+  const text = field(value, 'آدرس سالن', 40).toLowerCase()
+  if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(text)) {
+    throw new BadRequestException(
+      'آدرس را با ۳ تا ۴۰ حرف انگلیسی، عدد یا خط تیره بنویسید. ابتدا و انتهای آن خط تیره نگذارید.',
+    )
+  }
+  if (reserved.has(text)) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
+  return text
+}
+
+export const platformDomains = [
+  'localhost',
+  'getmiray.ir',
+  process.env.MIRAY_ROOT_DOMAIN?.toLowerCase(),
+].filter((item): item is string => !!item)
+
+export function domain(value: unknown) {
+  const host = field(value, 'دامنه', 270)
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/$/, '')
+  const labels = host.split('.')
+  if (
+    host.length > 253 ||
+    labels.length < 2 ||
+    !/^[a-z]{2,63}$/.test(labels.at(-1)!) ||
+    labels.some((label) => !/^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/.test(label)) ||
+    platformDomains.some((root) => host === root || host.endsWith('.' + root))
+  ) {
+    throw new BadRequestException('دامنه را مانند example.com وارد کنید.')
+  }
+  return host
+}
+
+export async function unique<T>(operation: Promise<T>, message: string): Promise<T> {
+  try {
+    return await operation
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') throw new ConflictException(message)
+    throw error
+  }
+}

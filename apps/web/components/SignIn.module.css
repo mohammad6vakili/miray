@@ -1,0 +1,105 @@
+.wrap {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 30% 0%, #fff0f8, transparent 58%), #fbfafb;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 32px 18px;
+  gap: 28px;
+}
+.card {
+  background: white;
+  border: 1px solid #f1eaef;
+  border-radius: 26px;
+  width: min(100%, 440px);
+  padding: 48px 40px;
+  box-shadow: 0 12px 45px #4c193407;
+}
+.card h1 {
+  font-size: 26px;
+  margin: 32px 0 6px;
+}
+.card p,
+.home {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 2;
+}
+.card label {
+  font-size: 15px;
+  font-weight: 600;
+  display: block;
+  margin: 30px 0 0;
+}
+.card input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px 15px;
+  border: 1px solid #dedbe0;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1px;
+}
+.card input:focus {
+  border-color: var(--primary);
+  outline: 3px solid #ffedf5;
+  outline-offset: 0;
+}
+.card .code {
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: 12px;
+  padding-inline-start: 27px;
+}
+.next,
+.home,
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.next {
+  width: 100%;
+  margin-top: 24px;
+  font-weight: 700;
+  color: white;
+  background: var(--primary);
+  border: none;
+  min-height: 53px;
+  border-radius: 13px;
+}
+.next:hover {
+  background: #d5006e;
+}
+.edit {
+  color: #c50066;
+  background: none;
+  border: 0;
+  font-size: 14px;
+  vertical-align: middle;
+}
+.card [role='alert'] {
+  color: #b11a33;
+  margin: 10px 0 0;
+}
+.card .hint {
+  color: #ae015b;
+  background: #fff2f8;
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.hint bdi {
+  font-weight: 700;
+  letter-spacing: 2px;
+  float: left;
+}
+@media (max-width: 500px) {
+  .card {
+    padding: 30px 22px;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@miray/api",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch --tsconfig tsconfig.json src/main.ts",
+    "build": "tsc",
+    "start": "NODE_ENV=production node dist/apps/api/src/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "cookie-parser": "^1.4.7",
+    "pg": "^8",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/cookie-parser": "^1",
+    "@types/pg": "^8"
+  }
+}

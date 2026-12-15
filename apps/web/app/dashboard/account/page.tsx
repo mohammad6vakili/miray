@@ -1,0 +1,94 @@
+'use client'
+
+import Link from 'next/link'
+import { useState, type FormEvent } from 'react'
+import { CircleUserRound, LogOut, Shield } from 'lucide-react'
+import { api } from '@/lib/api'
+import { errorMessage, Notice, PageTitle, useDashboard } from '../shared'
+import s from '../dashboard.module.css'
+
+export default function Account() {
+  const { user, salon, saveName, logout, loggingOut } = useDashboard()
+  const [name, setName] = useState(user.name || '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    const next = name.trim()
+    if (next.length < 2) return setError('نام و نام خانوادگی خود را وارد کنید.')
+    setError('')
+    setBusy(true)
+    try {
+      await api('/me', 'PATCH', { name: next })
+      saveName(next)
+      setSaved(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className={s.narrow}>
+      <PageTitle title="حساب کاربری" description="این اطلاعات برای همه سالن‌های شما یکسان است." />
+      <section className={s.panel}>
+        <div className={s.sectionHead}>
+          <span className={s.icon + ' ' + s.rose}>
+            <CircleUserRound size={23} />
+          </span>
+          <h2>اطلاعات شخصی</h2>
+        </div>
+        <form onSubmit={submit} className={s.stack}>
+          <label className={s.field}>
+            نام و نام خانوادگی
+            <input
+              name="name"
+              autoComplete="name"
+              required
+              minLength={2}
+              maxLength={100}
+              disabled={busy}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                setSaved(false)
+              }}
+            />
+          </label>
+          <label className={s.field}>
+            شماره موبایل
+            <input type="tel" dir="ltr" value={user.phone} readOnly />
+            <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
+          </label>
+          <Notice kind="error">{error}</Notice>
+          {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
+          <div className={s.actions}>
+            <button className={s.primary} type="submit" disabled={busy}>
+              {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
+            </button>
+            {!salon && (
+              <Link className={s.secondary} href="/dashboard/new">
+                ساخت سالن
+              </Link>
+            )}
+          </div>
+        </form>
+      </section>
+      <div className={s.accountActions}>
+        <button className={s.danger} disabled={loggingOut} onClick={logout}>
+          <LogOut size={18} />
+          خروج از حساب
+        </button>
+        {user.isAdmin && (
+          <Link className={s.secondary} href="/admin">
+            <Shield size={18} /> مدیریت میرای
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}

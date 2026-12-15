@@ -1,0 +1,141 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common'
+import type { Request } from 'express'
+import { randomUUID } from 'node:crypto'
+import type { AdminData, Salon, User } from '../../../packages/contracts/index.js'
+import { Access, asUser, salonColumns } from './access.js'
+import { Database } from './database.js'
+import { domainEligible, ticketsQuery } from './salons.js'
+import { paymentsQuery, Subscriptions } from './subscriptions.js'
+import { domain, field, flag, id, phone, type Fields } from './validation.js'
+
+function found<T>(rows: T[]) {
+  if (!rows.length) throw new NotFoundException('موردی پیدا نشد.')
+  return rows[0]
+}
+
+@Controller()
+export class PublicController {
+  constructor(@Inject(Database) private db: Database) {}
+
+  @Post('contact')
+  async contact(@Body() data: Fields) {
+    const id = randomUUID()
+    await this.db.scoped({ contact: true })(
+      'INSERT INTO tickets(id,name,phone,message) VALUES ($1,$2,$3,$4)',
+      [id, field(data.name, 'نام', 100, 2), phone(data.phone), field(data.message, 'متن پیام', 3000)],
+    )
+    return { id }
+  }
+
+  @Post('demos')
+  async demo(@Body() data: Fields) {
+    return found(
+      await this.db.query(
+        'INSERT INTO demos(name,phone,salon_name,preferred_time) VALUES ($1,$2,$3,$4) RETURNING id',
+        [
+          field(data.name, 'نام', 100, 2),
+          phone(data.phone),
+          field(data.salonName, 'نام سالن', 100, 0),
+          field(data.time, 'زمان تماس', 100, 0),
+        ],
+      ),
+    )
+  }
+}
+
+@Controller('admin')
+export class AdminController {
+  constructor(
+    @Inject(Database) private db: Database,
+    @Inject(Access) private access: Access,
+    @Inject(Subscriptions) private subscriptions: Subscriptions,
+  ) {}
+
+  @Get()
+  async overview(@Req() req: Request): Promise<AdminData> {
+    await this.access.admin(req)
+    return this.db.transaction(
+      async (query) => {
+        const salons = await query<Salon & { ownerId: string }>(
+          `SELECT ${salonColumns},owner_id AS "ownerId" FROM salons ORDER BY created_at DESC`,
+        )
+        const users = (
+          await query<Omit<User, 'isAdmin'>>('SELECT id,name,phone FROM users ORDER BY created_at DESC')
+        ).map((user) => asUser(user))
+        const owners = new Map(users.map((user) => [user.id, user]))
+        return {
+          users,
+          salons: salons.map(({ ownerId, ...salon }) => ({ ...salon, owner: owners.get(ownerId)! })),
+          payments: await query(paymentsQuery + ' ORDER BY created_at DESC'),
+          tickets: await query(ticketsQuery + ' ORDER BY created_at DESC'),
+          demos: await query(
+            'SELECT id,name,phone,salon_name AS "salonName",preferred_time AS time,done,created_at AS "createdAt" FROM demos ORDER BY created_at DESC',
+          ),
+        }
+      },
+      { admin: true },
+    )
+  }
+
+  @Patch('salons/:id')
+  async editSalon(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    const admin = await this.access.admin(req)
+    if (['plan', 'suspended', 'domainStatus'].filter((key) => key in data).length !== 1) {
+      throw new BadRequestException('یک تغییر را انتخاب کنید.')
+    }
+    if ('plan' in data) return this.subscriptions.subscribe(salonId, admin.id, data, 'admin')
+    if ('suspended' in data) {
+      return found(
+        await this.db.scoped({ admin: true })<Salon>(
+          'UPDATE salons SET suspended=$1 WHERE id=$2 RETURNING ' + salonColumns,
+          [flag(data.suspended), id(salonId)],
+        ),
+      )
+    }
+    const status = data.domainStatus
+    if (status !== 'active' && status !== 'rejected' && status !== 'pending')
+      throw new BadRequestException('وضعیت دامنه را انتخاب کنید.')
+    const note = field(data.domainNote, 'توضیح دامنه', 500, status === 'active' ? 0 : 1)
+    const [updated] = await this.db.scoped({ admin: true })<Salon>(
+      `UPDATE salons SET domain_status=$1,domain_note=$2 WHERE id=$3 AND domain=$4 AND domain_status='pending'
+       AND ${domainEligible} RETURNING ${salonColumns}`,
+      [status, note, id(salonId), domain(data.domain)],
+    )
+    if (!updated) throw new ConflictException('دامنه یا وضعیت اشتراک تغییر کرده است. صفحه را تازه کنید.')
+    return updated
+  }
+
+  @Patch('demos/:id')
+  async toggleDemo(@Req() req: Request, @Param('id') demoId: string, @Body() data: Fields) {
+    await this.access.admin(req)
+    return found(
+      await this.db.query('UPDATE demos SET done=$1 WHERE id=$2 RETURNING id, done', [
+        flag(data.done),
+        id(demoId),
+      ]),
+    )
+  }
+
+  @Patch('tickets/:id')
+  async answer(@Req() req: Request, @Param('id') ticketId: string, @Body() data: Fields) {
+    await this.access.admin(req)
+    return found(
+      await this.db.scoped({ admin: true })('UPDATE tickets SET reply=$1 WHERE id=$2 RETURNING id, reply', [
+        field(data.reply, 'پاسخ', 3000),
+        id(ticketId),
+      ]),
+    )
+  }
+}
