@@ -18,15 +18,16 @@ import {
   type AdminData,
   type Payment,
   type Salon,
+  type SmsPayment,
   type User,
 } from '@/lib/api'
 import { Badge, Table, Toolbar, date, normalize, number, type Row } from './ui'
 import styles from './admin.module.css'
 
 export type RecordView = 'salons' | 'payments' | 'users' | 'domains' | 'consultations' | 'tickets'
-export type Detail = { type: RecordView; id: string }
+export type Detail = { type: RecordView | 'smsPayment'; id: string }
 type Props = { data: AdminData; open: (detail: Detail) => void }
-type Item = Row & { status: string; terms: string }
+type Item = Row & { status: string; terms: string; sms?: SmsPayment }
 type Listing = { headings: string[]; placeholder: string; filters: string[]; items: Item[] }
 
 export function planName(plan: Salon['plan']) {
@@ -39,9 +40,11 @@ const paymentTypes = {
   upgrade: 'ارتقا',
   downgrade: 'کاهش پلن',
   grant: 'ثبت توسط مدیر',
+  sms: 'شارژ پنل پیامک',
 }
 
-export function paymentType(payment: Payment) {
+export function paymentType(payment: Payment | SmsPayment) {
+  if ('quantity' in payment) return paymentTypes.sms
   if (payment.source === 'admin') return paymentTypes.grant
   return payment.action ? paymentTypes[payment.action] : 'ثبت اشتراک'
 }
@@ -184,9 +187,9 @@ export function Overview({ data, open }: Props) {
 
 function list({ data, open, view }: Props & { view: RecordView }): Listing {
   const salons = new Map(data.salons.map((s) => [s.id, s]))
-  function action(id: string, title = 'جزئیات') {
+  function action(id: string, title = 'جزئیات', type: Detail['type'] = view) {
     return (
-      <button className={styles.link} onClick={() => open({ type: view, id })}>
+      <button className={styles.link} onClick={() => open({ type, id })}>
         {title}
         <ChevronLeft size={15} />
       </button>
@@ -231,37 +234,47 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
         })),
       }
     }
-    case 'payments':
+    case 'payments': {
+      const transactions = [...data.payments, ...data.smsPayments].sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      )
+      const items = transactions.map((p) => {
+        const s = salons.get(p.salonId)
+        const type = paymentType(p)
+        const sms = 'quantity' in p
+        const cancelled = !sms && p.cancelledAt
+        const scheduled = !sms && s?.scheduled?.paymentId === p.id
+        return {
+          key: sms ? 'sms-' + p.id : p.id,
+          sms: sms ? p : undefined,
+          status: cancelled ? 'لغو شده' : type,
+          terms: [s?.name, s?.slug, p.id, s?.owner.phone, type, sms ? 'sms' : planName(p.plan)].join(' '),
+          action: action(p.id, 'جزئیات', sms ? 'smsPayment' : 'payments'),
+          cells: [
+            s?.name,
+            <span key="type">
+              {type}
+              {cancelled ? <small>لغو شده</small> : scheduled && <small>در انتظار شروع</small>}
+            </span>,
+            <span key="description">
+              {sms ? number(p.quantity) + ' پیامک' : planName(p.plan)}
+              <small>{sms ? 'هر پیامک ' + number(p.unitPrice) + ' تومان' : paymentTerm(p)}</small>
+            </span>,
+            <span key="value">
+              {number(p.amount)}
+              <small>{cancelled ? 'برگشت به اعتبار' : 'بدون برداشت وجه'}</small>
+            </span>,
+            date(p.createdAt),
+          ],
+        }
+      })
       return {
-        headings: ['سالن', 'نوع تراکنش', 'پلن', 'مدت', 'ارزش (تومان)', 'تاریخ ثبت'],
+        headings: ['سالن', 'نوع تراکنش', 'شرح', 'ارزش (تومان)', 'تاریخ ثبت'],
         placeholder: 'نام سالن یا شناسه تراکنش',
-        filters: [...new Set(data.payments.map((p) => (p.cancelledAt ? 'لغو شده' : paymentType(p))))],
-        items: data.payments.map((p) => {
-          const s = salons.get(p.salonId)
-          const type = paymentType(p)
-          const scheduled = s?.scheduled?.paymentId === p.id
-          return {
-            key: p.id,
-            status: p.cancelledAt ? 'لغو شده' : type,
-            terms: [s?.name, s?.slug, p.id, s?.owner.phone, type, planName(p.plan)].join(' '),
-            action: action(p.id),
-            cells: [
-              s?.name,
-              <span key="type">
-                {type}
-                {p.cancelledAt ? <small>لغو شده</small> : scheduled && <small>در انتظار شروع</small>}
-              </span>,
-              planName(p.plan),
-              paymentTerm(p),
-              <span key="value">
-                {number(p.amount)}
-                <small>{p.cancelledAt ? 'برگشت به اعتبار' : 'بدون برداشت وجه'}</small>
-              </span>,
-              date(p.createdAt),
-            ],
-          }
-        }),
+        filters: [...new Set(items.map((item) => item.status))],
+        items,
       }
+    }
     case 'consultations':
       return {
         headings: ['درخواست‌کننده', 'سالن', 'زمان ترجیحی تماس', 'تاریخ', 'وضعیت'],
@@ -385,6 +398,13 @@ export function Records(props: Props & { view: RecordView; initialFilter?: strin
           setLimit(25)
         }}
       />
+      {filter === paymentTypes.sms && matches.length > 0 && (
+        <div className={styles.smsTotal} aria-live="polite">
+          <span>مجموع شارژ پیامک</span>
+          <strong>{number(matches.reduce((sum, item) => sum + (item.sms?.quantity ?? 0), 0))} پیامک</strong>
+          <strong>{number(matches.reduce((sum, item) => sum + (item.sms?.amount ?? 0), 0))} تومان</strong>
+        </div>
+      )}
       <Table
         filtered={!!(query || filter)}
         rows={matches.slice(0, limit)}

@@ -1,0 +1,139 @@
+.widget,
+.counter,
+.breakdown > div,
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.widget {
+  padding-block: 15px;
+}
+.widget > a {
+  margin-inline-start: auto;
+  gap: 3px;
+}
+.counter {
+  justify-content: flex-start;
+  gap: 0 10px;
+}
+.counter strong,
+.total strong {
+  color: var(--brand);
+}
+.balance,
+.purchase {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.balance {
+  background: linear-gradient(150deg, #fcf3f7, #fff 60%);
+}
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px 6px;
+}
+.amount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+}
+.amount strong {
+  font-size: clamp(34px, 3.7vw, 40px);
+  line-height: 1.3;
+  color: var(--brand);
+  overflow-wrap: anywhere;
+}
+.breakdown {
+  display: grid;
+  gap: 12px;
+}
+.breakdown span span {
+  display: inline;
+  margin-inline-start: 5px;
+}
+.breakdown strong {
+  font-weight: 650;
+  margin-inline-start: auto;
+}
+.meter {
+  border-radius: 8px;
+  overflow: hidden;
+  height: 6px;
+  background: var(--line);
+}
+.meter span {
+  height: 100%;
+  background: var(--brand);
+  border-radius: inherit;
+}
+.balance > p {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.form {
+  display: grid;
+  gap: 12px;
+}
+.form label > span:first-child {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.presets button {
+  padding-inline: 4px;
+}
+.presets button[aria-pressed='true'] {
+  color: var(--brand);
+  background: var(--blush);
+  border-color: var(--brand);
+}
+.total {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 2px;
+}
+.total strong {
+  font-size: 16px;
+}
+@media (max-width: 700px) {
+  .heading {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .heading .amount {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .amount strong {
+    font-size: 26px;
+  }
+  .balance {
+    gap: 12px;
+  }
+}
+@media (max-width: 530px) {
+  .widget {
+    gap: 2px 5px;
+  }
+  .widget > a,
+  .counter span {
+    font-size: 12px;
+  }
+  .counter {
+    flex-direction: column;
+    align-items: start;
+  }
+}

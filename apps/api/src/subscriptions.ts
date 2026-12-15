@@ -36,7 +36,7 @@ export const paymentsQuery = `SELECT id, salon_id AS "salonId", plan, amount::fl
 const stale = () =>
   new ConflictException('زمان بررسی یا وضعیت اشتراک تغییر کرده است. مبلغ را دوباره بررسی کنید.')
 
-async function lockedSalon(q: Query, salonId: string, actorId: string, admin = false) {
+export async function lockedSalon(q: Query, salonId: string, actorId: string, admin = false) {
   const [row] = await q('SELECT id FROM salons WHERE id=$1 AND ($2::boolean OR owner_id=$3) FOR UPDATE', [
     id(salonId),
     admin,

@@ -136,6 +136,23 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
 
   const domain = 'salon.example.com'
   await a.send(path + '/domain', 'POST', { domain }, 403)
+  const sms = path + '/sms'
+  assert.equal((await a.send(sms)).total, 0)
+  const topUp = { quantity: 40, unitPrice: 300, amount: 1, requestId: randomUUID() }
+  await b.send(sms, 'GET', undefined, 404)
+  await b.send(sms + '/top-up', 'POST', topUp, 404)
+  await tenant.send('/salons/' + other.id + '/sms', 'GET', undefined, 404)
+  const [charged, replayed] = await Promise.all([
+    a.send(sms + '/top-up', 'POST', topUp),
+    tenant.send(sms + '/top-up', 'POST', topUp),
+  ])
+  assert.deepEqual(charged, replayed)
+  assert.equal(charged.paid, 40)
+  assert.equal(charged.payments.length, 1)
+  assert.equal(charged.payments[0].amount, 12_000)
+  assert.deepEqual(await a.send(path + '/payments'), [])
+  await tenant.send(sms + '/top-up', 'POST', { ...topUp, quantity: 41 }, 409)
+  await a.send(sms + '/send', 'POST', {}, 404)
   const quote = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 })
   const purchase = { plan: 'pro', months: 1, requestId: randomUUID(), quoteId: quote.id }
   const [paid, retry] = await Promise.all([
@@ -143,6 +160,12 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
     a.send(path + '/subscribe', 'POST', purchase),
   ])
   assert.equal(paid.expiresAt, retry.expiresAt)
+  const summary = await tenant.send(sms + '/balance')
+  assert.equal(summary.total, 190)
+  assert.equal(summary.free, 150)
+  assert.equal(summary.resetAt, paid.expiresAt)
+  assert.deepEqual(summary.payments, [])
+  assert.deepEqual((await a.send(sms)).payments, charged.payments)
   const history = await a.send(path + '/payments')
   assert.equal(history.length, 1)
   assert.equal(history[0].amount, 3990000)
@@ -177,6 +200,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const session = await admin.login(adminPhone)
   assert.equal(session.user.isAdmin, true)
   const overview = await admin.send('/admin')
+  assert.deepEqual(overview.smsPayments, charged.payments)
   assert.equal(overview.tickets.length, 1)
   assert.equal(overview.tickets[0].id, contact)
   assert.equal(overview.tickets[0].salonId, null)

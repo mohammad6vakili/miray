@@ -1,6 +1,15 @@
 'use client'
 
-import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
 import {
   activePlan,
@@ -27,6 +36,24 @@ export function useDashboard() {
   const context = useContext(Dashboard)
   if (!context) throw new Error('Missing dashboard context')
   return context
+}
+
+// A subscription or free SMS month can outlast the browser's maximum timeout.
+export function usePeriodEnd(until: string | null | undefined, reload: () => void) {
+  const onEnd = useEffectEvent(reload)
+  useEffect(() => {
+    if (!until) return
+    const end = Date.parse(until)
+    if (end <= Date.now()) return
+    let timer: number
+    function schedule() {
+      const left = end - Date.now()
+      if (left > 0) timer = window.setTimeout(schedule, Math.min(left + 100, 2_000_000_000))
+      else onEnd()
+    }
+    schedule()
+    return () => window.clearTimeout(timer)
+  }, [until])
 }
 
 export function redirectLogin() {

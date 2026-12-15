@@ -202,7 +202,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['پلن', planName(salon.plan)],
             ['پایان دوره', salon.expiresAt && dateTime(salon.expiresAt)],
             ['امکانات فعال پلن', rights.map((f) => f.title).join('، ')],
-            ['اعتبار سالن', number(salon.credit) + ' تومان'],
+            ['اعتبار اشتراک', number(salon.credit) + ' تومان'],
           ]}
         />
         {scheduled && (
@@ -314,6 +314,33 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     }
   }
 
+  if (type === 'smsPayment') {
+    const p = data.smsPayments.find((payment) => payment.id === id)
+    if (p) {
+      return show(
+        paymentType(p),
+        <>
+          <p className={styles.hint}>این شارژ جدا از اشتراک سالن ثبت شده و برداشت بانکی نداشته است.</p>
+          <Details
+            rows={[
+              ['سالن', showSalon(p.salonId)],
+              ['تاریخ ثبت', dateTime(p.createdAt)],
+              ['تعداد پیامک', number(p.quantity)],
+              ['قیمت هر پیامک', number(p.unitPrice) + ' تومان'],
+              ['مبلغ کل', number(p.amount) + ' تومان'],
+              [
+                'شناسه',
+                <bdi key="id" dir="ltr">
+                  {id}
+                </bdi>,
+              ],
+            ]}
+          />
+        </>,
+      )
+    }
+  }
+
   if (type === 'payments') {
     const p = data.payments.find((payment) => payment.id === id)
     if (p) {
@@ -327,7 +354,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       if (p.startsAt) rows.push(['شروع دوره', dateTime(p.startsAt)])
       if (p.expiresAt) rows.push(['پایان دوره', dateTime(p.expiresAt)])
       rows.push([p.action === 'upgrade' ? 'مابه‌التفاوت ارتقا' : 'ارزش اشتراک', number(p.amount) + ' تومان'])
-      if (p.creditUsed) rows.push(['از اعتبار سالن', number(p.creditUsed) + ' تومان'])
+      if (p.creditUsed) rows.push(['از اعتبار اشتراک', number(p.creditUsed) + ' تومان'])
       if (p.cancelledAt) {
         rows.push(['زمان لغو', dateTime(p.cancelledAt)], ['بازگشت به اعتبار', number(p.amount) + ' تومان'])
       }

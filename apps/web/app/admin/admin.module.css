@@ -523,6 +523,20 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+.smsTotal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 18px 14px;
+  font-size: 13px;
+}
+.smsTotal span {
+  color: var(--text-muted);
+}
+.smsTotal strong:last-child {
+  color: var(--primary);
+}
 .more {
   padding: 14px;
   text-align: center;
@@ -639,6 +653,7 @@
   font-weight: 550;
   text-align: left;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .details dd .link {
   min-height: 0;

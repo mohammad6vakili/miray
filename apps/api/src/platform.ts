@@ -13,9 +13,10 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import { randomUUID } from 'node:crypto'
-import type { AdminData, Salon, User } from '../../../packages/contracts/index.js'
+import type { AdminData, Salon, User, SmsPayment } from '../../../packages/contracts/index.js'
 import { Access, asUser, domainEligible, salonColumns } from './access.js'
 import { Database } from './database.js'
+import { smsPaymentsQuery } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, flag, id, phone, type Fields } from './validation.js'
 
@@ -78,6 +79,7 @@ export class AdminController {
           users,
           salons: salons.map(({ ownerId, ...salon }) => ({ ...salon, owner: owners.get(ownerId)! })),
           payments: await query(paymentsQuery + ' ORDER BY created_at DESC'),
+          smsPayments: await query<SmsPayment>(smsPaymentsQuery + ' ORDER BY created_at DESC'),
           tickets: await query(
             `SELECT id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt"
              FROM tickets WHERE salon_id IS NULL ORDER BY created_at DESC`,

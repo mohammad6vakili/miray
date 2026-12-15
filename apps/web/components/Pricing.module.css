@@ -144,10 +144,21 @@
   font-weight: 500;
   color: var(--ink);
 }
+.smsNote {
+  margin: 18px auto 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+  color: var(--muted);
+}
+.smsNote strong {
+  white-space: nowrap;
+  color: var(--ink);
+}
 .links {
   display: flex;
   justify-content: center;
-  margin: 19px 0;
+  margin: 8px 0 19px;
 }
 .guide {
   border: 1px solid var(--line);

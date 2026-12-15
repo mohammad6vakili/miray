@@ -1,10 +1,42 @@
 /** Each plan's price is the monthly fee in whole tomans. */
 export const plans = [
-  { id: 'base', name: 'پایه', price: 1990000, providers: 5, branches: 1 },
-  { id: 'pro', name: 'حرفه‌ای', price: 3990000, providers: 20, branches: 3 },
-  { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null },
+  { id: 'base', name: 'پایه', price: 1990000, providers: 5, branches: 1, smsPerMonth: 100 },
+  { id: 'pro', name: 'حرفه‌ای', price: 3990000, providers: 20, branches: 3, smsPerMonth: 150 },
+  { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null, smsPerMonth: 200 },
 ] as const
 export type Plan = (typeof plans)[number]['id']
+export const smsUnitPrice = 300
+export const smsMaxQuantity = 100_000
+export function isSmsQuantity(quantity: unknown): quantity is number {
+  return (
+    typeof quantity === 'number' &&
+    Number.isSafeInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= smsMaxQuantity
+  )
+}
+export function smsTotal(quantity: number) {
+  if (!isSmsQuantity(quantity)) throw new RangeError('تعداد پیامک معتبر نیست.')
+  return quantity * smsUnitPrice
+}
+export type SmsPayment = {
+  id: string
+  salonId: string
+  quantity: number
+  unitPrice: number
+  amount: number
+  createdAt: string
+}
+export type SmsAccount = {
+  free: number
+  paid: number
+  total: number
+  allowance: number
+  resetAt: string | null
+  available: boolean
+  payments: SmsPayment[]
+}
+
 export const periods = [1, 3, 6, 12] as const
 export type Period = (typeof periods)[number]
 export function isPeriod(n: unknown): n is Period {
@@ -180,6 +212,7 @@ export type AdminData = {
   users: User[]
   salons: (Salon & { owner: User })[]
   payments: Payment[]
+  smsPayments: SmsPayment[]
   tickets: Ticket[]
   demos: Demo[]
 }

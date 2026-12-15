@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   Crown,
   Download,
+  MessageSquareText,
   Minus,
   ReceiptText,
   RefreshCw,
@@ -75,7 +76,7 @@ const explanations: Record<SubscriptionAction, string> = {
   upgrade:
     'پلن جدید بلافاصله فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
   downgrade:
-    'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار همین سالن برمی‌گردد.',
+    'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار اشتراک همین سالن برمی‌گردد.',
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
@@ -243,7 +244,7 @@ function Checkout({
               </div>
               {quote.creditUsed > 0 && (
                 <div>
-                  <span>از اعتبار سالن</span>
+                  <span>از اعتبار اشتراک</span>
                   <strong>{money(quote.creditUsed)}</strong>
                 </div>
               )}
@@ -375,7 +376,7 @@ function History({ salon }: { salon: Salon }) {
             )}
             {item.creditUsed > 0 && (
               <div>
-                <dt>از اعتبار سالن</dt>
+                <dt>از اعتبار اشتراک</dt>
                 <dd>{money(item.creditUsed)}</dd>
               </div>
             )}
@@ -431,7 +432,7 @@ function CurrentPlan({ salon, cancel }: { salon: Salon; cancel: () => void }) {
         )}
         {salon.credit > 0 && (
           <div className={b.credit}>
-            <Wallet size={18} /> اعتبار سالن <b>{money(salon.credit)}</b>
+            <Wallet size={18} /> اعتبار اشتراک <b>{money(salon.credit)}</b>
           </div>
         )}
       </div>
@@ -496,7 +497,7 @@ export default function Subscription() {
             dateTime(next.scheduled.startsAt) +
             ' فعال می‌شود.'
         : scheduled
-          ? 'تغییر پلن لغو شد و ' + money(scheduled.amount) + ' به اعتبار سالن برگشت.'
+          ? 'تغییر پلن لغو شد و ' + money(scheduled.amount) + ' به اعتبار اشتراک برگشت.'
           : 'پلن ' + planName(next.plan) + ' تا ' + dateTime(next.expiresAt!) + ' فعال شد.',
     )
     window.scrollTo(0, 0)
@@ -570,6 +571,10 @@ export default function Subscription() {
                         : 'مجموع ' + fa(period) + ' ماه · ' + money(planTotal(plan.id, period))}
                     </div>
                     <ul>
+                      <li>
+                        <Check size={16} aria-hidden />
+                        {fa(plan.smsPerMonth)} پیامک رایگان در ماه
+                      </li>
                       {live.map((feature) => {
                         const included = includesFeature(plan.id, feature.id)
                         return (
@@ -609,6 +614,16 @@ export default function Subscription() {
             </p>
           </section>
         )}
+        <Link className={s.listButton} href="/dashboard/sms">
+          <span className={s.icon + ' ' + s.rose}>
+            <MessageSquareText size={20} />
+          </span>
+          <span className={s.grow}>
+            <b>موجودی و شارژ پیامک</b>
+            <span className={s.subtle}>پرداخت‌های پیامک جدا از اشتراک ثبت می‌شوند.</span>
+          </span>
+          <ChevronLeft size={17} />
+        </Link>
         <History
           key={[salon.id, salon.plan, salon.expiresAt, salon.credit, scheduled?.paymentId].join(':')}
           salon={salon}
@@ -636,8 +651,8 @@ export default function Subscription() {
           }
           preview={
             <span>
-              {money(scheduled.amount)} به اعتبار «{salon.name}» برمی‌گردد و از خرید بعدی همین سالن کم می‌شود.
-              این اعتبار قابل انتقال یا برداشت نقدی نیست.
+              {money(scheduled.amount)} به اعتبار اشتراک «{salon.name}» برمی‌گردد و از خرید بعدی اشتراک کم
+              می‌شود. این اعتبار قابل انتقال یا برداشت نقدی نیست.
             </span>
           }
           confirmLabel="لغو تغییر پلن"

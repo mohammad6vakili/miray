@@ -15,6 +15,7 @@ import type { Request } from 'express'
 import type { Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
 import { Access, domainEligible, salonColumns } from './access.js'
 import { Database } from './database.js'
+import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
 
@@ -24,6 +25,7 @@ export class SalonsController {
     @Inject(Database) private db: Database,
     @Inject(Access) private access: Access,
     @Inject(Subscriptions) private subscriptions: Subscriptions,
+    @Inject(SmsService) private sms: SmsService,
   ) {}
 
   private async creationUser(req: Request) {
@@ -79,6 +81,18 @@ export class SalonsController {
     )
     if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
     return updated
+  }
+
+  @Get([':id/sms', ':id/sms/balance'])
+  async smsAccount(@Req() req: Request, @Param('id') salonId: string) {
+    const { user } = await this.access.own(req, salonId)
+    return this.sms.account({ salonId, ownerId: user.id }, !req.path.endsWith('/balance'))
+  }
+
+  @Post(':id/sms/top-up')
+  async topUpSms(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    const { user } = await this.access.own(req, salonId)
+    return this.sms.topUp({ salonId, ownerId: user.id }, data)
   }
 
   @Get(':id/payments')

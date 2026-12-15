@@ -10,6 +10,7 @@ import {
   periods,
   plans,
   planTotal,
+  smsUnitPrice,
   type Period,
   type Plan,
 } from '@/lib/api'
@@ -43,6 +44,7 @@ function PlanCard({
   const highlights = [
     previous ? 'همهٔ امکانات ' + previous : 'مدیریت و سوابق اشتراک',
     ...additions.filter((f) => f.available).map((f) => f.title),
+    formatNumber(plan.smsPerMonth) + ' پیامک رایگان در ماه',
   ]
   const future = additions.filter((f) => !f.available).slice(0, 2)
   return (
@@ -131,6 +133,27 @@ function Comparison({ months }: { months: Period }) {
             ))}
           </tr>
         </thead>
+        <tbody>
+          <tr>
+            <th colSpan={plans.length + 1} scope="rowgroup">
+              پیامک <span>برای هر سالن</span>
+            </th>
+          </tr>
+          <tr>
+            <th scope="row">پیامک رایگان در ماه</th>
+            {plans.map((plan) => (
+              <td key={plan.id}>{formatNumber(plan.smsPerMonth)}</td>
+            ))}
+          </tr>
+          {!different && (
+            <tr>
+              <th scope="row">هر پیامک اضافه (تومان)</th>
+              {plans.map((plan) => (
+                <td key={plan.id}>{formatNumber(smsUnitPrice)}</td>
+              ))}
+            </tr>
+          )}
+        </tbody>
         {groups.map(({ group, available, items }) => {
           const features = different ? items.filter((item) => item.minimum !== plans[0].id) : items
           if (!features.length) return null
@@ -239,6 +262,10 @@ export function Pricing({
           />
         ))}
       </div>
+      <p className={s.smsNote}>
+        هر پیامک اضافه <strong>{formatNumber(smsUnitPrice)} تومان</strong> هزینه دارد. شارژ پیامک جدا از
+        اشتراک است و تاریخ انقضا ندارد.
+      </p>
       <div className={s.links}>
         <Link href={compact ? '/pricing?months=' + months + '#compare' : '#compare'} className="more">
           مقایسهٔ همهٔ امکانات

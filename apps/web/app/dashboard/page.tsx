@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronLeft, Crown, Globe2, PencilLine, Plus, Store } from 'lucide-react'
 import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
 import { validation } from '@/components/Controls'
+import { SmsWidget } from './sms/Balance'
 import {
   date,
   dateTime,
@@ -151,7 +152,7 @@ export default function Overview() {
           </div>
           <div aria-hidden className={s.monogram} />
         </section>
-
+        <SmsWidget salon={salon} />
         <div className={s.grid}>
           <section className={s.panel}>
             <div className={s.between}>

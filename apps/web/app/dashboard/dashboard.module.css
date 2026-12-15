@@ -866,7 +866,7 @@
     bottom: 0;
     left: 0;
     right: 0;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     padding: 6px 8px calc(5px + env(safe-area-inset-bottom));
     background: white;
@@ -1011,6 +1011,9 @@
   }
 }
 @media (max-width: 370px) {
+  .navLink {
+    font-size: 11px;
+  }
   .title {
     align-items: start;
     flex-direction: column;
