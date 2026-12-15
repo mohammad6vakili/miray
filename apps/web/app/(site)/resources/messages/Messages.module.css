@@ -28,6 +28,12 @@
     color 0.18s,
     background 0.18s;
 }
+.topics img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  flex: none;
+}
 .topics button:hover {
   color: var(--primary);
 }
@@ -107,12 +113,19 @@
     padding: 4px;
     gap: 6px;
   }
-  .topics svg {
-    width: 17px;
+  .topics img {
+    width: 30px;
+    height: 30px;
   }
 }
 @media (max-width: 390px) {
-  .topics svg {
-    display: none;
+  .topics button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .topics img {
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
   }
 }

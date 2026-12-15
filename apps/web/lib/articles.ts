@@ -23,7 +23,7 @@ export const articles = [
   },
   {
     slug: 'salon-consultation',
-    image: '/owner.webp',
+    image: '/photos/questions.webp',
     title: 'سه سؤال که در مشاورهٔ انتخاب نرم‌افزار سالن بپرسید',
     topic: 'مدیریت سالن',
     intro:
@@ -45,7 +45,7 @@ export const articles = [
   },
   {
     slug: 'shift-handover',
-    image: '/stylist.jpg',
+    image: '/photos/staff.webp',
     title: 'سه یادداشت کوتاه برای تحویل شیفت پذیرش',
     topic: 'کار تیمی',
     intro:

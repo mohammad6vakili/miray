@@ -2,16 +2,17 @@
 
 import { useState } from 'react'
 import { Check, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react'
+import { PhotoThumb } from './PhotoThumb'
 import { formatNumber } from '@/lib/api'
 
 const weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 const reservations = [
-  ['پرنیا احمدی', 'کوتاهی مو', '۱۰:۰۰', 'stylist'],
-  ['نیلوفر صادقی', 'رنگ و مش', '۱۱:۳۰', 'owner'],
-  ['هستی کریمی', 'براشینگ', '۱۳:۱۵', 'hair'],
-  ['لیلا مرادی', 'مانیکور', '۱۵:۰۰', 'owner'],
-  ['نگار پارسا', 'میکاپ', '۱۶:۳۰', 'stylist'],
-  ['نازنین نادری', 'ترمیم ناخن', '۱۷:۰۰', 'hair'],
+  ['پرنیا احمدی', 'کوتاهی مو', '۱۰:۰۰', 'client'],
+  ['نیلوفر صادقی', 'رنگ و مش', '۱۱:۳۰', 'questions'],
+  ['هستی کریمی', 'براشینگ', '۱۳:۱۵', 'director'],
+  ['لیلا مرادی', 'مانیکور', '۱۵:۰۰', 'messages'],
+  ['نگار پارسا', 'میکاپ', '۱۶:۳۰', 'specialist'],
+  ['نازنین نادری', 'ترمیم ناخن', '۱۷:۰۰', 'manager'],
 ]
 export function SalonShowcase() {
   const [day, setDay] = useState(9)
@@ -20,7 +21,7 @@ export function SalonShowcase() {
   return (
     <div className="wide panorama" aria-label="پیش‌نمایش تقویم نوبت‌های سالن">
       <img
-        src="/salon.webp"
+        src="/photos/salon.webp"
         className="coverPhoto"
         fetchPriority="high"
         width={2060}
@@ -58,9 +59,9 @@ export function SalonShowcase() {
             ))}
           </div>
           <div key={day} aria-live="polite" className="dailyList">
-            {reservations.slice(start, start + 3).map(([name, service, time, cls]) => (
+            {reservations.slice(start, start + 3).map(([name, service, time, photo]) => (
               <div key={name} className="guest">
-                <span aria-hidden="true" className={'avatar ' + cls} />
+                <PhotoThumb className="avatar" name={photo} />
                 <span>
                   <b>{name}</b>
                   <small>{service}</small>

@@ -22,9 +22,6 @@ export default async function Page({ params }: Props) {
       </Link>
       <div className="detailBody">
         <div>
-          <span className="symbol" style={{ background: f.bg, color: f.color }}>
-            <f.icon size={26} />
-          </span>
           <h1>{f.heading}</h1>
           <p>{f.text}</p>
           <div className="checkList">
@@ -37,11 +34,14 @@ export default async function Page({ params }: Props) {
           </div>
         </div>
         <aside style={{ background: f.bg }}>
-          <span className="eyebrow" style={{ color: f.color }}>
-            یک روز در سالن
-          </span>
-          <h2>{f.situation}</h2>
-          <p>{f.example}</p>
+          <img src={'/photos/' + f.id + '.webp'} width={750} height={500} alt="" />
+          <div>
+            <span className="eyebrow" style={{ color: f.color }}>
+              یک روز در سالن
+            </span>
+            <h2>{f.situation}</h2>
+            <p>{f.example}</p>
+          </div>
         </aside>
       </div>
       <div className="rowHeading">

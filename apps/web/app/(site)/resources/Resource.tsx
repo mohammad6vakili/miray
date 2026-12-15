@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, ListChecks, MessagesSquare } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import s from './Resource.module.css'
 
 interface ResourceProps {
@@ -11,14 +11,15 @@ interface ResourceProps {
 
 export function Resource({ type, title, description, children }: ResourceProps) {
   const messages = type === 'messages'
-  const Icon = messages ? MessagesSquare : ListChecks
   return (
     <section className={s.page}>
       <div className={'wide ' + s.wrap}>
         <div className={s.intro}>
-          <div className={s.label}>
-            <Icon size={20} aria-hidden /> ابزارهای رایگان میرآی
-          </div>
+          <picture>
+            <source media="(max-width: 740px)" srcSet={'/photos/thumbs/' + type + '.webp'} />
+            <img src={'/photos/' + type + '.webp'} width={750} height={500} alt="" />
+          </picture>
+          <div className={s.label}>ابزارهای رایگان میرآی</div>
           <h1>{title}</h1>
           <p>{description}</p>
         </div>

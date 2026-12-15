@@ -27,7 +27,6 @@
 .btn,
 .heroActions,
 .more,
-.symbol,
 .agendaTitle,
 .agendaTitle span,
 .agendaTitle div,
@@ -36,12 +35,10 @@
 .received,
 .received span,
 .liveCard,
-.liveCard > span,
 .steps button,
 .segments,
 .rowHeading,
 .price li,
-.featureGrid h2,
 .article > a,
 .featureHead,
 .article .check {
@@ -345,17 +342,9 @@
   width: 11cqw;
   height: 11cqw;
   border-radius: 50%;
-  background: #dfc5b6 url(/stylist.jpg) 50% 21% / 205% auto;
-}
-.avatar.owner {
-  background-image: url(/owner.webp);
-  background-size: 275% auto;
-  background-position: 61% 21%;
-}
-.avatar.hair {
-  background-image: url(/salon.webp);
-  background-size: 545% auto;
-  background-position: 69% 70%;
+  background: var(--blush);
+  flex: none;
+  object-fit: cover;
 }
 .received {
   position: absolute;
@@ -445,7 +434,7 @@ a:hover > .more svg {
   aspect-ratio: 1.18;
   border-radius: var(--radius);
 }
-.workspaceScene img {
+.workspaceScene > img {
   border-radius: inherit;
   object-position: 55% center;
 }
@@ -457,11 +446,22 @@ a:hover > .more svg {
 }
 .steps button {
   width: 100%;
-  padding: 20px 0;
+  padding: 15px 0;
   gap: 14px;
   font-weight: 625;
   text-align: right;
   font-size: 18px;
+}
+.steps button img,
+.liveCard > img,
+.guide summary img,
+.docList summary img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 13px;
+  background: var(--blush);
 }
 .steps button:hover,
 .expanded button {
@@ -471,7 +471,7 @@ a:hover > .more svg {
   margin-inline-start: auto;
 }
 .stepContent {
-  margin: -6px 35px 22px 10px;
+  margin: -4px 58px 22px 10px;
   animation: openMenu 0.25s ease-out;
 }
 .stepContent p {
@@ -492,14 +492,7 @@ a:hover > .more svg {
   border-radius: 18px;
   animation: enter 0.4s;
 }
-.liveCard > span {
-  width: 44px;
-  height: 44px;
-  justify-content: center;
-  background: var(--blush);
-  border-radius: 14px;
-  color: var(--primary);
-}
+
 .liveCard small {
   display: block;
   color: var(--muted);
@@ -558,43 +551,58 @@ a:hover > .more svg {
   margin: 36px 0 30px;
   animation: openMenu 0.3s ease-out;
 }
-.tools > a,
-.featureGrid > a,
+.featureCard,
 .price {
-  padding: 29px;
   border: 1px solid var(--line);
   border-radius: 22px;
   text-align: right;
   background: #fff;
 }
-.tools > a,
-.featureGrid > a {
+.price {
+  padding: 29px;
+}
+.featureCard {
+  --inset: clamp(18px, 1.65vw, 26px);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  overflow: hidden;
+  padding-bottom: var(--inset);
   transition:
-    transform 0.2s,
-    box-shadow 0.2s;
+    transform 0.24s,
+    box-shadow 0.24s;
 }
-.tools > a:hover,
-.featureGrid > a:hover {
+.featurePhoto {
+  overflow: hidden;
+  aspect-ratio: 1.68;
+}
+.featurePhoto img,
+.detailBody aside img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.featurePhoto img {
+  transition: transform 0.55s;
+}
+.featureCard:is(:hover, :focus-visible) {
   transform: translateY(-3px);
-  box-shadow: 0 8px 25px #4012290b;
+  box-shadow: 0 9px 30px #40122910;
 }
-.symbol {
-  justify-content: center;
-  width: 51px;
-  height: 51px;
-  border-radius: 16px;
-  background: var(--blush);
-  color: var(--primary);
+.featureCard:is(:hover, :focus-visible) img {
+  transform: scale(1.04);
 }
-.tools h3,
-.featureGrid h2 {
-  margin: 22px 0 9px;
+.site .featureCard :is(h2, h3) {
+  margin: var(--inset) var(--inset) 7px;
+  font-size: 21px;
+  line-height: 1.6;
 }
-.tools p,
-.featureGrid p,
+.featureCard p,
+.featureCard .more {
+  margin-inline: var(--inset);
+}
+.featureCard p,
 .price p,
 .magazine p,
 .article p,
@@ -603,12 +611,11 @@ a:hover > .more svg {
   color: var(--muted);
   line-height: 2;
 }
-.tools p,
-.featureGrid p,
+.featureCard p,
 .magazine p {
   font-size: 15px;
 }
-.tools .more {
+.featureCard .more {
   padding-top: 18px;
   margin-top: auto;
 }
@@ -679,6 +686,16 @@ a:hover > .more svg {
   cursor: pointer;
   font-size: 18px;
 }
+.faq.docList {
+  display: block;
+}
+.docList summary {
+  padding: 15px 0 15px 5px;
+  gap: 14px;
+}
+.docList summary svg {
+  margin-inline-start: auto;
+}
 .faq summary::-webkit-details-marker {
   display: none;
 }
@@ -694,12 +711,9 @@ a:hover > .more svg {
   padding: 0 0 23px;
   animation: openMenu 0.22s;
 }
-.rowHeading,
-.featureGrid h2 {
+.rowHeading {
   justify-content: space-between;
   gap: 22px;
-}
-.rowHeading {
   margin-bottom: 30px;
 }
 .story {
@@ -749,10 +763,7 @@ a:hover > .more svg {
   line-height: 1.52;
   margin-bottom: 12px;
 }
-.featureGrid h2 {
-  font-size: 21px;
-  width: 100%;
-}
+
 .article {
   width: min(88%, 760px);
   margin: 70px auto 0;
@@ -848,9 +859,7 @@ a:hover > .more svg {
   .magazine {
     gap: 14px;
   }
-  .price,
-  .tools > a,
-  .featureGrid > a {
+  .price {
     padding: 21px;
   }
   .cost span {
@@ -956,16 +965,21 @@ a:hover > .more svg {
   .liveCard small {
     font-size: 12px;
   }
-  .liveCard > span {
+  .liveCard > img,
+  .steps button img,
+  .docList summary img {
     width: 37px;
     height: 37px;
+  }
+  .stepContent {
+    margin-right: 0;
   }
   .steps {
     margin-top: 12px;
   }
   .steps button {
     font-size: 17px;
-    padding: 17px 0;
+    padding: 14px 0;
   }
   .site h2 {
     font-size: 27px;
@@ -1010,31 +1024,17 @@ a:hover > .more svg {
   .tools {
     margin: 22px 0;
   }
-  .tools > a,
-  .featureGrid > a {
-    padding: 21px;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 11px 15px;
-    align-items: center;
+  .tools,
+  .featureGrid {
+    max-width: 490px;
+    margin-inline: auto;
   }
-  .tools h3,
-  .featureGrid h2 {
-    margin: 0;
+  .site .featureCard :is(h2, h3) {
     font-size: 19px;
+    margin-top: 14px;
   }
-  .symbol {
-    width: 42px;
-    height: 42px;
-    border-radius: 13px;
-  }
-  .tools p,
-  .tools .more,
-  .featureGrid p {
-    grid-column: span 2;
-  }
-  .tools .more {
-    padding: 0;
+  .featureCard .more {
+    padding-top: 10px;
   }
   .priceGrid {
     max-width: 480px;
@@ -1178,13 +1178,18 @@ a:hover > .more svg {
   color: var(--primary);
   justify-content: center;
   text-align: center;
-  padding: 11px 20px;
+  padding: 7px 17px 7px 8px;
   margin: 0 auto;
   width: fit-content;
   background: var(--blush);
   border-radius: 15px;
   font-size: 15px;
   font-weight: 625;
+}
+.guide summary img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
 }
 .guide summary::-webkit-details-marker {
   display: none;
@@ -1239,11 +1244,18 @@ a:hover > .more svg {
   font-size: clamp(30px, 3.2vw, 46px);
   letter-spacing: -0.03em;
   line-height: 1.6;
-  margin: 22px 0 14px;
+  margin: 0 0 14px;
 }
 .detailBody aside {
-  padding: clamp(28px, 4vw, 60px);
+  overflow: hidden;
   border-radius: var(--radius);
+}
+.detailBody aside img {
+  height: auto;
+  aspect-ratio: 1.8;
+}
+.detailBody aside > div {
+  padding: clamp(22px, 2.4vw, 38px);
 }
 .detailBody h2 {
   font-size: 27px;

@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, CircleCheckBig, Moon, Printer, RotateCcw, Sun, Sunrise, Undo2 } from 'lucide-react'
+import { Check, CircleCheckBig, Printer, RotateCcw, Undo2 } from 'lucide-react'
+import { PhotoThumb } from '@/components/PhotoThumb'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { formatNumber } from '@/lib/api'
 import common from '../Resource.module.css'
@@ -10,7 +11,7 @@ import s from './Checklist.module.css'
 const stages = [
   {
     title: 'شروع روز',
-    icon: Sunrise,
+    photo: 'morning',
     tasks: [
       'نوبت‌های امروز را با ساعت حضور تیم تطبیق دهید.',
       'خدمات هر مشتری و زمان لازم برای آن را مرور کنید.',
@@ -20,7 +21,7 @@ const stages = [
   },
   {
     title: 'در طول روز',
-    icon: Sun,
+    photo: 'daytime',
     tasks: [
       'تغییر نوبت‌ها را به مشتری و همکار مربوطه اطلاع دهید.',
       'درخواست‌های نوبت و تماس‌های بی‌پاسخ را پیگیری کنید.',
@@ -30,7 +31,7 @@ const stages = [
   },
   {
     title: 'پایان روز',
-    icon: Moon,
+    photo: 'evening',
     tasks: [
       'مبلغ دریافتی را با مجموع پرداخت‌های ثبت‌شده مقایسه کنید.',
       'فهرست خرید مواد مصرفی را به‌روز کنید.',
@@ -132,10 +133,10 @@ export function Checklist() {
         />
       )}
       <div className={s.stages}>
-        {stages.map(({ title, icon: Icon, tasks: items }) => (
+        {stages.map(({ title, photo, tasks: items }) => (
           <section className={s.stage} key={title}>
             <h2>
-              <Icon size={23} strokeWidth={1.8} aria-hidden />
+              <PhotoThumb name={photo} />
               {title}
             </h2>
             {items.map((task) => (

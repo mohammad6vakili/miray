@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowLeft, ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { PhotoThumb } from './PhotoThumb'
 import { Select } from './Controls'
 import { plans, formatNumber } from '@/lib/api'
 
@@ -19,7 +20,7 @@ export function PlanGuide() {
   return (
     <details className="guide" id="guide">
       <summary>
-        <SlidersHorizontal size={18} />
+        <PhotoThumb name="plans" />
         کدام اشتراک برای سالن من مناسب است؟
         <ChevronDown size={18} />
       </summary>

@@ -5,11 +5,25 @@
   max-width: 1090px;
 }
 .intro {
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  grid-template-rows: 1fr auto 1fr;
+  column-gap: 5%;
   padding-block: clamp(32px, 4vw, 64px) clamp(27px, 3vw, 44px);
   text-wrap: balance;
 }
-.label,
+.intro picture {
+  grid-area: 1 / 2 / 4;
+  align-self: center;
+}
+.intro img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--blush);
+}
 .links,
 .links > div {
   display: flex;
@@ -18,7 +32,7 @@
   gap: 9px;
 }
 .label {
-  justify-content: center;
+  align-self: end;
   color: var(--primary);
   font-size: 15px;
   font-weight: 500;
@@ -54,6 +68,29 @@
   font-size: 15px;
 }
 @media (max-width: 740px) {
+  .intro {
+    grid-template-columns: auto auto;
+    grid-template-rows: auto;
+    column-gap: 10px;
+    text-align: center;
+  }
+  .intro picture {
+    grid-area: auto;
+    justify-self: end;
+  }
+  .intro img {
+    width: 60px;
+    height: 48px;
+    border-radius: 12px;
+  }
+  .label {
+    align-self: center;
+    justify-self: start;
+  }
+  .intro h1,
+  .intro p {
+    grid-column: 1 / -1;
+  }
   .links,
   .links > div {
     align-items: start;
@@ -62,6 +99,7 @@
 }
 @media print {
   :global(.site):has(.page) > :not(:global(main)),
+  .intro picture,
   .label,
   .intro p,
   .links {
@@ -74,6 +112,8 @@
     background: white;
   }
   .intro {
+    display: block;
+    text-align: center;
     padding: 0;
   }
   .intro h1 {

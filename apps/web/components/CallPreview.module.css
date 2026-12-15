@@ -107,6 +107,11 @@
   width: 34px;
   height: 34px;
 }
+.call span img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
 .call > div > div + div span {
   color: white;
   background: var(--primary);

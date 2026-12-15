@@ -1,15 +1,16 @@
 'use client'
 
+import { PhotoThumb } from '@/components/PhotoThumb'
 import { Input } from '@/components/Inputs'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarClock, CalendarPlus, Check, Copy, HeartHandshake } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import common from '../Resource.module.css'
 import s from './Messages.module.css'
 
 const topics = [
   {
     label: 'یادآوری نوبت',
-    icon: Bell,
+    photo: 'notifications',
     field: 'زمان نوبت',
     formal: (when: string) =>
       `نوبت شما${when ? ' برای ' + when : ''} را یادآوری می‌کنیم. لطفاً برای تأیید حضور یا تغییر زمان به همین پیام پاسخ دهید.`,
@@ -18,7 +19,7 @@ const topics = [
   },
   {
     label: 'تغییر زمان',
-    icon: CalendarClock,
+    photo: 'clock',
     field: 'زمان پیشنهادی',
     formal: (when: string) =>
       `با عرض پوزش، لازم است زمان نوبت شما را تغییر دهیم. ${when ? 'آیا ' + when + ' برای شما مناسب است؟' : 'لطفاً زمان مناسب خود را برای هماهنگی دوباره بفرمایید.'}`,
@@ -27,7 +28,7 @@ const topics = [
   },
   {
     label: 'اعلام وقت خالی',
-    icon: CalendarPlus,
+    photo: 'booking',
     field: 'زمان آزاد',
     formal: (when: string) =>
       `طبق درخواستتان، یک نوبت${when ? ' برای ' + when : ''} آزاد شده است. اگر مایل به رزرو هستید، لطفاً به این پیام پاسخ دهید تا نوبت را هماهنگ کنیم.`,
@@ -36,7 +37,7 @@ const topics = [
   },
   {
     label: 'پیگیری رضایت',
-    icon: HeartHandshake,
+    photo: 'client',
     field: '',
     formal: () =>
       'از اینکه ما را انتخاب کردید سپاسگزاریم. از نتیجهٔ کار راضی بودید؟ خوشحال می‌شویم نظر یا پیشنهادتان را در پاسخ به این پیام بنویسید.',
@@ -107,9 +108,9 @@ export function Messages() {
   return (
     <div className={common.panel}>
       <div className={s.topics} role="group" aria-label="موضوع پیام">
-        {topics.map(({ label, icon: Icon }, i) => (
+        {topics.map(({ label, photo }, i) => (
           <button type="button" key={label} aria-pressed={i === selected} onClick={() => setSelected(i)}>
-            <Icon size={20} aria-hidden />
+            <PhotoThumb name={photo} />
             {label}
           </button>
         ))}

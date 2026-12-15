@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, Check, ListChecks, MessagesSquare, CheckCheck, CalendarCheck } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import s from './Toolkit.module.css'
 
 export function Toolkit() {
@@ -12,30 +12,15 @@ export function Toolkit() {
       </div>
       <div className={s.pair}>
         <Link href="/resources/checklist">
-          <div className={s.art} aria-hidden>
-            <div className={s.paper}>
-              <b>
-                <ListChecks />
-                شروع روز
-              </b>
-              <span>
-                <i>
-                  <Check />
-                </i>
-                بررسی نوبت‌های امروز
-              </span>
-              <span>
-                <i>
-                  <Check />
-                </i>
-                هماهنگی با تیم
-              </span>
-              <span>
-                <i />
-                آماده‌سازی میزها
-              </span>
-            </div>
-            <div className={s.pencil} />
+          <div className={s.cover}>
+            <img
+              className="coverPhoto"
+              src="/photos/checklist.webp"
+              width={750}
+              height={500}
+              loading="lazy"
+              alt=""
+            />
           </div>
           <div className={s.copy}>
             <h3>چک‌لیست روزانهٔ سالن</h3>
@@ -48,23 +33,15 @@ export function Toolkit() {
           </div>
         </Link>
         <Link href="/resources/messages">
-          <div className={s.art + ' ' + s.messages} aria-hidden>
-            <div className={s.chat}>
-              <b>
-                <MessagesSquare />
-                سالن زیبایی پرنیا
-              </b>
-              سلام نازنین جان، وقت کوتاهی موی شما فردا ساعت ۱۰ صبحه. منتظرت هستیم.
-              <span>
-                <CheckCheck />
-                ۱۸:۲۵
-              </span>
-            </div>
-            <div className={s.reply}>
-              <span className="avatar owner" />
-              ممنون، می‌بینمتون!
-              <CalendarCheck />
-            </div>
+          <div className={s.cover}>
+            <img
+              className="coverPhoto"
+              src="/photos/messages.webp"
+              width={750}
+              height={500}
+              loading="lazy"
+              alt=""
+            />
           </div>
           <div className={s.copy}>
             <h3>متن‌های آمادهٔ پیام به مشتری</h3>

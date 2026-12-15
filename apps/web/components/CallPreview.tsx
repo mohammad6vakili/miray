@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
-import { ArrowLeft, PhoneCall, AudioLines, UserRound } from 'lucide-react'
+import { ArrowLeft, PhoneCall, AudioLines } from 'lucide-react'
 import Link from 'next/link'
+import { PhotoThumb } from './PhotoThumb'
 import s from './CallPreview.module.css'
 
 const calls = [
@@ -63,7 +64,7 @@ export function CallPreview() {
           <div key={active}>
             <div>
               <span>
-                <UserRound size={18} />
+                <PhotoThumb name="client" />
               </span>
               <p>{calls[active].question}</p>
             </div>

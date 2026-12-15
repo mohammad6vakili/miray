@@ -1,8 +1,8 @@
 import { features } from '@/lib/content'
 import { Workspace } from '@/components/Workspace'
 import { Intro } from '@/components/Sections'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { FeatureCard } from '@/components/FeatureCard'
+
 export const metadata = { title: 'امکانات' }
 export default function Page() {
   return (
@@ -19,16 +19,7 @@ export default function Page() {
         </div>
         <div className="featureGrid">
           {features.map((f) => (
-            <Link href={'/features/' + f.id} key={f.id}>
-              <span className="symbol" style={{ background: f.bg, color: f.color }}>
-                <f.icon />
-              </span>
-              <h2>
-                {f.title}
-                <ArrowLeft size={20} />
-              </h2>
-              <p>{f.text}</p>
-            </Link>
+            <FeatureCard key={f.id} feature={f} heading="h2" />
           ))}
         </div>
       </section>

@@ -1,22 +1,11 @@
-import {
-  BookOpen,
-  MessagesSquare,
-  Mail,
-  ListChecks,
-  CircleHelp,
-  Newspaper,
-  SlidersHorizontal,
-  Globe2,
-  type LucideIcon,
-} from 'lucide-react'
 import { features } from './content'
 
-type MenuItem = { href: string; title: string; note: string; icon: LucideIcon }
+type MenuItem = { href: string; title: string; note: string; photo: string }
 type MenuGroup = { title: string; items: MenuItem[] }
 
 function product(id: string, note: string) {
   const feature = features.find((f) => f.id === id)!
-  return { href: '/features/' + id, ...feature, note }
+  return { href: '/features/' + id, ...feature, photo: id, note }
 }
 export const products = [
   {
@@ -57,33 +46,48 @@ export const resources: MenuGroup[] = [
         href: '/resources/checklist',
         title: 'چک‌لیست روزانه',
         note: 'از باز کردن سالن تا پایان شیفت',
-        icon: ListChecks,
+        photo: 'checklist',
       },
       {
         href: '/resources/messages',
         title: 'متن‌های آمادهٔ پیام',
         note: 'یادآوری نوبت و پیگیری مشتری',
-        icon: MessagesSquare,
+        photo: 'messages',
       },
-      { href: '/blog', title: 'مجلهٔ میرآی', note: 'تجربه‌ها و نکات مدیریت سالن', icon: Newspaper },
+      {
+        href: '/blog',
+        title: 'مجلهٔ میرآی',
+        note: 'تجربه‌ها و نکات مدیریت سالن',
+        photo: 'magazine',
+      },
       {
         href: '/pricing#guide',
         title: 'راهنمای انتخاب اشتراک',
         note: 'پیشنهاد پلن برای سالن شما',
-        icon: SlidersHorizontal,
+        photo: 'plans',
       },
     ],
   },
   {
     title: 'راهنما و ارتباط',
     items: [
-      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرآی', icon: BookOpen },
-      { href: '/docs#domains', title: 'اتصال دامنه', note: 'استفاده از آدرس شخصی سالن', icon: Globe2 },
-      { href: '/#questions', title: 'پرسش‌های متداول', note: 'پاسخ‌های کوتاه برای شروع', icon: CircleHelp },
+      { href: '/docs', title: 'راهنمای استفاده', note: 'شروع کار با پنل میرآی', photo: 'guide' },
+      {
+        href: '/docs#domains',
+        title: 'اتصال دامنه',
+        note: 'استفاده از آدرس شخصی سالن',
+        photo: 'domain',
+      },
+      {
+        href: '/#questions',
+        title: 'پرسش‌های متداول',
+        note: 'پاسخ‌های کوتاه برای شروع',
+        photo: 'questions',
+      },
       {
         ...teamContact,
         note: 'ارسال سؤال یا پیشنهاد',
-        icon: Mail,
+        photo: 'contact',
       },
     ],
   },

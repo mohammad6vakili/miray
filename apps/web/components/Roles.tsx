@@ -2,10 +2,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  Store,
-  Headset,
-  Scissors,
-  Heart,
   ArrowLeft,
   ChartNoAxesCombined,
   CalendarClock,
@@ -13,15 +9,15 @@ import {
   Check,
   Clock3,
   BellRing,
-  UserRound,
   SwatchBook,
 } from 'lucide-react'
+import { PhotoThumb } from './PhotoThumb'
 import s from './Roles.module.css'
 
 const roles = [
   {
     name: 'مدیر سالن',
-    icon: Store,
+    portrait: 'director',
     title: 'در پایان روز چقدر درآمد داشتیم؟',
     text: 'مبلغ خدمات و فروش محصولات را کنار هم ببینید. سهم هر همکار از هر خدمت هم جدا مشخص می‌شود.',
     feature: 'finance',
@@ -31,7 +27,7 @@ const roles = [
   },
   {
     name: 'پذیرش',
-    icon: Headset,
+    portrait: 'receptionist',
     title: 'وقت بعدی چه ساعتی خالی است؟',
     text: 'زمان‌های آزاد را با توجه به مدت خدمت و برنامهٔ متخصص پیدا کنید. اگر مشتری ساعت را تغییر داد، هر دو نفر از زمان تازه باخبر می‌شوند.',
     feature: 'booking',
@@ -41,7 +37,7 @@ const roles = [
   },
   {
     name: 'متخصص زیبایی',
-    icon: Scissors,
+    portrait: 'specialist',
     title: 'دفعهٔ قبل چه رنگی استفاده کردیم؟',
     text: 'پیش از شروع کار، سابقهٔ خدمات و یادداشت‌های مشتری را مرور کنید. ترکیب رنگ یا مدل دلخواه او برای مراجعهٔ بعدی هم در پرونده می‌ماند.',
     feature: 'crm',
@@ -51,7 +47,7 @@ const roles = [
   },
   {
     name: 'مشتری',
-    icon: Heart,
+    portrait: 'client',
     title: 'چطور زمان دلخواهم را رزرو کنم؟',
     text: 'از روی صفحهٔ سالن، نمونه‌کارها را ببینید و متخصص‌تان را انتخاب کنید. بعد از انتخاب خدمت و ساعت، جزئیات نوبت همیشه در دسترس شماست.',
     feature: 'site',
@@ -112,7 +108,7 @@ function History() {
   return (
     <>
       <div className={s.caption}>
-        <span className="avatar owner" /> نگار احمدی <small>۴ مراجعه</small>
+        <PhotoThumb name="client" className="avatar" /> نگار احمدی <small>۴ مراجعه</small>
       </div>
       <div className={s.swatch}>
         <b>آخرین رنگ مو</b>
@@ -141,7 +137,7 @@ function Booking() {
       <div className={s.ticket}>
         <b>کوتاهی و براشینگ</b>
         <span>
-          <UserRound />
+          <PhotoThumb name="specialist" />
           مریم شریفی
         </span>
         <span>
@@ -168,14 +164,14 @@ export function Roles() {
         <p>نقش‌تان را انتخاب کنید و پیش‌نمایش ابزارهای در حال ساخت را ببینید.</p>
       </div>
       <div className={s.rail} role="group" aria-label="نقش شما در سالن">
-        {roles.map(({ name, icon: Icon }, i) => (
+        {roles.map(({ name, portrait }, i) => (
           <button
             key={name}
             onClick={() => setActive(i)}
             aria-pressed={i === active}
             aria-controls="role-preview"
           >
-            <Icon size={20} />
+            <PhotoThumb name={portrait} />
             {name}
           </button>
         ))}

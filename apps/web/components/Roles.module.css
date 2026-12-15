@@ -16,9 +16,9 @@
   justify-content: center;
   gap: 10px;
   font-weight: 500;
-  min-height: 48px;
+  min-height: 52px;
   color: #62555c;
-  padding: 0 22px;
+  padding: 5px 6px 5px 20px;
   background: #fff;
   border: 1px solid #e6dfe3;
   border-radius: 26px;
@@ -26,6 +26,13 @@
     background 0.2s,
     border-color 0.2s,
     color 0.2s;
+}
+.rail img {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  background: var(--blush);
+  flex: none;
 }
 .rail button:hover {
   border-color: #b95c82;
@@ -254,6 +261,11 @@
   align-items: center;
   gap: 2cqw;
 }
+.ticket img {
+  width: 8cqw;
+  height: 8cqw;
+  border-radius: 50%;
+}
 .ticket svg {
   width: 5.5cqw;
   height: 5.5cqw;
@@ -285,7 +297,7 @@
   }
   .rail button {
     font-size: 15px;
-    padding: 0 16px;
+    padding: 5px 6px 5px 16px;
   }
 }
 @media (max-width: 760px) {
@@ -296,8 +308,13 @@
     margin-bottom: 17px;
     max-width: 470px;
   }
+  .rail img {
+    width: 33px;
+    height: 33px;
+  }
   .rail button {
-    padding: 7px;
+    justify-content: start;
+    padding: 5px 6px;
     min-height: 44px;
     font-size: 14px;
     gap: 8px;
@@ -335,8 +352,9 @@
     gap: 6px;
     font-size: 13px;
   }
-  .rail svg {
-    width: 17px;
+  .rail img {
+    width: 29px;
+    height: 29px;
   }
   .copy {
     padding: 19px 17px 0;

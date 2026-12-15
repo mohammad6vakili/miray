@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronDown, Menu, X, ArrowLeft, CircleUserRound, ArrowUpLeft } from 'lucide-react'
 import { Brand } from './Brand'
+import { PhotoThumb } from '@/components/PhotoThumb'
 import { products, resources } from '@/lib/navigation'
 import { api, type Session } from '@/lib/api'
 import s from './Header.module.css'
@@ -13,7 +14,7 @@ const menus = {
     title: 'امکانات',
     groups: products,
     feature: {
-      image: '/studio.webp',
+      image: '/photos/studio-menu.webp',
       label: 'پنل مدیریت میرآی',
       title: 'اولین سالن‌تان را بسازید',
       text: 'اطلاعات سالن، اشتراک و دامنه را از یک جا مدیریت کنید.',
@@ -25,7 +26,7 @@ const menus = {
     title: 'منابع',
     groups: resources,
     feature: {
-      image: '/reception.webp',
+      image: '/photos/reception-menu.webp',
       label: 'گفت‌وگو با میرآی',
       title: 'برای انتخاب به راهنمایی نیاز دارید؟',
       text: 'در زمان دلخواهتان دربارهٔ نیازهای سالن صحبت کنیم.',
@@ -44,9 +45,9 @@ function Panel({ id }: { id: MenuKey }) {
         {groups.map((group) => (
           <div className={s.group} key={group.title}>
             <strong>{group.title}</strong>
-            {group.items.map(({ href, title, icon: Icon, note }) => (
+            {group.items.map(({ href, title, photo, note }) => (
               <Link key={href} href={href} className={s.item}>
-                <Icon size={20} strokeWidth={1.7} aria-hidden />
+                <PhotoThumb name={photo} className={s.thumb} />
                 <span>
                   {title}
                   <small>{note}</small>
@@ -66,7 +67,7 @@ function Panel({ id }: { id: MenuKey }) {
       </div>
       <Link href={feature.href} className={s.feature}>
         <div>
-          <img src={feature.image} alt="" />
+          <img src={feature.image} width={560} height={373} loading="lazy" alt="" />
         </div>
         <small>{feature.label}</small>
         <b>{feature.title}</b>

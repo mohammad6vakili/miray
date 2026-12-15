@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-
+import { FeatureCard } from './FeatureCard'
 import { products } from '@/lib/navigation'
+
 export function FeaturePreview() {
   const [tab, setTab] = useState(0)
   return (
@@ -22,20 +23,9 @@ export function FeaturePreview() {
           ))}
         </div>
         <div key={tab} className="tools">
-          {products[tab].items.map((feature) => {
-            return (
-              <Link key={feature.id} href={feature.href}>
-                <span className="symbol" style={{ background: feature.bg, color: feature.color }}>
-                  <feature.icon size={25} strokeWidth={1.75} />
-                </span>
-                <h3>{feature.title}</h3>
-                <p>{feature.text}</p>
-                <span className="more">
-                  جزئیات <ArrowLeft size={17} />
-                </span>
-              </Link>
-            )
-          })}
+          {products[tab].items.map((feature) => (
+            <FeatureCard key={feature.id} feature={feature} heading="h3" />
+          ))}
         </div>
         <Link className="more" href="/features">
           همهٔ امکانات میرآی <ArrowLeft size={18} />

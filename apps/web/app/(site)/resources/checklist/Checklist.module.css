@@ -74,10 +74,16 @@
 .stages .stage h2 {
   font-size: 19px;
   letter-spacing: 0;
-  padding: 14px 18px;
+  padding: 7px;
+  gap: 13px;
   background: #fff3e7;
   color: #774627;
   border-radius: 14px;
+}
+.stage h2 img {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
 }
 .stage:nth-child(2) h2 {
   background: #eaf6f2;
@@ -187,6 +193,7 @@
   }
 }
 @media print {
+  .stage h2 img,
   .actions,
   .note,
   .progress .track,

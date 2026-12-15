@@ -1,22 +1,9 @@
 'use client'
 
 import { Input, Textarea } from '@/components/Inputs'
+import { PhotoThumb } from '@/components/PhotoThumb'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  ArrowLeft,
-  ArrowUpLeft,
-  Building2,
-  Check,
-  Clock3,
-  Mail,
-  NotebookText,
-  Globe2,
-  PhoneCall,
-  Store,
-  Sunrise,
-  Sun,
-  Sunset,
-} from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Check, Clock3, Sunrise, Sun, Sunset } from 'lucide-react'
 import Link from 'next/link'
 import { api, dismissToast, englishDigits, persianDigits } from '@/lib/api'
 import { teamContact } from '@/lib/navigation'
@@ -37,15 +24,15 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
         <h2>چه سؤال‌هایی می‌توانید بپرسید؟</h2>
         <ul>
           <li>
-            <Building2 size={20} aria-hidden />
+            <PhotoThumb name="plans" />
             با این تعداد شعبه و همکار، کدام اشتراک مناسب من است؟
           </li>
           <li>
-            <Store size={20} aria-hidden />
+            <PhotoThumb name="manager" />
             برای راه‌اندازی پنل سالن از کجا شروع کنم؟
           </li>
           <li>
-            <Globe2 size={20} aria-hidden />
+            <PhotoThumb name="domain" />
             چطور دامنهٔ فعلی سالن را به میرآی وصل کنم؟
           </li>
         </ul>
@@ -54,7 +41,7 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
   return (
     <div className={s.help}>
       <Link href="/consultation">
-        <PhoneCall size={22} aria-hidden />
+        <PhotoThumb name="assistant" />
         <span>
           درخواست مشاوره<small>راهنمایی تلفنی برای انتخاب اشتراک</small>
         </span>
@@ -62,7 +49,7 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
       </Link>
       {!done && (
         <Link href={teamContact.href + '#contact-form'}>
-          <Mail size={22} aria-hidden />
+          <PhotoThumb name="contact" />
           <span>
             {teamContact.title}
             <small>رفتن به فرم ارسال پیام</small>
@@ -71,7 +58,7 @@ function Information({ consultation, done }: { consultation: boolean; done: bool
         </Link>
       )}
       <Link href="/docs">
-        <NotebookText size={22} aria-hidden />
+        <PhotoThumb name="guide" />
         <span>
           راهنمای میرآی<small>از ساخت حساب تا تمدید اشتراک</small>
         </span>
