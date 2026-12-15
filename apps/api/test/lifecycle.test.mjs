@@ -93,17 +93,32 @@ test('owner, tenant, admin and support flows on a disposable database', async (t
   const a = client(base),
     b = client(base),
     admin = client(base)
+  const availability = '/salons/availability/'
+  await a.send(availability + 'rose', 'GET', undefined, 401)
   const first = await a.login('۰۹۱۲۰۰۰۰۰۰۱')
   assert.equal(first.user.phone, ownerPhone)
   await a.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
   await a.send('/me', 'PATCH', { name: 'مالک سالن' })
   assert.equal((await a.send('/me')).user.name, 'مالک سالن')
+  assert.deepEqual(await a.send(availability + 'rose'), { status: 'available' })
+  assert.deepEqual(await a.send(availability + 'ADMIN'), { status: 'reserved' })
+  await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'Admin' }, 409)
+  for (const invalid of ['ab', 'rose-', '-rose', 'ro_se', 'a'.repeat(41)]) {
+    await a.send(availability + invalid, 'GET', undefined, 400)
+  }
   const salon = await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose' })
+  assert.deepEqual(await a.send(availability + 'ROSE'), { status: 'taken' })
   const path = '/salons/' + salon.id
   await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose-two' })
   await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose' }, 409)
   await a.send('/admin', 'GET', undefined, 403)
   await b.login('09120000002')
+  assert.deepEqual(await b.send(availability + 'rose'), { status: 'taken' })
+  assert.deepEqual(await b.send(availability + 'rose-3'), { status: 'available' })
+  const other = await b.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'Rose-۳' })
+  assert.equal(other.slug, 'rose-3')
+  assert.deepEqual(await a.send(availability + 'Rose-۳'), { status: 'taken' })
+  await a.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'rose-3' }, 409)
   await b.send(path + '/payments', 'GET', undefined, 404)
   await b.send(path, 'PATCH', { name: 'سالن دیگر' }, 404)
 
@@ -115,6 +130,7 @@ test('owner, tenant, admin and support flows on a disposable database', async (t
     [salon.id],
   )
   await tenant.send('/salons', 'POST', { name: 'سالن جدید', slug: 'extra' }, 403)
+  await tenant.send(availability + 'extra', 'GET', undefined, 403)
   await tenant.send('/me', 'GET', undefined, 401, 'localhost')
   await tenant.send('/admin', 'GET', undefined, 403)
 
@@ -161,6 +177,7 @@ test('owner, tenant, admin and support flows on a disposable database', async (t
   await admin.send('/admin' + path, 'PATCH', guide, 409)
   assert.equal((await custom.login(ownerPhone)).tenantId, salon.id)
   await admin.send('/admin' + path, 'PATCH', { suspended: true })
+  assert.deepEqual(await b.send(availability + 'rose'), { status: 'taken' })
   await custom.send('/me', 'GET', undefined, 404)
   await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() }, 403)
   await admin.send('/admin' + path, 'PATCH', { suspended: false })

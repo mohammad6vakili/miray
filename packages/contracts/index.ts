@@ -5,6 +5,8 @@ export const plans = [
 ] as const
 export type Plan = (typeof plans)[number]['id']
 export type User = { id: string; phone: string; name: string; isAdmin: boolean }
+export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
+export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
 export type Salon = {
   id: string
   name: string

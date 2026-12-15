@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
+import { salonSlugPattern } from '../../../packages/contracts/index.js'
 
 export type Fields = Record<string, unknown>
 
@@ -64,15 +65,14 @@ const reserved = new Set([
   'login',
 ])
 
-export function slug(value: unknown) {
-  const text = field(value, 'آدرس سالن', 40).toLowerCase()
-  if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(text)) {
+export function parseSalonSlug(value: unknown) {
+  const text = digits(field(value, 'آدرس سالن', 40)).toLowerCase()
+  if (!salonSlugPattern.test(text)) {
     throw new BadRequestException(
       'آدرس را با ۳ تا ۴۰ حرف انگلیسی، عدد یا خط تیره بنویسید. ابتدا و انتهای آن خط تیره نگذارید.',
     )
   }
-  if (reserved.has(text)) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
-  return text
+  return { slug: text, reserved: reserved.has(text) }
 }
 
 export const platformDomains = [

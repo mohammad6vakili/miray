@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -11,11 +12,11 @@ import {
   Req,
 } from '@nestjs/common'
 import type { Request } from 'express'
-import type { Payment, Salon, Ticket } from '../../../packages/contracts/index.js'
+import type { Payment, Salon, SlugAvailability, Ticket } from '../../../packages/contracts/index.js'
 import { Access, salonColumns } from './access.js'
 import { Database } from './database.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
-import { domain, field, phone, slug, unique, type Fields } from './validation.js'
+import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
 
 export const ticketsQuery = `SELECT id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt" FROM tickets`
 export const domainEligible = `NOT suspended AND plan IN ('pro', 'infinite') AND expires_at>now()`
@@ -28,17 +29,33 @@ export class SalonsController {
     @Inject(Subscriptions) private subscriptions: Subscriptions,
   ) {}
 
-  @Post()
-  async create(@Req() req: Request, @Body() data: Fields) {
+  private async creationUser(req: Request) {
     const { user, tenantId } = await this.access.session(req)
     if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
+    return user
+  }
+
+  @Get('availability/:slug')
+  async availability(@Req() req: Request, @Param('slug') candidate: string): Promise<SlugAvailability> {
+    await this.creationUser(req)
+    const { slug, reserved } = parseSalonSlug(candidate)
+    if (reserved) return { status: 'reserved' }
+    const [match] = await this.db.scoped({ slug })('SELECT 1 FROM salons WHERE slug=$1', [slug])
+    return { status: match ? 'taken' : 'available' }
+  }
+
+  @Post()
+  async create(@Req() req: Request, @Body() data: Fields) {
+    const user = await this.creationUser(req)
+    const { slug, reserved } = parseSalonSlug(data.slug)
+    if (reserved) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
     const [salon] = await unique(
       this.db.scoped({ ownerId: user.id })<Salon>(
         `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${salonColumns}`,
         [
           user.id,
           field(data.name, 'نام سالن', 100, 2),
-          slug(data.slug),
+          slug,
           field(data.city, 'شهر', 80, 0),
           field(data.address, 'نشانی', 500, 0),
           phone(data.phone, false),

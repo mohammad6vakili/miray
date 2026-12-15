@@ -19,8 +19,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response
+  const timeout = AbortSignal.timeout(20000)
   try {
     response = await fetch('/api' + path, {
       method,
@@ -28,14 +29,16 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       credentials: 'same-origin',
       headers: body == null ? {} : { 'Content-Type': 'application/json' },
       body: body == null ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(20000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch {
+    signal?.throwIfAborted()
     const error = new ApiError(0, 'ارتباط برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.')
     toast(error.message)
     throw error
   }
   const result = await response.json().catch(() => null)
+  signal?.throwIfAborted()
   if (!response.ok) {
     const error = new ApiError(
       response.status,

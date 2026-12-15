@@ -2,40 +2,100 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, Store } from 'lucide-react'
-import { api, englishDigits, plans, type Salon } from '@/lib/api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
+import {
+  api,
+  ApiError,
+  dismissToast,
+  englishDigits,
+  plans,
+  salonSlugPattern,
+  type Salon,
+  type SlugAvailability,
+} from '@/lib/api'
 import { validation } from '@/components/Controls'
 import { handleFailure, useValidation, useDashboard } from '../shared'
 import s from '../dashboard.module.css'
+
+type AddressStatus = SlugAvailability['status'] | 'checking' | 'invalid' | 'failed'
+const messages: Record<AddressStatus, string> = {
+  checking: 'در حال بررسی آدرس…',
+  available: 'این آدرس در دسترس است.',
+  taken: 'این آدرس قبلاً توسط سالن دیگری ثبت شده است.',
+  reserved: 'این آدرس برای میرای رزرو شده است. آدرس دیگری انتخاب کنید.',
+  invalid: 'از ۳ تا ۴۰ حرف انگلیسی یا عدد استفاده کنید. خط تیره فقط در وسط آدرس مجاز است.',
+  failed: 'بررسی آدرس انجام نشد.',
+}
+
+function normalizeSlug(value: string) {
+  return englishDigits(value).trim().toLowerCase()
+}
 
 export default function CreateSalon() {
   const { salon, saveSalon } = useDashboard()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
+  const [check, setCheck] = useState<{ slug: string; status: AddressStatus }>()
+  const [retry, setRetry] = useState(0)
   const [saving, setSaving] = useState(false)
   const fields = useValidation({
     name: (value) => validation.required(value, 'نام سالن', 2),
     slug: (value) =>
       !value
         ? 'آدرس اینترنتی سالن را بنویسید.'
-        : /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(englishDigits(value).trim().toLowerCase())
+        : salonSlugPattern.test(normalizeSlug(value))
           ? ''
-          : 'آدرس باید ۳ تا ۴۰ حرف انگلیسی یا عدد داشته باشد. خط تیره فقط در وسط آدرس مجاز است.',
+          : messages.invalid,
   })
+  const slugInput = fields.input('slug')
+  const status = check?.slug === slug ? check.status : undefined
+  const invalid =
+    slugInput['aria-invalid'] || status === 'invalid' || status === 'taken' || status === 'reserved'
   const router = useRouter()
   const selected = useSearchParams().get('plan')
   const plan = plans.find((p) => p.id === selected)
 
+  useEffect(() => {
+    if (!slug) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      if (!salonSlugPattern.test(slug)) {
+        setCheck({ slug, status: 'invalid' })
+        return
+      }
+      setCheck({ slug, status: 'checking' })
+      try {
+        const result = await api<SlugAvailability>(
+          '/salons/availability/' + slug,
+          'GET',
+          undefined,
+          controller.signal,
+        )
+        setCheck({ slug, status: result.status })
+      } catch (err) {
+        if (controller.signal.aborted) return
+        handleFailure(err)
+        setCheck({ slug, status: 'failed' })
+      }
+    }, 500)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [slug, retry])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || !fields.validate(event.currentTarget)) return
+    if (saving || !fields.validate(event.currentTarget) || status !== 'available') return
     setSaving(true)
     try {
       const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug })
       saveSalon(result)
       router.replace(plan ? '/dashboard/subscription?plan=' + plan.id : '/dashboard')
     } catch (err) {
+      // The address may have been claimed after the successful check.
+      if (err instanceof ApiError && err.status === 409) setCheck({ slug, status: 'taken' })
       handleFailure(err)
       setSaving(false)
     }
@@ -68,16 +128,25 @@ export default function CreateSalon() {
           />
           {fields.message('name')}
         </label>
-        <label className={s.field}>
-          آدرس اینترنتی سالن
-          <span className={s.suffix} dir="ltr">
+        <div className={s.field}>
+          <label htmlFor="salon-slug">آدرس اینترنتی سالن</label>
+          <span className={s.suffix} dir="ltr" data-status={status}>
             <input
-              {...fields.input('slug')}
+              {...slugInput}
+              id="salon-slug"
+              aria-invalid={invalid}
+              aria-describedby={slugInput['aria-describedby'] ?? 'slug-feedback'}
               disabled={saving}
               required
               dir="ltr"
               value={slug}
-              onChange={(event) => setSlug(englishDigits(event.target.value).trim().toLowerCase())}
+              onChange={(event) => {
+                const next = normalizeSlug(event.target.value)
+                if (slug === next) return
+                if (status === 'failed' || status === 'taken') dismissToast()
+                setCheck(undefined)
+                setSlug(next)
+              }}
               maxLength={40}
               autoCapitalize="none"
               spellCheck={false}
@@ -87,9 +156,31 @@ export default function CreateSalon() {
             .getmiray.ir
           </span>
           {fields.message('slug')}
-          <span className={s.subtle}>با حروف انگلیسی و عدد بنویسید. این آدرس بعداً قابل تغییر نیست.</span>
-        </label>
-        <button className={s.primary} type="submit" disabled={saving}>
+          <div className={s.slugFeedback} id="slug-feedback" role="status" data-status={status}>
+            {!slugInput['aria-invalid'] && (
+              <>
+                {status === 'checking' && <LoaderCircle className={s.spin} size={15} aria-hidden />}
+                {status === 'available' && <CircleCheck size={15} aria-hidden />}
+                {invalid && <CircleAlert size={15} aria-hidden />}
+                {status ? messages[status] : 'با حروف انگلیسی و عدد بنویسید.'}
+                {status === 'failed' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dismissToast()
+                      setCheck({ slug, status: 'checking' })
+                      setRetry((value) => value + 1)
+                    }}
+                  >
+                    بررسی دوباره
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          <span className={s.subtle}>این آدرس بعداً قابل تغییر نیست.</span>
+        </div>
+        <button className={s.primary} type="submit" disabled={saving || (!!slug && status !== 'available')}>
           {saving ? 'در حال ساخت سالن…' : 'ساخت سالن'} <ArrowLeft size={18} />
         </button>
       </form>
