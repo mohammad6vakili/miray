@@ -7,12 +7,22 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import { createHash } from 'node:crypto'
-import type { Session, User, Salon } from '../../../packages/contracts/index.js'
+import { plans, liveFeature, type Session, type User, type Salon } from '../../../packages/contracts/index.js'
 import { Database } from './database.js'
 import { id, platformDomains } from './validation.js'
 
-export const salonColumns =
-  'id, name, slug, city, address, phone, plan, expires_at AS "expiresAt", suspended, domain, domain_status AS "domainStatus", domain_note AS "domainNote"'
+const currentPlan = 'miray_current_plan(plan,expires_at,next_plan)'
+const scheduled = 'next_plan IS NOT NULL AND expires_at > statement_timestamp()'
+const domainPlans = plans.filter((p) => liveFeature(p.id, 'domain')).map((p) => p.id)
+export const domainEligible = `NOT suspended AND ${currentPlan} IN (${domainPlans.map((t) => "'" + t + "'").join(',') || 'NULL'})
+  AND coalesce(next_expires_at,expires_at)>statement_timestamp()`
+
+export const salonColumns = `id, name, slug, city, address, phone, ${currentPlan} AS plan,
+  CASE WHEN ${scheduled} THEN expires_at ELSE coalesce(next_expires_at,expires_at) END AS "expiresAt",
+  billing_version::text AS "billingRevision", billing_credit::float8 AS credit,
+  CASE WHEN ${scheduled} THEN json_build_object('plan', next_plan,'startsAt',expires_at,
+    'expiresAt',next_expires_at,'paymentId',next_payment_id,'amount',next_amount) END AS scheduled,
+  suspended, domain, domain_status AS "domainStatus", domain_note AS "domainNote"`
 export const sessionCookie = 'miray_session'
 export const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 export const sessionHash = (req: Request) => hash(req.cookies[sessionCookie] || '')
@@ -39,9 +49,9 @@ export class Access {
     const slug = root && host.slice(0, -root.length - 1)
     const [salon] = slug
       ? await this.db.scoped({ slug })<{ id: string }>('SELECT id FROM salons WHERE slug=$1', [slug])
-      : await this.db.scoped({ domain: host })<{ id: string }>(
+      : await this.db.scoped({ domain: host, domainPlans: domainPlans.join(',') })<{ id: string }>(
           `SELECT id FROM salons WHERE domain=$1 AND domain_status='active'
-          AND plan IN ('pro','infinite') AND expires_at > now() AND NOT suspended`,
+          AND ${domainEligible}`,
           [host],
         )
     if (!salon) throw new NotFoundException('این آدرس سالن فعال نیست.')

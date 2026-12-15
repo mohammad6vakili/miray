@@ -1,11 +1,29 @@
 import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Undo2 } from 'lucide-react'
-import { plans, type AdminData, type Plan } from '@/lib/api'
+import {
+  featureCatalog,
+  hasFeature,
+  includesFeature,
+  periods,
+  plans,
+  type AdminData,
+  type Plan,
+} from '@/lib/api'
 import { ConfirmDialog, type Confirmation } from '@/components/ConfirmDialog'
 import { FieldError, Select, validation } from '@/components/Controls'
-import { domains, mobile, planName, salonStatus, status, userRole, type Detail } from './Records'
-import { Alert, date, Details, Dialog, number } from './ui'
+import {
+  domains,
+  mobile,
+  paymentTerm,
+  paymentType,
+  planName,
+  salonStatus,
+  status,
+  userRole,
+  type Detail,
+} from './Records'
+import { Alert, date, dateTime, Details, Dialog, number } from './ui'
 import styles from './admin.module.css'
 
 type PendingChange = Omit<Confirmation, 'onConfirm'> & {
@@ -127,9 +145,13 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   }
 
   if (type === 'salons' && salon) {
-    const suspended = salon.suspended
+    const { suspended, scheduled } = salon
+    const canGrant = !suspended && !scheduled
+    const rights = featureCatalog.filter((f) => hasFeature(salon, f.id))
     const toggle = suspended ? 'رفع تعلیق' : 'تعلیق سالن'
     const grantPlan = () => {
+      if (!canGrant) return
+      const lost = rights.filter((f) => !includesFeature(plan, f.id))
       if (!grant.current || grant.current.plan !== plan || grant.current.months !== months) {
         grant.current = { plan, months, requestId: crypto.randomUUID() }
       }
@@ -144,13 +166,11 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               (salon.plan === plan
                 ? 'مدت جدید به اعتبار فعلی اضافه می‌شود.'
                 : 'پلن همین حالا تغییر می‌کند و اعتبار باقی‌مانده با نرخ پلن جدید محاسبه می‌شود.')}
-            {plan === 'base' &&
-              salon.domainStatus === 'active' &&
-              ' با پلن پایه، دامنهٔ اختصاصی غیرفعال می‌شود.'}
+            {!!lost.length && ' دسترسی به ' + lost.map((f) => f.title).join(' و ') + ' قطع می‌شود.'}
           </>
         ),
         confirmLabel: 'ثبت اشتراک',
-        changes: grant.current,
+        changes: { ...grant.current, billingRevision: salon.billingRevision },
         success: 'اشتراک سالن به‌روزرسانی شد.',
       })
     }
@@ -180,10 +200,31 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ],
             ['وضعیت', salonStatus(salon)],
             ['پلن', planName(salon.plan)],
-            ['پایان اشتراک', date(salon.expiresAt)],
+            ['پایان دوره', salon.expiresAt && dateTime(salon.expiresAt)],
+            ['امکانات فعال پلن', rights.map((f) => f.title).join('، ')],
+            ['اعتبار سالن', number(salon.credit) + ' تومان'],
           ]}
         />
-        {!suspended && (
+        {scheduled && (
+          <div className={styles.nextPlan}>
+            <h3>پلن بعدی {planName(scheduled.plan)}</h3>
+            <p>
+              از {dateTime(scheduled.startsAt)} تا {dateTime(scheduled.expiresAt)}
+            </p>
+            <p className={styles.hint}>
+              برای ثبت اشتراک جدید باید این دوره شروع شود یا مالک سالن پیش از شروع آن را لغو کند.
+            </p>
+            <button
+              className={styles.link}
+              disabled={busy}
+              onClick={() => open({ type: 'payments', id: scheduled.paymentId })}
+            >
+              جزئیات تراکنش
+              <ChevronLeft size={15} />
+            </button>
+          </div>
+        )}
+        {canGrant && (
           <>
             <h3>ثبت اشتراک توسط مدیر</h3>
             <div className={styles.fields}>
@@ -203,7 +244,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
                   label="مدت"
                   value={String(months)}
                   onChange={(v) => setMonths(Number(v))}
-                  options={[1, 3, 6, 12].map((m) => ({ value: String(m), label: number(m) + ' ماه' }))}
+                  options={periods.map((m) => ({ value: String(m), label: number(m) + ' ماه' }))}
                   disabled={busy}
                 />
               </div>
@@ -211,7 +252,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
           </>
         )}
         <div className={styles.buttons}>
-          {!suspended && (
+          {canGrant && (
             <button className={styles.primary} disabled={busy} onClick={grantPlan}>
               ثبت اشتراک
             </button>
@@ -275,26 +316,41 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
 
   if (type === 'payments') {
     const p = data.payments.find((payment) => payment.id === id)
-    if (p)
+    if (p) {
+      const rows: [string, ReactNode][] = [
+        ['سالن', showSalon(p.salonId)],
+        ['نوع تراکنش', paymentType(p)],
+        ['تاریخ ثبت', dateTime(p.createdAt)],
+      ]
+      if (p.previousPlan && p.previousPlan !== p.plan) rows.push(['پلن قبلی', planName(p.previousPlan)])
+      rows.push(['پلن', planName(p.plan)], ['مدت', paymentTerm(p)])
+      if (p.startsAt) rows.push(['شروع دوره', dateTime(p.startsAt)])
+      if (p.expiresAt) rows.push(['پایان دوره', dateTime(p.expiresAt)])
+      rows.push([p.action === 'upgrade' ? 'مابه‌التفاوت ارتقا' : 'ارزش اشتراک', number(p.amount) + ' تومان'])
+      if (p.creditUsed) rows.push(['از اعتبار سالن', number(p.creditUsed) + ' تومان'])
+      if (p.cancelledAt) {
+        rows.push(['زمان لغو', dateTime(p.cancelledAt)], ['بازگشت به اعتبار', number(p.amount) + ' تومان'])
+      }
+      rows.push([
+        'شناسه',
+        <bdi key="id" dir="ltr">
+          {id}
+        </bdi>,
+      ])
       return show(
         'جزئیات تراکنش',
-        <Details
-          rows={[
-            ['سالن', showSalon(p.salonId)],
-            [
-              'شناسه',
-              <bdi key="id" dir="ltr">
-                {id}
-              </bdi>,
-            ],
-            ['پلن', planName(p.plan)],
-            ['مدت', number(p.months) + ' ماه'],
-            ['ارزش اشتراک', number(p.amount) + ' تومان'],
-            ['نوع', p.source === 'admin' ? 'ثبت توسط مدیر' : 'بدون برداشت وجه'],
-            ['تاریخ', date(p.createdAt)],
-          ]}
-        />,
+        <>
+          <p className={styles.hint}>
+            {p.cancelledAt
+              ? 'تغییر پلن قبل از شروع لغو شد. ارزش کامل دوره به اعتبار همین سالن برگشت.'
+              : p.source === 'admin'
+                ? 'مدیر میرای این اشتراک را بدون دریافت وجه ثبت کرده است.'
+                : 'برای این تراکنش وجهی از حساب بانکی برداشت نشده است.'}
+          </p>
+          <Details rows={rows} />
+        </>,
       )
+    }
   }
 
   if (type === 'consultations') {
@@ -343,7 +399,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   }
 
   if (type === 'domains' && salon?.domain && salon.domainStatus) {
-    const eligible = status(salon) === 'فعال' && salon.plan !== 'base'
+    const eligible = hasFeature(salon, 'domain')
     const address = <bdi dir="ltr">{salon.domain}</bdi>
     const reviewNote = (reject: boolean) => {
       if (!validNote(reject ? 'دلیل رد درخواست' : 'راهنمای اتصال')) return
@@ -387,11 +443,25 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['پلن', planName(salon.plan)],
           ]}
         />
+        {salon.domainStatus === 'active' && !eligible && (
+          <p className={styles.hint}>
+            دامنه تأیید شده است. اتصال آن به اشتراک فعال با امکان دامنهٔ اختصاصی نیاز دارد.
+          </p>
+        )}
+        {eligible &&
+          salon.domainStatus !== 'rejected' &&
+          salon.scheduled &&
+          !includesFeature(salon.scheduled.plan, 'domain') && (
+            <p className={styles.hint}>
+              با شروع پلن {planName(salon.scheduled.plan)} در {dateTime(salon.scheduled.startsAt)}، اتصال
+              دامنه غیرفعال می‌شود.
+            </p>
+          )}
         {salon.domainStatus !== 'pending' ? (
           salon.domainNote && <p className={styles.message}>{salon.domainNote}</p>
         ) : !eligible ? (
           <p className={styles.hint}>
-            برای تأیید یا رد دامنه، سالن به اشتراک فعال حرفه‌ای یا بی‌نهایت نیاز دارد.
+            برای بررسی درخواست، سالن به اشتراک فعال با امکان دامنهٔ اختصاصی نیاز دارد.
           </p>
         ) : step === 'guide' ? (
           <>

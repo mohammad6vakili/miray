@@ -1,17 +1,35 @@
-import { PlanGuide } from '@/components/PlanGuide'
-import { Intro, Pricing, FAQ } from '@/components/Sections'
-export const metadata = { title: 'تعرفه‌ها' }
-export default function Page() {
+import { Pricing } from '@/components/Pricing'
+import { FAQ } from '@/components/Sections'
+import { periods } from '@/lib/api'
+import { pricingFaqs } from '@/lib/content'
+import s from '@/components/Pricing.module.css'
+
+export const metadata = {
+  title: 'تعرفه‌ها و مقایسهٔ پلن‌ها',
+  description:
+    'اشتراک‌های پایه، حرفه‌ای و بی‌نهایت میرای را از نظر قیمت، ظرفیت و امکانات مقایسه کنید و پلن مناسب سالن خود را پیدا کنید.',
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ months?: string | string[] }>
+}) {
+  const { months } = await searchParams
+  const selected = periods.find((period) => String(period) === months)
   return (
     <>
-      <section className="wide">
-        <Intro title="تعرفه‌های میرای">
-          با توجه به تعداد اعضای تیم و شعبه‌هایتان، اشتراک مناسب را انتخاب کنید.
-        </Intro>
-        <PlanGuide />
-        <Pricing />
+      <section className={s.backdrop}>
+        <div className="wide">
+          <div className={s.hero} data-intro>
+            <span className="eyebrow">تعرفه‌های میرای</span>
+            <h1>پلن مناسب سالن‌تان را انتخاب کنید</h1>
+            <p>ساخت حساب و دریافت آدرس میرای رایگان است. اشتراک هر سالن جداست و خودکار تمدید نمی‌شود.</p>
+          </div>
+          <Pricing key={selected} initialMonths={selected} />
+        </div>
       </section>
-      <FAQ />
+      <FAQ questions={pricingFaqs} />
     </>
   )
 }

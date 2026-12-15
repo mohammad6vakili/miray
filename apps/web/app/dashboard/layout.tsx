@@ -74,6 +74,21 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, [refresh, path])
 
   const salon = session?.salons.find((x) => x.id === salonId) || session?.salons[0] || null
+  // A prepaid successor takes effect on the server even if this tab stays open.
+  useEffect(() => {
+    if (!salon?.expiresAt) return
+    const end = Date.parse(salon.expiresAt)
+    if (end <= Date.now()) return
+    let timer: number
+    function schedule() {
+      const left = end - Date.now()
+      if (left > 0) timer = window.setTimeout(schedule, Math.min(left + 100, 2_000_000_000))
+      else refresh().catch((err) => setError(errorMessage(err)))
+    }
+    schedule()
+    return () => window.clearTimeout(timer)
+  }, [salon?.id, salon?.expiresAt, refresh])
+
   const needsSetup = !!session && !salon && path !== '/dashboard/new' && path !== '/dashboard/account'
   const onTenantNew = !!session?.tenantId && path === '/dashboard/new'
   useEffect(() => {

@@ -13,12 +13,10 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import type { Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
-import { Access, salonColumns } from './access.js'
+import { Access, domainEligible, salonColumns } from './access.js'
 import { Database } from './database.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
-
-export const domainEligible = `NOT suspended AND plan IN ('pro', 'infinite') AND expires_at>now()`
 
 @Controller('salons')
 export class SalonsController {
@@ -92,6 +90,24 @@ export class SalonsController {
     )
   }
 
+  @Get(':id/payments/export')
+  async exportHistory(@Req() req: Request, @Param('id') salonId: string) {
+    const { user } = await this.access.own(req, salonId)
+    return this.subscriptions.exportHistory(salonId, user.id)
+  }
+
+  @Post(':id/subscription/quote')
+  async quote(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    const { user } = await this.access.own(req, salonId)
+    return this.subscriptions.quote(salonId, user.id, data)
+  }
+
+  @Post(':id/subscription/cancel')
+  async cancel(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    const { user } = await this.access.own(req, salonId)
+    return this.subscriptions.cancel(salonId, user.id, data)
+  }
+
   @Post(':id/subscribe')
   async subscribe(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     const { user } = await this.access.own(req, salonId)
@@ -103,7 +119,7 @@ export class SalonsController {
     const { user } = await this.access.own(req, salonId)
     const [updated] = await unique(
       this.db.scoped({ ownerId: user.id, salonId })<Salon>(
-        `UPDATE salons SET domain=$1, domain_status='pending', domain_note=''
+        `UPDATE salons SET domain=$1, domain_status='pending', domain_note='', billing_version=billing_version+1
        WHERE id=$2 AND owner_id=$3 AND ${domainEligible} AND (domain IS NULL OR domain_status='rejected')
        RETURNING ${salonColumns}`,
         [domain(data.domain), salonId, user.id],
@@ -127,7 +143,7 @@ export class SalonsController {
         ? { domain: domain(data.domain), domainStatus: field(data.domainStatus, 'وضعیت دامنه', 16) }
         : salon
     const [updated] = await this.db.scoped({ ownerId: user.id, salonId })<Salon>(
-      `UPDATE salons SET domain=NULL,domain_status=NULL,domain_note=''
+      `UPDATE salons SET domain=NULL,domain_status=NULL,domain_note='',billing_version=billing_version+1
        WHERE id=$1 AND owner_id=$2 AND NOT suspended
        AND domain IS NOT DISTINCT FROM $3 AND domain_status IS NOT DISTINCT FROM $4 RETURNING ${salonColumns}`,
       [salonId, user.id, expected.domain, expected.domainStatus],

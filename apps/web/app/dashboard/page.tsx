@@ -8,6 +8,7 @@ import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import {
   date,
+  dateTime,
   Dialog,
   domainLabel,
   handleFailure,
@@ -132,8 +133,19 @@ export default function Overview() {
                   ? (active ? 'اعتبار تا ' : 'پایان اعتبار در ') + date(salon.expiresAt)
                   : 'برای فعال‌سازی سالن یک پلن انتخاب کنید.'}
             </p>
+            {salon.scheduled && (
+              <p>
+                پلن {planName(salon.scheduled.plan)} از {dateTime(salon.scheduled.startsAt)}
+              </p>
+            )}
             <Link className={s.primary} href="/dashboard/subscription">
-              {salon.suspended ? 'جزئیات اشتراک' : salon.plan ? 'مدیریت و تمدید' : 'مشاهده پلن‌ها'}{' '}
+              {salon.scheduled
+                ? 'مدیریت تغییر پلن'
+                : salon.suspended
+                  ? 'جزئیات اشتراک'
+                  : salon.plan
+                    ? 'مدیریت و تمدید'
+                    : 'مشاهده پلن‌ها'}{' '}
               <ArrowLeft size={18} />
             </Link>
           </div>

@@ -39,7 +39,6 @@
 .liveCard,
 .steps button,
 .rowHeading,
-.price li,
 .article > a,
 .featureHead,
 .article .check {
@@ -486,7 +485,6 @@ a:hover > .more svg {
 }
 .steps button img,
 .liveCard > img,
-.guide summary img,
 .docList summary img {
   display: block;
   width: 38px;
@@ -601,7 +599,6 @@ a:hover > .more svg {
 }
 .tools,
 .featureGrid,
-.priceGrid,
 .magazine {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -611,21 +608,11 @@ a:hover > .more svg {
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   margin: 28px 0 24px;
 }
-.featureCard,
-.price {
+.featureCard {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   text-align: right;
   background: #fff;
-}
-.price {
-  padding: 24px;
-  transition: box-shadow 0.38s var(--ease-out);
-}
-.price:is(:hover, :focus-within) {
-  box-shadow: 0 10px 32px #65153613;
-}
-.featureCard {
   --inset: clamp(16px, 1.4vw, 21px);
   display: flex;
   flex-direction: column;
@@ -667,11 +654,9 @@ a:hover > .more svg {
   margin-inline: var(--inset);
 }
 .featureCard p,
-.price p,
 .magazine p,
 .article p,
-.faq p,
-.explain {
+.faq p {
   color: var(--muted);
   line-height: 1.9;
 }
@@ -684,52 +669,6 @@ a:hover > .more svg {
   margin-top: auto;
 }
 
-.priceGrid {
-  margin-top: 32px;
-}
-.price h3 {
-  font-size: 23px;
-  font-weight: 790;
-}
-.price.pro {
-  border: 1.5px solid var(--primary);
-  box-shadow: 0 6px 24px #470c2206;
-  background: linear-gradient(180deg, #fdf2f6, white 59%);
-}
-.price .cost {
-  margin: 16px 0;
-  font-size: 27px;
-  font-weight: 790;
-}
-.cost span {
-  font-size: 14px;
-  font-weight: 470;
-  color: var(--muted);
-}
-.price .btn {
-  width: 100%;
-  min-height: 44px;
-}
-.price ul {
-  list-style: none;
-  padding: 0;
-  margin: 20px 0 0;
-}
-.price li {
-  margin-top: 11px;
-  gap: 10px;
-}
-.price li svg {
-  color: var(--primary);
-  width: 16px;
-  height: 16px;
-}
-.explain {
-  text-align: center;
-  margin: 24px auto 0;
-  font-size: 14px;
-  max-width: 680px;
-}
 .faq {
   display: grid;
   grid-template-columns: 1fr 1.65fr;
@@ -895,25 +834,8 @@ a:hover > .more svg {
   }
   .tools,
   .featureGrid,
-  .priceGrid,
   .magazine {
     gap: 14px;
-  }
-  .price {
-    padding: 18px;
-  }
-  .cost span {
-    font-size: 13px;
-  }
-  .price .cost {
-    font-size: 23px;
-  }
-  .price p,
-  .price li {
-    font-size: 14px;
-  }
-  .price .btn {
-    padding: 0 10px;
   }
 }
 @media (max-width: 980px) {
@@ -1040,7 +962,6 @@ a:hover > .more svg {
   .segments button {
     padding: 10px 4px;
   }
-  .priceGrid,
   .featureGrid,
   .magazine,
   .tools {
@@ -1061,26 +982,6 @@ a:hover > .more svg {
   }
   .featureCard .more {
     padding-top: 10px;
-  }
-  .priceGrid {
-    max-width: 480px;
-    margin: 26px auto 0;
-  }
-  .price {
-    padding: 20px;
-  }
-  .price .cost {
-    margin: 13px 0 15px;
-    font-size: 25px;
-  }
-  .price h3 {
-    font-size: 21px;
-  }
-  .price ul {
-    margin-top: 16px;
-  }
-  .price li {
-    margin-top: 9px;
   }
   .rowHeading {
     gap: 12px;
@@ -1184,69 +1085,11 @@ a:hover > .more svg {
   }
 }
 
-.guide {
-  max-width: 900px;
-  margin: 0 auto;
-}
-.guide summary,
-.guide .rowHeading > div,
 .checkList > div,
 .breadcrumb {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.guide summary {
-  cursor: pointer;
-  list-style: none;
-  color: var(--primary);
-  justify-content: center;
-  text-align: center;
-  padding: 6px 14px 6px 7px;
-  margin: 0 auto;
-  width: fit-content;
-  background: var(--blush);
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 625;
-}
-.guide summary img {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-}
-.guide summary::-webkit-details-marker {
-  display: none;
-}
-.guide[open] {
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-  padding: 20px;
-}
-.guide[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.guideFields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-block: 20px;
-  animation: openMenu 0.28s var(--ease-out);
-}
-.guideFields > div {
-  display: grid;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.guide .rowHeading {
-  margin: 0;
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-}
-.guide .rowHeading span {
-  color: var(--muted);
-  font-size: 14px;
 }
 .featureDetail {
   max-width: 1030px;
@@ -1305,35 +1148,13 @@ a:hover > .more svg {
   color: var(--muted);
 }
 @media (max-width: 850px) {
-  .guideFields,
   .detailBody {
     grid-template-columns: 1fr;
   }
-  .guideFields > div {
-    min-width: 0;
-  }
-  .guideFields > div > span {
-    display: block;
-  }
-  .guide summary {
-    padding: 7px;
-    gap: 6px;
-  }
-  .guide summary svg {
-    flex: none;
-  }
-  .guide[open] {
-    padding: 16px;
-  }
-  .guide .rowHeading,
-  .guide .rowHeading > div,
   .featureDetail .rowHeading {
     flex-direction: column;
     align-items: start;
     gap: 7px;
-  }
-  .guide .rowHeading {
-    gap: 15px;
   }
   .featureDetail {
     padding-top: 32px;

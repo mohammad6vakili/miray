@@ -2,75 +2,102 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { PhotoThumb } from './PhotoThumb'
 import { Select } from './Controls'
-import { plans, formatNumber } from '@/lib/api'
+import {
+  featureCatalog,
+  formatNumber,
+  plans,
+  planTotal,
+  recommendPlan,
+  type Period,
+  type FeatureId,
+} from '@/lib/api'
+import s from './Pricing.module.css'
 
-export function PlanGuide() {
+function capacityOptions(key: 'providers' | 'branches', unit: string) {
+  return plans.map((plan, index) => {
+    const previous = plans[index - 1]?.[key] ?? 0
+    const low = formatNumber(previous + 1)
+    const high = plan[key]
+    const range =
+      high == null
+        ? 'بیشتر از ' + formatNumber(previous)
+        : high === previous + 1
+          ? low
+          : low + ' تا ' + formatNumber(high)
+    return { value: String(previous + 1), label: range + ' ' + unit }
+  })
+}
+
+const serviceOptions = capacityOptions('providers', 'نفر')
+const branchOptions = capacityOptions('branches', 'شعبه')
+
+export function PlanGuide({ months }: { months: Period }) {
   const [team, setTeam] = useState('1')
   const [branches, setBranches] = useState('1')
-  const [domain, setDomain] = useState('no')
-  const plan = plans.find(
-    (p) =>
-      (!p.providers || p.providers >= Number(team)) &&
-      (!p.branches || p.branches >= Number(branches)) &&
-      (domain === 'no' || p.id !== 'base'),
-  )!
+  const [needs, setNeeds] = useState<FeatureId[]>([])
+  const recommended = recommendPlan(Number(team), Number(branches), needs)
+  const plan = plans.find((item) => item.id === recommended)!
+
   return (
-    <details className="guide" id="guide">
+    <details className={s.guide} id="guide">
       <summary>
         <PhotoThumb name="plans" />
         کدام اشتراک برای سالن من مناسب است؟
-        <ChevronDown size={18} />
+        <ChevronDown size={18} aria-hidden />
       </summary>
-      <div className="guideFields">
+      <div className={s.fields}>
         <div>
           تعداد خدمت‌دهندگان
-          <Select
-            value={team}
-            onChange={setTeam}
-            label="تعداد خدمت‌دهندگان"
-            options={[
-              { value: '1', label: '۱ تا ۵ نفر' },
-              { value: '6', label: '۶ تا ۲۰ نفر' },
-              { value: '21', label: 'بیشتر از ۲۰ نفر' },
-            ]}
-          />
+          <Select label="تعداد خدمت‌دهندگان" value={team} options={serviceOptions} onChange={setTeam} />
         </div>
         <div>
           تعداد شعبه‌ها
-          <Select
-            value={branches}
-            onChange={setBranches}
-            label="تعداد شعبه‌ها"
-            options={[
-              { value: '1', label: 'یک شعبه' },
-              { value: '2', label: '۲ یا ۳ شعبه' },
-              { value: '4', label: '۴ شعبه یا بیشتر' },
-            ]}
-          />
-        </div>
-        <div>
-          آدرس سالن
-          <Select
-            value={domain}
-            onChange={setDomain}
-            label="آدرس سالن"
-            options={[
-              { value: 'no', label: 'آدرس رایگان میرای کافی است' },
-              { value: 'yes', label: 'دامنهٔ خودم را وصل می‌کنم' },
-            ]}
-          />
+          <Select label="تعداد شعبه‌ها" value={branches} options={branchOptions} onChange={setBranches} />
         </div>
       </div>
-      <div className="rowHeading">
-        <div aria-live="polite">
-          <b>پیشنهاد میرای، پلن {plan.name}</b> <span>ماهی {formatNumber(plan.price)} تومان</span>
+      {[true, false].map((available) => {
+        const choices = featureCatalog.filter((f) => f.minimum !== plans[0].id && f.available === available)
+        if (!choices.length) return null
+        return (
+          <fieldset key={String(available)} className={s.needs}>
+            <legend>
+              {available ? 'کدام امکانات را لازم دارید؟' : 'کدام ابزارهای در راه را برای آینده می‌خواهید؟'}
+            </legend>
+            <div>
+              {choices.map(({ id, title }) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={needs.includes(id)}
+                  onClick={() =>
+                    setNeeds((items) => (items.includes(id) ? items.filter((x) => x !== id) : [...items, id]))
+                  }
+                >
+                  <Check size={14} aria-hidden />
+                  {title}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )
+      })}
+      <p>
+        ارزان‌ترین پلن متناسب با انتخاب شما را پیشنهاد می‌کنیم. ظرفیت‌ها و امکانات آینده پس از عرضه فعال
+        می‌شوند.
+      </p>
+      <div className={s.result}>
+        <div aria-live="polite" aria-atomic="true">
+          <strong>پیشنهاد میرای، پلن {plan.name}</strong>
+          <span>
+            {formatNumber(months)} ماه، {formatNumber(planTotal(plan.id, months))} تومان
+          </span>
         </div>
-        <Link className="more" href={'/register?plan=' + plan.id}>
+        <Link className="more" href={'/register?plan=' + plan.id + '&months=' + months}>
           انتخاب {plan.name}
-          <ArrowLeft size={17} />
+          <ArrowLeft size={17} aria-hidden />
         </Link>
       </div>
     </details>

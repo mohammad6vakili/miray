@@ -645,6 +645,17 @@
   padding: 0;
   max-width: 100%;
 }
+.nextPlan {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  background: var(--blush);
+  border-radius: var(--control-radius);
+}
+.nextPlan .link {
+  justify-self: start;
+  min-height: 32px;
+}
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

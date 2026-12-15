@@ -2,13 +2,13 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, PhoneCall } from 'lucide-react'
-import { Pricing, FAQ, Magazine } from '@/components/Sections'
+import { FAQ, Magazine } from '@/components/Sections'
 import { SalonShowcase } from '@/components/SalonShowcase'
 import { Strands } from '@/components/Strands'
 import { Roles } from '@/components/Roles'
 import { CallPreview } from '@/components/CallPreview'
 import { Toolkit } from '@/components/Toolkit'
-import { PlanGuide } from '@/components/PlanGuide'
+import { Pricing } from '@/components/Pricing'
 import { Workspace } from '@/components/Workspace'
 import { FeaturePreview } from '@/components/FeaturePreview'
 
@@ -75,8 +75,7 @@ export default async function Home() {
           <h2>اشتراک مناسب سالن شما</h2>
           <p>از یک تیم کوچک تا چند شعبه، متناسب با اندازهٔ سالن‌تان انتخاب کنید.</p>
         </div>
-        <PlanGuide />
-        <Pricing />
+        <Pricing compact />
       </section>
       <Toolkit />
       <section className="wide block">

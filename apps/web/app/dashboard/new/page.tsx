@@ -11,6 +11,8 @@ import {
   ApiError,
   dismissToast,
   englishDigits,
+  formatNumber,
+  periods,
   plans,
   salonSlugPattern,
   type Salon,
@@ -56,8 +58,9 @@ export default function CreateSalon() {
   const invalid =
     slugInput['aria-invalid'] || status === 'invalid' || status === 'taken' || status === 'reserved'
   const router = useRouter()
-  const selected = useSearchParams().get('plan')
-  const plan = plans.find((p) => p.id === selected)
+  const query = useSearchParams()
+  const plan = plans.find((p) => p.id === query.get('plan'))
+  const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
 
   useEffect(() => {
     if (!slug) return
@@ -100,7 +103,7 @@ export default function CreateSalon() {
     try {
       const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug })
       saveSalon(result)
-      router.replace(plan ? '/dashboard/subscription?plan=' + plan.id : '/dashboard')
+      router.replace(plan ? '/dashboard/subscription?plan=' + plan.id + '&months=' + months : '/dashboard')
     } catch (err) {
       // The address may have been claimed after the successful check.
       if (err instanceof ApiError && err.status === 409) {
@@ -120,7 +123,11 @@ export default function CreateSalon() {
       <h1>{salon ? 'افزودن سالن جدید' : 'سالن خود را بسازید'}</h1>
       <p>
         {plan
-          ? 'بعد از ساخت سالن، اشتراک ' + plan.name + ' را بررسی می‌کنید.'
+          ? 'پس از ساخت سالن، جزئیات پلن ' +
+            plan.name +
+            ' برای ' +
+            formatNumber(months) +
+            ' ماه را بررسی می‌کنید.'
           : 'برای شروع فقط نام و آدرس اینترنتی سالن را وارد کنید.'}
       </p>
       <form noValidate className={s.stack} onSubmit={submit}>

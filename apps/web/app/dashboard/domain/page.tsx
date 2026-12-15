@@ -5,12 +5,12 @@ import { AddressInput } from '@/components/Inputs'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
-import { api, ApiError, englishDigits, type Salon } from '@/lib/api'
+import { api, ApiError, englishDigits, hasFeature, includesFeature, type Salon } from '@/lib/api'
 import {
+  dateTime,
   domainLabel,
   handleFailure,
   useValidation,
-  isActive,
   Notice,
   PageTitle,
   useDashboard,
@@ -94,7 +94,7 @@ export default function Domain() {
   const fields = useValidation({ domain: checkDomain })
   const [success, setSuccess] = useState('')
   if (!salon) return null
-  const allowed = isActive(salon) && salon.plan !== 'base'
+  const allowed = hasFeature(salon, 'domain')
   const connected = salon.domainStatus === 'active' && allowed
   const path = '/salons/' + salon.id + '/domain'
   const pending = (action?.kind === 'remove' ? action.domainStatus : salon.domainStatus) === 'pending'
@@ -168,13 +168,22 @@ export default function Domain() {
             <h2>دامنه اختصاصی</h2>
           </div>
           <Notice kind="success">{success}</Notice>
+          {allowed && salon.scheduled && !includesFeature(salon.scheduled.plan, 'domain') && (
+            <Notice>
+              از {dateTime(salon.scheduled.startsAt)} با شروع پلن بعدی، اتصال دامنهٔ اختصاصی غیرفعال می‌شود.
+              آدرس رایگان میرای برقرار می‌ماند.{' '}
+              <Link className={s.textAction} href="/dashboard/subscription">
+                مدیریت تغییر پلن
+              </Link>
+            </Notice>
+          )}
           {salon.domain && (
             <>
               <div className={s.domainName}>
                 <strong dir="ltr">{salon.domain}</strong>
                 <span className={s.badge + (connected ? ' ' + s.active : '')}>{domainLabel(salon)}</span>
               </div>
-              {salon.domainStatus === 'pending' && (
+              {allowed && salon.domainStatus === 'pending' && (
                 <div>
                   <p>
                     {salon.domainNote

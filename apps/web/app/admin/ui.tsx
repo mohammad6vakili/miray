@@ -13,6 +13,12 @@ const calendar = new Intl.DateTimeFormat('fa-IR', {
   timeZone: 'Asia/Tehran',
 })
 export const date = (value?: string | null) => (value ? calendar.format(new Date(value)) : '—')
+const time = new Intl.DateTimeFormat('fa-IR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Asia/Tehran',
+})
+export const dateTime = (value: string) => date(value) + '، ساعت ' + time.format(new Date(value))
 export const number = formatNumber
 
 export function normalize(value: string) {

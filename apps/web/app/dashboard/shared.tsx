@@ -2,7 +2,16 @@
 
 import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
-import { ApiError, formatNumber, plans, type Salon, type Session, type Plan } from '@/lib/api'
+import {
+  activePlan,
+  ApiError,
+  formatNumber,
+  hasFeature,
+  plans,
+  type Salon,
+  type Session,
+  type Plan,
+} from '@/lib/api'
 import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
 import s from './dashboard.module.css'
@@ -85,13 +94,20 @@ const formatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   timeZone: 'Asia/Tehran',
 })
 export const date = (value: string) => formatter.format(new Date(value))
+const clock = new Intl.DateTimeFormat('fa-IR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Tehran',
+})
+export const dateTime = (value: string) => date(value) + '، ساعت ' + clock.format(new Date(value))
 export const planName = (id: Plan | null) => plans.find((p) => p.id === id)?.name
-export const isActive = (salon: Salon) =>
-  !!salon.plan && !!salon.expiresAt && Date.parse(salon.expiresAt) > Date.now() && !salon.suspended
+export const isActive = (salon: Salon) => !!activePlan(salon)
 export const domainLabel = (salon: Salon) => {
+  if (salon.domain && salon.domainStatus !== 'rejected' && !hasFeature(salon, 'domain')) return 'غیرفعال'
   if (salon.domainStatus === 'pending') return 'در حال بررسی'
   if (salon.domainStatus === 'rejected') return 'نیاز به اصلاح'
-  if (salon.domainStatus === 'active') return isActive(salon) && salon.plan !== 'base' ? 'متصل' : 'غیرفعال'
+  if (salon.domainStatus === 'active') return 'متصل'
   return 'دامنهٔ اختصاصی ندارید'
 }
 

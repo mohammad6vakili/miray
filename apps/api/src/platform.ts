@@ -14,9 +14,8 @@ import {
 import type { Request } from 'express'
 import { randomUUID } from 'node:crypto'
 import type { AdminData, Salon, User } from '../../../packages/contracts/index.js'
-import { Access, asUser, salonColumns } from './access.js'
+import { Access, asUser, domainEligible, salonColumns } from './access.js'
 import { Database } from './database.js'
-import { domainEligible } from './salons.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, flag, id, phone, type Fields } from './validation.js'
 
@@ -102,7 +101,8 @@ export class AdminController {
     if ('suspended' in data) {
       return found(
         await this.db.scoped({ admin: true })<Salon>(
-          'UPDATE salons SET suspended=$1 WHERE id=$2 RETURNING ' + salonColumns,
+          'UPDATE salons SET suspended=$1,billing_version=billing_version+1 WHERE id=$2 RETURNING ' +
+            salonColumns,
           [flag(data.suspended), id(salonId)],
         ),
       )
@@ -112,7 +112,7 @@ export class AdminController {
       throw new BadRequestException('وضعیت دامنه را انتخاب کنید.')
     const note = field(data.domainNote, 'توضیح دامنه', 500, status === 'active' ? 0 : 1)
     const [updated] = await this.db.scoped({ admin: true })<Salon>(
-      `UPDATE salons SET domain_status=$1,domain_note=$2 WHERE id=$3 AND domain=$4 AND domain_status='pending'
+      `UPDATE salons SET domain_status=$1,domain_note=$2,billing_version=billing_version+1 WHERE id=$3 AND domain=$4 AND domain_status='pending'
        AND ${domainEligible} RETURNING ${salonColumns}`,
       [status, note, id(salonId), domain(data.domain)],
     )

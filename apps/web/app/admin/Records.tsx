@@ -10,7 +10,16 @@ import {
   Users,
   PhoneCall,
 } from 'lucide-react'
-import { persianDigits, plans, type AdminData, type Salon, type User } from '@/lib/api'
+import {
+  activePlan,
+  hasFeature,
+  persianDigits,
+  plans,
+  type AdminData,
+  type Payment,
+  type Salon,
+  type User,
+} from '@/lib/api'
 import { Badge, Table, Toolbar, date, normalize, number, type Row } from './ui'
 import styles from './admin.module.css'
 
@@ -24,10 +33,36 @@ export function planName(plan: Salon['plan']) {
   return plans.find((p) => p.id === plan)?.name ?? 'بدون اشتراک'
 }
 
+const paymentTypes = {
+  purchase: 'خرید',
+  renew: 'تمدید',
+  upgrade: 'ارتقا',
+  downgrade: 'کاهش پلن',
+  grant: 'ثبت توسط مدیر',
+}
+
+export function paymentType(payment: Payment) {
+  if (payment.source === 'admin') return paymentTypes.grant
+  return payment.action ? paymentTypes[payment.action] : 'ثبت اشتراک'
+}
+
+export function paymentTerm(payment: Payment) {
+  return payment.action === 'upgrade' ? 'باقی‌ماندهٔ دوره' : number(payment.months) + ' ماه'
+}
+
+function salonPlan(salon: Salon) {
+  return (
+    <span>
+      {planName(salon.plan)}
+      {salon.scheduled && <small>پلن بعدی {planName(salon.scheduled.plan)}</small>}
+    </span>
+  )
+}
+
 export function status(salon: Salon) {
   if (salon.suspended) return 'تعلیق شده'
   if (!salon.plan || !salon.expiresAt) return 'بدون اشتراک'
-  return new Date(salon.expiresAt).getTime() > Date.now() ? 'فعال' : 'منقضی'
+  return activePlan(salon) ? 'فعال' : 'منقضی'
 }
 
 export function salonStatus(salon: Salon) {
@@ -118,7 +153,7 @@ export function Overview({ data, open }: Props) {
             headings={['سالن', 'پلن', 'وضعیت']}
             rows={data.salons.slice(0, 5).map((s) => ({
               key: s.id,
-              cells: [<SalonName salon={s} key="name" />, planName(s.plan), salonStatus(s)],
+              cells: [<SalonName salon={s} key="name" />, salonPlan(s), salonStatus(s)],
               action: (
                 <button className={styles.link} onClick={() => open({ type: 'salons', id: s.id })}>
                   جزئیات
@@ -160,7 +195,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
   switch (view) {
     case 'salons':
       return {
-        headings: ['سالن', 'مالک', 'پلن', 'پایان اشتراک', 'وضعیت'],
+        headings: ['سالن', 'مالک', 'پلن', 'پایان دوره', 'وضعیت'],
         placeholder: 'نام سالن، مالک یا شماره موبایل',
         filters: ['فعال', 'منقضی', 'بدون اشتراک', 'تعلیق شده'],
         items: data.salons.map((s) => ({
@@ -174,7 +209,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
               {s.owner.name}
               <small>{mobile(s.owner.phone)}</small>
             </span>,
-            planName(s.plan),
+            salonPlan(s),
             date(s.expiresAt),
             salonStatus(s),
           ],
@@ -198,23 +233,30 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
     }
     case 'payments':
       return {
-        headings: ['سالن', 'پلن', 'مدت', 'ارزش اشتراک (تومان)', 'نوع', 'تاریخ'],
+        headings: ['سالن', 'نوع تراکنش', 'پلن', 'مدت', 'ارزش (تومان)', 'تاریخ ثبت'],
         placeholder: 'نام سالن یا شناسه تراکنش',
-        filters: ['بدون برداشت وجه', 'توسط مدیر'],
+        filters: [...new Set(data.payments.map((p) => (p.cancelledAt ? 'لغو شده' : paymentType(p))))],
         items: data.payments.map((p) => {
           const s = salons.get(p.salonId)
-          const source = p.source === 'admin' ? 'توسط مدیر' : 'بدون برداشت وجه'
+          const type = paymentType(p)
+          const scheduled = s?.scheduled?.paymentId === p.id
           return {
             key: p.id,
-            status: source,
-            terms: [s?.name, s?.slug, p.id, s?.owner.phone].join(' '),
+            status: p.cancelledAt ? 'لغو شده' : type,
+            terms: [s?.name, s?.slug, p.id, s?.owner.phone, type, planName(p.plan)].join(' '),
             action: action(p.id),
             cells: [
               s?.name,
+              <span key="type">
+                {type}
+                {p.cancelledAt ? <small>لغو شده</small> : scheduled && <small>در انتظار شروع</small>}
+              </span>,
               planName(p.plan),
-              number(p.months) + ' ماه',
-              number(p.amount),
-              source,
+              paymentTerm(p),
+              <span key="value">
+                {number(p.amount)}
+                <small>{p.cancelledAt ? 'برگشت به اعتبار' : 'بدون برداشت وجه'}</small>
+              </span>,
               date(p.createdAt),
             ],
           }
@@ -256,6 +298,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
           .filter((s) => s.domain && s.domainStatus)
           .map((s) => {
             const state = domains[s.domainStatus!]
+            const disabled = s.domainStatus === 'active' && !hasFeature(s, 'domain')
             return {
               key: s.id,
               status: state,
@@ -267,14 +310,20 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
                 </bdi>,
                 s.name,
                 mobile(s.owner.phone),
-                <Badge
-                  key="state"
-                  tone={
-                    s.domainStatus === 'active' ? 'green' : s.domainStatus === 'pending' ? 'amber' : 'red'
-                  }
-                >
-                  {state}
-                </Badge>,
+                <span key="state">
+                  <Badge
+                    tone={
+                      disabled || s.domainStatus === 'pending'
+                        ? 'amber'
+                        : s.domainStatus === 'active'
+                          ? 'green'
+                          : 'red'
+                    }
+                  >
+                    {state}
+                  </Badge>
+                  {disabled && <small>اتصال غیرفعال</small>}
+                </span>,
               ],
             }
           }),

@@ -93,7 +93,7 @@ export function Admin() {
       setNotice(message)
       await refresh()
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      if (error instanceof ApiError && [401, 403, 409].includes(error.status)) {
         setDetail(undefined)
         await refresh()
         return

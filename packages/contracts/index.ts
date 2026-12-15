@@ -5,6 +5,86 @@ export const plans = [
   { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null },
 ] as const
 export type Plan = (typeof plans)[number]['id']
+export const periods = [1, 3, 6, 12] as const
+export type Period = (typeof periods)[number]
+export function isPeriod(n: unknown): n is Period {
+  return periods.some((period) => period === n)
+}
+
+export function planTotal(plan: Plan, months: number) {
+  const tier = plans.find((p) => p.id === plan)
+  if (!tier || !isPeriod(months)) throw new RangeError('پلن یا دورهٔ اشتراک معتبر نیست.')
+  return tier.price * months
+}
+
+// Ordered from least to most inclusive. A planned feature is never a live entitlement.
+export const featureCatalog = [
+  {
+    id: 'subdomain',
+    title: 'آدرس اختصاصی روی میرای',
+    group: 'مدیریت سالن',
+    minimum: 'base',
+    available: true,
+  },
+  { id: 'domain', title: 'اتصال دامنهٔ شخصی', group: 'مدیریت سالن', minimum: 'pro', available: true },
+  {
+    id: 'billingExport',
+    title: 'خروجی CSV سوابق اشتراک',
+    group: 'مدیریت سالن',
+    minimum: 'infinite',
+    available: true,
+  },
+  { id: 'booking', title: 'نوبت‌دهی آنلاین', group: 'کارهای روزانه', minimum: 'base', available: false },
+  { id: 'staff', title: 'مدیریت کارکنان', group: 'کارهای روزانه', minimum: 'base', available: false },
+  { id: 'crm', title: 'پروندهٔ مشتریان', group: 'کارهای روزانه', minimum: 'base', available: false },
+  {
+    id: 'notifications',
+    title: 'اعلان‌ها و یادآوری',
+    group: 'کارهای روزانه',
+    minimum: 'base',
+    available: false,
+  },
+  { id: 'finance', title: 'حسابداری و حقوق', group: 'کارهای روزانه', minimum: 'pro', available: false },
+  { id: 'inventory', title: 'انبارداری', group: 'کارهای روزانه', minimum: 'pro', available: false },
+  { id: 'site', title: 'وب‌سایت سالن', group: 'فروش و رشد', minimum: 'base', available: false },
+  { id: 'shop', title: 'فروشگاه آنلاین', group: 'فروش و رشد', minimum: 'pro', available: false },
+  { id: 'marketing', title: 'کمپین‌های بازاریابی', group: 'فروش و رشد', minimum: 'pro', available: false },
+  { id: 'academy', title: 'آکادمی و فروش دوره', group: 'فروش و رشد', minimum: 'infinite', available: false },
+  { id: 'assistant', title: 'منشی تلفنی هوشمند', group: 'فروش و رشد', minimum: 'infinite', available: false },
+] as const satisfies readonly {
+  id: string
+  title: string
+  group: string
+  minimum: Plan
+  available: boolean
+}[]
+
+export type FeatureId = (typeof featureCatalog)[number]['id']
+export const planRank = (plan: Plan) => plans.findIndex((p) => p.id === plan)
+
+export function includesFeature(plan: Plan, feature: FeatureId) {
+  const entry = featureCatalog.find((item) => item.id === feature)
+  return !!entry && planRank(plan) >= planRank(entry.minimum)
+}
+
+export function withinLimit(plan: Plan, resource: 'providers' | 'branches', count: number) {
+  const limit = plans.find((p) => p.id === plan)?.[resource]
+  return (
+    Number.isSafeInteger(count) && count >= 0 && (limit === null || (limit !== undefined && count <= limit))
+  )
+}
+
+export function recommendPlan(providers: number, branches: number, features: readonly FeatureId[]): Plan {
+  const tier = plans.find(
+    (p) =>
+      withinLimit(p.id, 'providers', providers) &&
+      withinLimit(p.id, 'branches', branches) &&
+      features.every((id) => includesFeature(p.id, id)),
+  )
+  if (!tier) throw new RangeError('نیازهای سالن را بررسی کنید.')
+  return tier.id
+}
+
 export type User = { id: string; phone: string; name: string; isAdmin: boolean }
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
@@ -17,10 +97,49 @@ export type Salon = {
   phone: string
   plan: Plan | null
   expiresAt: string | null
+  billingRevision: string
+  credit: number
+  scheduled: { plan: Plan; startsAt: string; expiresAt: string; paymentId: string; amount: number } | null
   suspended: boolean
   domain: string | null
   domainStatus: 'pending' | 'active' | 'rejected' | null
   domainNote: string
+}
+type Subscription = Pick<Salon, 'plan' | 'expiresAt' | 'suspended'>
+export function activePlan(salon: Subscription, at = Date.now()): Plan | null {
+  return !salon.suspended && salon.expiresAt && new Date(salon.expiresAt).getTime() > at ? salon.plan : null
+}
+export function liveFeature(plan: Plan, feature: FeatureId) {
+  return includesFeature(plan, feature) && featureCatalog.some((f) => f.id === feature && f.available)
+}
+export function hasFeature(salon: Subscription, feature: FeatureId, at = Date.now()) {
+  // Keep the owner's login and subscription management reachable after expiry.
+  if (feature === 'subdomain') return true
+  const plan = activePlan(salon, at)
+  return !!plan && liveFeature(plan, feature)
+}
+export type SubscriptionAction = 'purchase' | 'renew' | 'upgrade' | 'downgrade'
+export function subscriptionAction(salon: Subscription, target: Plan, at = Date.now()): SubscriptionAction {
+  const current = activePlan(salon, at)
+  if (!current) return 'purchase'
+  if (current === target) return 'renew'
+  return planRank(target) > planRank(current) ? 'upgrade' : 'downgrade'
+}
+export type SubscriptionQuote = {
+  id: string
+  plan: Plan
+  action: SubscriptionAction
+  /** Zero denotes an upgrade for the remainder of the current term. */
+  months: number
+  startsAt: string
+  expiresAt: string
+  validUntil: string
+  monthlyRate: number
+  amount: number
+  creditUsed: number
+  due: number
+  previousPlan: Plan | null
+  available: boolean
 }
 export type Session = { user: User; salons: Salon[]; tenantId: string | null }
 export type Payment = {
@@ -32,6 +151,12 @@ export type Payment = {
   months: number
   createdAt: string
   source: 'test' | 'admin'
+  action: SubscriptionAction | 'grant' | null
+  previousPlan: Plan | null
+  startsAt: string | null
+  expiresAt: string | null
+  creditUsed: number
+  cancelledAt: string | null
 }
 export type Ticket = {
   id: string

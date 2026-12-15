@@ -4,7 +4,16 @@ import { Input } from '@/components/Inputs'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ClipboardEvent } from 'react'
 import { ArrowLeft, ChevronRight, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
-import { api, ApiError, englishDigits, persianDigits, formatNumber, plans, type Session } from '@/lib/api'
+import {
+  api,
+  ApiError,
+  englishDigits,
+  persianDigits,
+  formatNumber,
+  periods,
+  plans,
+  type Session,
+} from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
 import s from './SignIn.module.css'
@@ -13,7 +22,11 @@ function destination(session: Session, register: boolean) {
   const query = new URLSearchParams(location.search)
   const plan = plans.find((p) => p.id === query.get('plan'))
   const next = query.get('next')
-  if (plan) return (session.salons.length ? '/dashboard/subscription' : '/dashboard/new') + '?plan=' + plan.id
+  if (plan) {
+    const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
+    const page = session.salons.length ? '/dashboard/subscription' : '/dashboard/new'
+    return page + '?plan=' + plan.id + '&months=' + months
+  }
   if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
   if (register && !session.tenantId) return '/dashboard/new'
   if (session.user.isAdmin) return '/admin'

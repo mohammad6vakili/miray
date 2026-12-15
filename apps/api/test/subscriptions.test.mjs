@@ -1,0 +1,204 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
+const { require: loadTS } = await import('tsx/cjs/api')
+process.env.NODE_ENV = 'test'
+process.env.DATABASE_URL = ''
+const { Database } = loadTS('../src/database.ts', import.meta.url)
+const { Subscriptions } = loadTS('../src/subscriptions.ts', import.meta.url)
+const { Access } = loadTS('../src/access.ts', import.meta.url)
+const { calculateQuote, periodEnd } = loadTS('../src/billing.ts', import.meta.url)
+const { plans, planTotal, includesFeature, hasFeature, recommendPlan, withinLimit, subscriptionAction } =
+  loadTS('../../../packages/contracts/index.ts', import.meta.url)
+
+test('pricing catalog separates advertised features, live access, capacity and active time', () => {
+  assert.equal(recommendPlan(5, 1, []), 'base')
+  assert.equal(recommendPlan(6, 1, []), 'pro')
+  assert.equal(recommendPlan(1, 2, []), 'pro')
+  assert.equal(recommendPlan(1, 1, ['domain']), 'pro')
+  assert.equal(recommendPlan(20, 3, ['shop']), 'pro')
+  assert.equal(recommendPlan(21, 1, []), 'infinite')
+  assert.equal(recommendPlan(1, 4, []), 'infinite')
+  assert.equal(recommendPlan(1, 1, ['academy']), 'infinite')
+  assert.equal(recommendPlan(1, 1, ['billingExport']), 'infinite')
+  assert.equal(withinLimit('infinite', 'providers', -1), false)
+  assert.equal(withinLimit('infinite', 'providers', 10_000), true)
+  assert.throws(() => planTotal('pro', 2))
+  assert.equal(planTotal('infinite', 12), 71_880_000)
+  const until = new Date(2000).toISOString()
+  for (const [i, p] of plans.entries()) {
+    const s = { plan: p.id, expiresAt: until, suspended: false }
+    for (const [j, t] of plans.entries()) {
+      assert.equal(subscriptionAction(s, t.id, 0), j === i ? 'renew' : j > i ? 'upgrade' : 'downgrade')
+      assert.equal(subscriptionAction(s, t.id, 2000), 'purchase')
+    }
+    assert.equal(hasFeature(s, 'domain', 0), i > 0)
+    assert.equal(hasFeature(s, 'billingExport', 0), i === 2)
+    assert.equal(hasFeature(s, 'domain', 2000), false)
+    assert.equal(hasFeature({ ...s, suspended: true }, 'domain', 0), false)
+    assert.equal(includesFeature(p.id, 'booking'), true)
+    assert.equal(hasFeature(s, 'booking', 0), false)
+  }
+})
+
+test('transactional reviews, prorated upgrades, deferred changes, credit and tenant boundaries', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'miray-billing-'))
+  process.env.MIRAY_DATA_DIR = dir
+  const db = new Database()
+  t.after(async () => {
+    await db.onModuleDestroy()
+    await rm(dir, { recursive: true, force: true })
+  })
+  await db.onModuleInit()
+  const access = new Access(db)
+  const service = new Subscriptions(db)
+  const q = db.scoped({ admin: true })
+  const [a, b] = await q(
+    "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222') RETURNING id,phone,name",
+  )
+  const [{ id: s }, { id: other }] = await q(
+    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Salon','studio'),($2,'Other','other') RETURNING id",
+    [a.id, b.id],
+  )
+  const review = (plan, months) => service.quote(s, a.id, { plan, months, amount: 1, creditUsed: 1000 })
+  const commit = (quote, key = quote.id) =>
+    service.subscribe(s, a.id, { ...quote, quoteId: quote.id, requestId: key, amount: 1 }, 'test')
+  const status = (code) => (err) => err.status === code
+  const me = async () => (await access.describe(a, null)).salons[0]
+  const custom = () => access.tenant({ get: () => 'studio.example.com' })
+  assert.equal(await periodEnd(q, '2028-01-31T08:00:00Z', 1), '2028-02-29T08:00:00.000Z')
+  assert.equal(await periodEnd(q, '2027-01-30T21:00:00Z', 1), '2027-02-27T21:00:00.000Z')
+  for (const invalid of [2, -3, 1.5, '1', 100]) await assert.rejects(review('pro', invalid), status(400))
+  await assert.rejects(review('invalid', 1), status(400))
+  await assert.rejects(service.quote(s, b.id, { plan: 'base', months: 1 }), status(404))
+  await q("UPDATE salons SET plan='pro',expires_at=now()-interval '1 second' WHERE id=$1", [other])
+  const restart = await service.quote(other, b.id, { plan: 'base', months: 3 })
+  assert.equal(restart.action, 'purchase')
+  assert.equal(restart.previousPlan, null)
+  assert.equal(restart.due, 5_970_000)
+  await assert.rejects(
+    service.subscribe(s, a.id, { plan: 'base', months: 1, requestId: randomUUID() }, 'test'),
+    status(400),
+  )
+  const owner = db.scoped({ ownerId: a.id, salonId: s })
+  const expired = await review('base', 1)
+  await owner("UPDATE subscription_quotes SET valid_until=now()-interval '1 minute' WHERE id=$1", [
+    expired.id,
+  ])
+  await assert.rejects(commit(expired), status(409))
+  const outdated = await review('base', 1)
+  await owner(
+    "UPDATE subscription_quotes SET details=jsonb_set(details,'{monthlyRate}','1000') WHERE id=$1",
+    [outdated.id],
+  )
+  await assert.rejects(commit(outdated), status(409))
+  const first = await review('base', 1)
+  assert.equal(first.amount, 1_990_000)
+  assert.equal(first.action, 'purchase')
+  assert.deepEqual(await db.query('SELECT * FROM subscription_quotes'), [])
+  assert.deepEqual(await db.scoped({ ownerId: b.id, salonId: s })('SELECT * FROM subscription_quotes'), [])
+  await assert.rejects(
+    service.subscribe(other, b.id, { ...first, requestId: first.id, quoteId: first.id }, 'test'),
+    status(409),
+  )
+  await assert.rejects(commit({ ...first, months: 3 }), status(409))
+  const stale = await review('base', 1)
+  const [paid, retry] = await Promise.all([commit(first), commit(first)])
+  assert.equal(paid.plan, 'base')
+  assert.deepEqual(retry, paid)
+  const [{ starts_at: start, expires_at: end }] = await q(
+    'SELECT starts_at,expires_at FROM payments WHERE salon_id=$1',
+    [s],
+  )
+  const at = new Date((start.getTime() + end.getTime()) / 2)
+  const half = await calculateQuote(q, { ...paid, at }, { plan: 'pro', months: 0 })
+  assert.equal(half.amount, 1_000_000)
+  assert.equal(half.expiresAt, paid.expiresAt.toISOString())
+  await assert.rejects(
+    service.subscribe(
+      s,
+      b.id,
+      { plan: 'pro', months: 1, requestId: randomUUID(), billingRevision: '0' },
+      'admin',
+    ),
+    status(409),
+  )
+  await assert.rejects(commit(stale), status(409))
+  await assert.rejects(commit(first, randomUUID()), status(409))
+  await assert.rejects(service.exportHistory(s, a.id), status(403))
+  const renewal = await review('base', 3)
+  assert.equal(renewal.startsAt, paid.expiresAt.toISOString())
+  const renewed = await commit(renewal)
+  assert.equal(renewed.expiresAt.toISOString(), renewal.expiresAt)
+  await assert.rejects(review('pro', 1), status(409))
+  const upgrade = await review('pro', 0)
+  assert.equal(upgrade.expiresAt, renewal.expiresAt)
+  assert.equal(upgrade.action, 'upgrade')
+  assert.ok(Math.abs(upgrade.amount - 8_000_000) < 10)
+  await commit(upgrade)
+  await q("UPDATE salons SET domain='studio.example.com',domain_status='active' WHERE id=$1", [s])
+  assert.equal(await custom(), s)
+  const second = await review('infinite', 0)
+  assert.ok(Math.abs(second.amount - 8_000_000) < 10)
+  await commit(second)
+  const { csv } = await service.exportHistory(s, a.id)
+  assert.equal(csv.split('\r\n').length, 5)
+  assert.ok(csv.includes('ارتقا'))
+  await assert.rejects(service.exportHistory(s, b.id), status(404))
+
+  const downgrade = await review('base', 6)
+  assert.equal(downgrade.startsAt, second.expiresAt)
+  const pending = await commit(downgrade)
+  assert.equal(pending.plan, 'infinite')
+  assert.equal(pending.scheduled.plan, 'base')
+  assert.equal(await custom(), s)
+  await assert.rejects(review('base', 1), status(409))
+  await assert.rejects(
+    service.subscribe(
+      s,
+      b.id,
+      { plan: 'pro', months: 1, requestId: randomUUID(), billingRevision: pending.billingRevision },
+      'admin',
+    ),
+    status(409),
+  )
+  const cancel = () => service.cancel(s, a.id, { paymentId: pending.scheduled.paymentId })
+  await assert.rejects(service.cancel(s, b.id, { paymentId: pending.scheduled.paymentId }), status(404))
+  await assert.rejects(service.cancel(s, a.id, { paymentId: randomUUID() }), status(409))
+  await Promise.all([cancel(), cancel()])
+  assert.equal((await me()).credit, 11_940_000)
+  assert.equal((await me()).scheduled, null)
+  const cheaper = await review('base', 1)
+  assert.equal(cheaper.creditUsed, 1_990_000)
+  assert.equal(cheaper.due, 0)
+  const next = await commit(cheaper)
+  assert.equal(next.credit, 9_950_000)
+  await cancel()
+  assert.equal((await me()).scheduled.paymentId, next.scheduled.paymentId)
+
+  // Move the paid boundary into the past, without a separate job or session refresh.
+  await q("UPDATE salons SET expires_at=now()-interval '2 seconds' WHERE id=$1", [s])
+  await q("UPDATE payments SET starts_at=now()-interval '2 seconds' WHERE id=$1", [next.scheduled.paymentId])
+  const after = await me()
+  assert.equal(after.plan, 'base')
+  assert.equal(after.scheduled, null)
+  assert.equal(after.domain, 'studio.example.com')
+  await assert.rejects(custom(), status(404))
+  await assert.rejects(service.cancel(s, a.id, { paymentId: next.scheduled.paymentId }), status(409))
+  await assert.rejects(service.exportHistory(s, a.id), status(403))
+  const use = await review('base', 6)
+  assert.equal(use.creditUsed, 9_950_000)
+  assert.equal(use.due, 1_990_000)
+  await commit(use)
+  assert.equal((await me()).credit, 0)
+  assert.equal(
+    (await db.scoped({ ownerId: a.id, salonId: s })('SELECT * FROM subscription_quotes')).length,
+    0,
+  )
+})

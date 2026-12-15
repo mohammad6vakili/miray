@@ -136,7 +136,8 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
 
   const domain = 'salon.example.com'
   await a.send(path + '/domain', 'POST', { domain }, 403)
-  const purchase = { plan: 'pro', months: 1, requestId: randomUUID() }
+  const quote = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 })
+  const purchase = { plan: 'pro', months: 1, requestId: randomUUID(), quoteId: quote.id }
   const [paid, retry] = await Promise.all([
     a.send(path + '/subscribe', 'POST', purchase),
     a.send(path + '/subscribe', 'POST', purchase),
@@ -146,7 +147,13 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal(history.length, 1)
   assert.equal(history[0].amount, 3990000)
   await a.send(path + '/subscribe', 'POST', { ...purchase, months: 3 }, 409)
-  const next = await a.send(path + '/subscribe', 'POST', { ...purchase, months: 3, requestId: randomUUID() })
+  const renewal = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 3 })
+  const next = await a.send(path + '/subscribe', 'POST', {
+    ...purchase,
+    quoteId: renewal.id,
+    months: 3,
+    requestId: randomUUID(),
+  })
   assert.ok(new Date(next.expiresAt) > new Date(paid.expiresAt))
   assert.equal((await a.send(path + '/payments'))[0].amount, 11_970_000)
   await a.send(path + '/domain', 'POST', { domain: 'admin.getmiray.ir' }, 400)
@@ -195,7 +202,9 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await custom.send('/me', 'GET', undefined, 404)
   await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() }, 403)
   await admin.send('/admin' + path, 'PATCH', { suspended: false })
+  const latest = (await admin.send('/admin')).salons.find((s) => s.id === salon.id)
   const changed = await admin.send('/admin' + path, 'PATCH', {
+    billingRevision: latest.billingRevision,
     plan: 'base',
     months: 1,
     requestId: randomUUID(),
