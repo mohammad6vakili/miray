@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { CircleUserRound, LogOut, Shield } from 'lucide-react'
@@ -44,7 +45,7 @@ export default function Account() {
         <form noValidate onSubmit={submit} className={s.stack}>
           <label className={s.field}>
             نام و نام خانوادگی
-            <input
+            <Input
               {...fields.input('name')}
               placeholder="نام و نام خانوادگی‌تان را بنویسید"
               autoComplete="name"
@@ -62,7 +63,7 @@ export default function Account() {
           </label>
           <label className={s.field}>
             شماره موبایل
-            <input type="tel" dir="ltr" value={user.phone} readOnly />
+            <Input type="tel" dir="ltr" value={user.phone} readOnly />
             <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
           </label>
           {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}

@@ -1,5 +1,6 @@
 'use client'
 
+import { AddressInput, Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -115,7 +116,7 @@ export default function CreateSalon() {
       <form noValidate className={s.stack} onSubmit={submit}>
         <label className={s.field}>
           نام سالن
-          <input
+          <Input
             {...fields.input('name')}
             disabled={saving}
             required
@@ -131,14 +132,13 @@ export default function CreateSalon() {
         <div className={s.field}>
           <label htmlFor="salon-slug">آدرس اینترنتی سالن</label>
           <span className={s.suffix} dir="ltr" data-status={status}>
-            <input
+            <AddressInput
               {...slugInput}
               id="salon-slug"
               aria-invalid={invalid}
               aria-describedby={slugInput['aria-describedby'] ?? 'slug-feedback'}
               disabled={saving}
               required
-              dir="ltr"
               value={slug}
               onChange={(event) => {
                 const next = normalizeSlug(event.target.value)
@@ -151,7 +151,7 @@ export default function CreateSalon() {
               autoCapitalize="none"
               spellCheck={false}
               autoComplete="off"
-              placeholder="yas"
+              placeholder="نام به انگلیسی"
             />
             .getmiray.ir
           </span>

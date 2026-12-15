@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
-import { ApiError, plans, type Salon, type Session, type Plan } from '@/lib/api'
+import { ApiError, formatNumber, plans, type Salon, type Session, type Plan } from '@/lib/api'
 import { FieldError, toast } from '@/components/Controls'
 import s from './dashboard.module.css'
 
@@ -87,7 +87,7 @@ export function useValidation<K extends string>(rules: Record<K, (value: string)
   return { validate, input, message }
 }
 
-export const fa = (value: number) => value.toLocaleString('fa-IR')
+export const fa = formatNumber
 const formatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   year: 'numeric',
   month: 'long',

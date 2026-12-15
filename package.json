@@ -10,7 +10,7 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "start": "turbo start",
-    "test": "node --test apps/api/test/*.test.mjs",
+    "test": "node --test apps/api/test/*.test.mjs apps/web/test/*.test.mjs",
     "format": "prettier --write 'apps/**/*.{ts,tsx,css,mjs}' packages"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 export * from '../../../packages/contracts'
+export { englishDigits, formatNumber, persianDigits } from './numbers'
 
 export const toastEvent = 'miray:toast'
 export function toast(message: string) {
@@ -52,8 +53,3 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
   }
   return result as T
 }
-
-export function englishDigits(value: string) {
-  return value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15))
-}
-export const formatNumber = (n: number) => n.toLocaleString('fa-IR')

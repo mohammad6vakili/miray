@@ -1,5 +1,6 @@
 'use client'
 
+import { Input, Textarea } from '@/components/Inputs'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -17,7 +18,7 @@ import {
   Sunset,
 } from 'lucide-react'
 import Link from 'next/link'
-import { api, dismissToast, englishDigits } from '@/lib/api'
+import { api, dismissToast, englishDigits, persianDigits } from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
 import s from './ReachOut.module.css'
 
@@ -167,7 +168,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             <p>
               {consultation ? (
                 <>
-                  تیم میرای برای مشاوره با شمارهٔ <bdi dir="ltr">{phone}</bdi> تماس می‌گیرد.
+                  تیم میرای برای مشاوره با شمارهٔ <bdi dir="ltr">{persianDigits(phone)}</bdi> تماس می‌گیرد.
                 </>
               ) : (
                 'ممنون که برای ما نوشتید. تیم میرای پیام شما را بررسی می‌کند.'
@@ -188,7 +189,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
           <form className={s.form} onSubmit={submit} noValidate aria-busy={busy}>
             <div>
               <label htmlFor="name">نام و نام خانوادگی</label>
-              <input
+              <Input
                 id="name"
                 name="name"
                 maxLength={100}
@@ -203,14 +204,14 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             </div>
             <div>
               <label htmlFor="phone">شماره موبایل</label>
-              <input
+              <Input
                 name="phone"
                 id="phone"
                 type="tel"
                 dir="ltr"
                 autoComplete="tel"
                 maxLength={24}
-                placeholder="0912 000 0000"
+                placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
                 required
                 readOnly={busy}
                 value={phone}
@@ -225,7 +226,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
                   <label htmlFor="salonName">
                     نام سالن <small>(اختیاری)</small>
                   </label>
-                  <input
+                  <Input
                     id="salonName"
                     name="salonName"
                     maxLength={100}
@@ -262,7 +263,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
             ) : (
               <div>
                 <label htmlFor="message">پیام شما</label>
-                <textarea
+                <Textarea
                   id="message"
                   name="message"
                   rows={5}

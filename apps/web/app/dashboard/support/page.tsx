@@ -1,5 +1,6 @@
 'use client'
 
+import { Textarea } from '@/components/Inputs'
 import { useState, type FormEvent } from 'react'
 import { Headset, RefreshCw, Send } from 'lucide-react'
 import { api, type Ticket } from '@/lib/api'
@@ -43,7 +44,7 @@ export default function Support() {
         <form noValidate className={s.panel + ' ' + s.stack} onSubmit={submit}>
           <label className={s.field}>
             پیام شما
-            <textarea
+            <Textarea
               {...fields.input('message')}
               value={message}
               required

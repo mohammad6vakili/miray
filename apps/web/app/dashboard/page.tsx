@@ -1,9 +1,10 @@
 'use client'
 
+import { Input, Textarea } from '@/components/Inputs'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronLeft, Crown, Globe2, Headset, PencilLine, Plus, Store } from 'lucide-react'
-import { api, englishDigits, type Salon } from '@/lib/api'
+import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import {
   date,
@@ -34,6 +35,7 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
     event.preventDefault()
     if (busy || !edit.validate(event.currentTarget)) return
     const fields = Object.fromEntries(new FormData(event.currentTarget))
+    fields.phone = englishDigits(String(fields.phone))
     setBusy(true)
     try {
       saveSalon(await api<Salon>('/salons/' + salon.id, 'PATCH', fields))
@@ -48,7 +50,7 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
       <form noValidate onSubmit={submit} className={s.stack}>
         <label className={s.field}>
           نام سالن
-          <input
+          <Input
             required
             disabled={busy}
             {...edit.input('name')}
@@ -60,7 +62,7 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
         </label>
         <label className={s.field}>
           تلفن سالن
-          <input
+          <Input
             {...edit.input('phone')}
             disabled={busy}
             type="tel"
@@ -68,13 +70,13 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
             maxLength={30}
             dir="ltr"
             defaultValue={salon.phone}
-            placeholder="02188776655"
+            placeholder="۰۲۱۸۸۷۷۶۶۵۵"
           />
           {edit.message('phone')}
         </label>
         <label className={s.field}>
           شهر
-          <input
+          <Input
             name="city"
             disabled={busy}
             autoComplete="address-level2"
@@ -84,7 +86,7 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
         </label>
         <label className={s.field}>
           نشانی
-          <textarea
+          <Textarea
             name="address"
             disabled={busy}
             autoComplete="street-address"
@@ -160,9 +162,7 @@ export default function Overview() {
               </div>
               <div>
                 <dt>تلفن</dt>
-                <dd>
-                  <bdi>{salon.phone || 'ثبت نشده'}</bdi>
-                </dd>
+                <dd>{salon.phone ? <bdi dir="ltr">{persianDigits(salon.phone)}</bdi> : 'ثبت نشده'}</dd>
               </div>
               <div>
                 <dt>شهر</dt>

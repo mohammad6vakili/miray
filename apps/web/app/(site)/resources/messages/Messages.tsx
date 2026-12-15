@@ -1,5 +1,6 @@
 'use client'
 
+import { Input } from '@/components/Inputs'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarClock, CalendarPlus, Check, Copy, HeartHandshake } from 'lucide-react'
 import common from '../Resource.module.css'
@@ -116,7 +117,7 @@ export function Messages() {
       <div className={s.fields}>
         <label>
           نام سالن
-          <input
+          <Input
             autoComplete="off"
             maxLength={70}
             value={salon}
@@ -126,7 +127,7 @@ export function Messages() {
         </label>
         <label>
           نام مشتری
-          <input
+          <Input
             autoComplete="off"
             maxLength={40}
             value={client}
@@ -137,7 +138,7 @@ export function Messages() {
         {topic.field && (
           <label>
             {topic.field}
-            <input
+            <Input
               autoComplete="off"
               maxLength={70}
               value={when}

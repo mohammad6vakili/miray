@@ -10,7 +10,7 @@ import {
   Users,
   PhoneCall,
 } from 'lucide-react'
-import { plans, type AdminData, type Salon, type User } from '@/lib/api'
+import { persianDigits, plans, type AdminData, type Salon, type User } from '@/lib/api'
 import { Badge, Table, Toolbar, date, normalize, number, type Row } from './ui'
 import styles from './admin.module.css'
 
@@ -37,7 +37,7 @@ export function salonStatus(salon: Salon) {
 
 export const domains = { pending: 'در انتظار بررسی', active: 'تأیید شده', rejected: 'رد شده' }
 export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرای' : 'کاربر')
-export const mobile = (phone: string) => <bdi dir="ltr">{phone}</bdi>
+export const mobile = (phone: string) => <bdi dir="ltr">{persianDigits(phone)}</bdi>
 
 function SalonName({ salon }: { salon: Salon }) {
   return (

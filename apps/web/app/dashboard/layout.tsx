@@ -17,7 +17,7 @@ import {
   Store,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
-import { api, type Session, type Salon } from '@/lib/api'
+import { api, persianDigits, type Session, type Salon } from '@/lib/api'
 import { Dashboard, Dialog, errorMessage, handleFailure, Loading, Notice } from './shared'
 import s from './dashboard.module.css'
 
@@ -144,7 +144,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className={s.grow}>
         <strong className={s.truncate}>{user.name || 'حساب من'}</strong>
         <span className={s.subtle}>
-          <bdi>{user.phone}</bdi>
+          <bdi dir="ltr">{persianDigits(user.phone)}</bdi>
         </span>
       </div>
     </Link>

@@ -1,3 +1,4 @@
+import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Phone } from 'lucide-react'
 import { plans, type AdminData, type Plan } from '@/lib/api'
@@ -35,7 +36,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     return (
       <label>
         {label}
-        <textarea
+        <Textarea
           ref={field}
           rows={rows}
           required

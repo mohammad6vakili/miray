@@ -1,9 +1,10 @@
 'use client'
 
+import { AddressInput } from '@/components/Inputs'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, Globe2, Link2, RefreshCw } from 'lucide-react'
-import { api, type Salon } from '@/lib/api'
+import { api, englishDigits, type Salon } from '@/lib/api'
 import {
   Dialog,
   domainLabel,
@@ -33,7 +34,7 @@ function CopyAddress({ value }: { value: string }) {
   return (
     <>
       <div className={s.copy}>
-        <input dir="ltr" aria-label="آدرس سالن" ref={input} value={value} readOnly />
+        <AddressInput aria-label="آدرس سالن" ref={input} value={value} readOnly />
         <button type="button" className={s.secondary} onClick={copy} aria-live="polite">
           {copied ? (
             <>
@@ -57,7 +58,7 @@ function CopyAddress({ value }: { value: string }) {
 }
 
 function checkDomain(value: string) {
-  const host = value
+  const host = englishDigits(value)
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
@@ -189,17 +190,16 @@ export default function Domain() {
               </p>
               <label className={s.field}>
                 آدرس دامنه
-                <input
+                <AddressInput
                   {...fields.input('domain')}
                   required
-                  dir="ltr"
-                  placeholder="example.com"
+                  placeholder="دامنه به انگلیسی"
                   autoCapitalize="none"
                   spellCheck={false}
                   maxLength={253}
                   value={domain}
                   disabled={busy}
-                  onChange={(event) => setDomain(event.target.value)}
+                  onChange={(event) => setDomain(englishDigits(event.target.value))}
                 />
                 {fields.message('domain')}
               </label>

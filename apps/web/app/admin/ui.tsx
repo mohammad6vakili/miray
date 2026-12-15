@@ -1,3 +1,4 @@
+import { Input } from '@/components/Inputs'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Check, CircleAlert, Inbox, Search, X } from 'lucide-react'
 import { englishDigits, formatNumber } from '@/lib/api'
@@ -149,7 +150,7 @@ export function Toolbar({
     <div className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={18} />
-        <input
+        <Input
           ref={searchField}
           type="search"
           aria-label={placeholder}

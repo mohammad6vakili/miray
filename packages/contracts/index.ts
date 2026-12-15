@@ -1,3 +1,4 @@
+/** Each plan's price is the monthly fee in whole tomans. */
 export const plans = [
   { id: 'base', name: 'پایه', price: 1990000, providers: 5, branches: 1 },
   { id: 'pro', name: 'حرفه‌ای', price: 3990000, providers: 20, branches: 3 },
@@ -26,6 +27,7 @@ export type Payment = {
   id: string
   salonId: string
   plan: Plan
+  /** Total for the entire subscription period, stored and returned in whole tomans. */
   amount: number
   months: number
   createdAt: string

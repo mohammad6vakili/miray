@@ -48,18 +48,11 @@ export class Subscriptions {
         }
         if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
 
+        const amountToman = source === 'admin' ? 0 : plan.price * months
         await query(
           `INSERT INTO payments(salon_id,actor_id,request_id,plan,months,amount,source)
                    VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-          [
-            salonId,
-            actorId,
-            requestId,
-            plan.id,
-            months,
-            source === 'admin' ? 0 : plan.price * months,
-            source,
-          ],
+          [salonId, actorId, requestId, plan.id, months, amountToman, source],
         )
 
         // Retain the remaining value of an active plan on an immediate switch.

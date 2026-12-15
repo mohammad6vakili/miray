@@ -1,9 +1,10 @@
 'use client'
 
+import { Input } from '@/components/Inputs'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ClipboardEvent } from 'react'
 import { ArrowLeft, ChevronRight, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
-import { api, ApiError, englishDigits, formatNumber, plans, type Session } from '@/lib/api'
+import { api, ApiError, englishDigits, persianDigits, formatNumber, plans, type Session } from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
 import s from './SignIn.module.css'
@@ -145,7 +146,7 @@ export function SignIn({ register = false }: { register?: boolean }) {
         <h1>{verify ? 'کد تأیید را وارد کنید' : register ? 'ساخت حساب میرای' : 'ورود به میرای'}</h1>
         {verify ? (
           <div className={s.number}>
-            <bdi dir="ltr">{phone}</bdi>
+            <bdi dir="ltr">{persianDigits(phone)}</bdi>
             <button
               type="button"
               className={s.edit}
@@ -171,7 +172,7 @@ export function SignIn({ register = false }: { register?: boolean }) {
           {verify ? (
             <div className={s.code} dir="ltr" role="group" aria-label="کد تأیید چهاررقمی">
               {digits.map((digit, index) => (
-                <input
+                <Input
                   key={index}
                   ref={(node) => {
                     boxes.current[index] = node
@@ -201,7 +202,7 @@ export function SignIn({ register = false }: { register?: boolean }) {
               <label htmlFor="mobile">شماره موبایل</label>
               <div className={s.phone}>
                 <Smartphone size={20} aria-hidden />
-                <input
+                <Input
                   ref={mobile}
                   id="mobile"
                   name="phone"
@@ -209,7 +210,7 @@ export function SignIn({ register = false }: { register?: boolean }) {
                   dir="ltr"
                   autoFocus
                   autoComplete="tel"
-                  placeholder="0912 000 0000"
+                  placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
                   required
                   maxLength={24}
                   readOnly={busy}
