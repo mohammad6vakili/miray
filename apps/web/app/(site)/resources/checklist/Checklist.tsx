@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Check, CircleCheckBig, Moon, Printer, RotateCcw, Sun, Sunrise, Undo2 } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { formatNumber } from '@/lib/api'
 import common from '../Resource.module.css'
 import s from './Checklist.module.css'
@@ -44,6 +45,7 @@ const tasks = stages.flatMap((stage) => stage.tasks)
 
 export function Checklist() {
   const [checked, setChecked] = useState<string[]>([])
+  const [resetting, setResetting] = useState(false)
   const [previous, setPrevious] = useState<string[]>([])
   const [persistent, setPersistent] = useState<boolean>()
 
@@ -96,7 +98,7 @@ export function Checklist() {
             type="button"
             className={s.reset}
             disabled={!checked.length && !previous.length}
-            onClick={() => (previous.length ? save(previous) : save([], checked))}
+            onClick={() => (previous.length ? save(previous) : setResetting(true))}
           >
             {previous.length ? (
               <>
@@ -113,6 +115,22 @@ export function Checklist() {
           </button>
         </div>
       </div>
+      {resetting && (
+        <ConfirmDialog
+          title="شروع روز جدید"
+          description={
+            <>علامت {formatNumber(checked.length)} کار انجام‌شده پاک می‌شود. فهرست کارها باقی می‌ماند.</>
+          }
+          icon={RotateCcw}
+          confirmLabel="پاک کردن علامت‌ها"
+          danger
+          onCancel={() => setResetting(false)}
+          onConfirm={() => {
+            save([], checked)
+            setResetting(false)
+          }}
+        />
+      )}
       <div className={s.stages}>
         {stages.map(({ title, icon: Icon, tasks: items }) => (
           <section className={s.stage} key={title}>

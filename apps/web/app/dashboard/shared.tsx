@@ -1,17 +1,9 @@
 'use client'
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from 'react'
+import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
 import { ApiError, formatNumber, plans, type Salon, type Session, type Plan } from '@/lib/api'
+import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
 import s from './dashboard.module.css'
 
@@ -20,8 +12,6 @@ type DashboardContext = Session & {
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
   refresh: () => Promise<void>
-  logout: () => Promise<void>
-  loggingOut: boolean
 }
 export const Dashboard = createContext<DashboardContext | null>(null)
 export function useDashboard() {
@@ -161,39 +151,9 @@ export function Dialog({
   close: () => void
   busy?: boolean
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    const old = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      node.close()
-      document.body.style.overflow = old
-    }
-  }, [])
   return (
-    <dialog
-      ref={dialog}
-      className={s.dialog}
-      aria-labelledby={titleId}
-      onClick={(event) => {
-        if (busy || event.target !== event.currentTarget) return
-        const box = event.currentTarget.getBoundingClientRect()
-        if (
-          event.clientX < box.left ||
-          event.clientX > box.right ||
-          event.clientY < box.top ||
-          event.clientY > box.bottom
-        )
-          close()
-      }}
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) close()
-      }}
-    >
+    <Modal className={s.dialog} titleId={titleId} busy={busy} onClose={close}>
       <div className={s.between}>
         <h2 id={titleId}>{title}</h2>
         <button type="button" className={s.close} onClick={close} aria-label="بستن" disabled={busy}>
@@ -201,6 +161,6 @@ export function Dialog({
         </button>
       </div>
       {children}
-    </dialog>
+    </Modal>
   )
 }

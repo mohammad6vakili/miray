@@ -42,10 +42,12 @@ function Checkout({
   const [months, setMonths] = useState(1)
   const [busy, setBusy] = useState(false)
   const request = useRef('')
+  const submitting = useRef(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy) return
+    if (submitting.current) return
+    submitting.current = true
     setBusy(true)
     try {
       request.current ||= crypto.randomUUID()
@@ -57,6 +59,7 @@ function Checkout({
       success(result)
     } catch (err) {
       handleFailure(err)
+      submitting.current = false
       setBusy(false)
     }
   }

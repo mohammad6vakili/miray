@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   api,
   ApiError,
@@ -39,6 +40,7 @@ export default function CreateSalon() {
   const [slug, setSlug] = useState('')
   const [check, setCheck] = useState<{ slug: string; status: AddressStatus }>()
   const [retry, setRetry] = useState(0)
+  const [reviewing, setReviewing] = useState(false)
   const [saving, setSaving] = useState(false)
   const fields = useValidation({
     name: (value) => validation.required(value, 'نام سالن', 2),
@@ -86,9 +88,14 @@ export default function CreateSalon() {
     }
   }, [slug, retry])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving || !fields.validate(event.currentTarget) || status !== 'available') return
+    setReviewing(true)
+  }
+
+  async function createSalon() {
+    if (saving || status !== 'available') return
     setSaving(true)
     try {
       const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug })
@@ -96,7 +103,10 @@ export default function CreateSalon() {
       router.replace(plan ? '/dashboard/subscription?plan=' + plan.id : '/dashboard')
     } catch (err) {
       // The address may have been claimed after the successful check.
-      if (err instanceof ApiError && err.status === 409) setCheck({ slug, status: 'taken' })
+      if (err instanceof ApiError && err.status === 409) {
+        setReviewing(false)
+        setCheck({ slug, status: 'taken' })
+      }
       handleFailure(err)
       setSaving(false)
     }
@@ -184,6 +194,20 @@ export default function CreateSalon() {
           {saving ? 'در حال ساخت سالن…' : 'ساخت سالن'} <ArrowLeft size={18} />
         </button>
       </form>
+      {reviewing && (
+        <ConfirmDialog
+          title="ساخت سالن"
+          icon={Store}
+          description={
+            <>سالن «{name.trim()}» با آدرس زیر ساخته می‌شود. بعد از ثبت، امکان تغییر این آدرس را ندارید.</>
+          }
+          preview={<bdi dir="ltr">{slug}.getmiray.ir</bdi>}
+          confirmLabel="ساخت سالن"
+          onCancel={() => setReviewing(false)}
+          onConfirm={createSalon}
+          busy={saving}
+        />
+      )}
       {salon && (
         <Link className={s.textAction} href="/dashboard">
           <ChevronRight size={17} /> بازگشت به سالن فعلی

@@ -58,6 +58,11 @@ export function ToastHost() {
   // A native modal is above the entire document, including fixed elements.
   // Keep the alert in its focus scope and place it on the browser's top layer.
   useLayoutEffect(() => {
+    // An error can also close the dialog in the same render, e.g. when a salon address is taken.
+    if (alert && !alert.target.isConnected) {
+      setAlert({ ...alert, target: document.querySelector('dialog[open]') || document.body })
+      return
+    }
     const node = notice.current
     if (node?.isConnected && node.showPopover && !node.matches(':popover-open')) node.showPopover()
   }, [alert])

@@ -1,11 +1,17 @@
 import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, Phone } from 'lucide-react'
+import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Send, Undo2 } from 'lucide-react'
 import { plans, type AdminData, type Plan } from '@/lib/api'
+import { ConfirmDialog, type Confirmation } from '@/components/ConfirmDialog'
 import { FieldError, Select, validation } from '@/components/Controls'
 import { domains, mobile, planName, salonStatus, status, userRole, type Detail } from './Records'
 import { Alert, date, Details, Dialog, number } from './ui'
 import styles from './admin.module.css'
+
+type PendingChange = Omit<Confirmation, 'onConfirm'> & {
+  changes: object
+  success: string
+}
 
 type Props = {
   busy: boolean
@@ -22,10 +28,24 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   const [months, setMonths] = useState(1)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
-  const [step, setStep] = useState<'grant' | 'suspend' | 'approve' | 'reject' | 'guide' | null>(null)
+  const [step, setStep] = useState<'reject' | 'guide' | null>(null)
+  const [pending, ask] = useState<PendingChange>()
   const grant = useRef<{ plan: Plan; months: number; requestId: string } | null>(null)
 
   const field = useRef<HTMLTextAreaElement>(null)
+  if (pending) {
+    const { changes, success, ...prompt } = pending
+    const resource = type === 'consultations' ? 'demos' : type === 'tickets' ? 'tickets' : 'salons'
+    return (
+      <ConfirmDialog
+        {...prompt}
+        busy={busy}
+        onCancel={() => ask(undefined)}
+        onConfirm={() => update(resource + '/' + id, changes, success)}
+      />
+    )
+  }
+
   function validNote(label: string) {
     const problem = validation.required(text, label)
     setError(problem)
@@ -55,7 +75,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     )
   }
 
-  function confirm(label: string, callback: () => void, destructive = false) {
+  function noteActions(label: string, callback: () => void, destructive = false) {
     return (
       <div className={styles.buttons}>
         <button
@@ -109,11 +129,30 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   if (type === 'salons' && salon) {
     const suspended = salon.suspended
     const toggle = suspended ? 'رفع تعلیق' : 'تعلیق سالن'
-    function grantPlan() {
+    const grantPlan = () => {
       if (!grant.current || grant.current.plan !== plan || grant.current.months !== months) {
         grant.current = { plan, months, requestId: crypto.randomUUID() }
       }
-      void update('salons/' + id, grant.current, 'اشتراک سالن به‌روزرسانی شد.')
+      ask({
+        title: 'ثبت اشتراک',
+        icon: Crown,
+        description: (
+          <>
+            اشتراک <b>{planName(plan)}</b> به مدت <b>{number(months)} ماه</b> برای «{salon.name}» بدون دریافت
+            وجه ثبت می‌شود.{' '}
+            {status(salon) === 'فعال' &&
+              (salon.plan === plan
+                ? 'مدت جدید به اعتبار فعلی اضافه می‌شود.'
+                : 'پلن همین حالا تغییر می‌کند و اعتبار باقی‌مانده با نرخ پلن جدید محاسبه می‌شود.')}
+            {plan === 'base' &&
+              salon.domainStatus === 'active' &&
+              ' با پلن پایه، دامنهٔ اختصاصی غیرفعال می‌شود.'}
+          </>
+        ),
+        confirmLabel: 'ثبت اشتراک',
+        changes: grant.current,
+        success: 'اشتراک سالن به‌روزرسانی شد.',
+      })
     }
     return show(
       salon.name,
@@ -144,84 +183,67 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['پایان اشتراک', date(salon.expiresAt)],
           ]}
         />
-        {step === 'suspend' ? (
+        {!suspended && (
           <>
-            <p>
-              {suspended
-                ? 'تعلیق این سالن برداشته شود؟'
-                : 'با تعلیق این سالن امکان استفاده از اشتراک متوقف می‌شود. ادامه می‌دهید؟'}
-            </p>
-            {confirm(
-              toggle,
-              () =>
-                update(
-                  'salons/' + id,
-                  { suspended: !suspended },
-                  suspended ? 'تعلیق سالن برداشته شد.' : 'سالن تعلیق شد.',
-                ),
-              !suspended,
-            )}
-          </>
-        ) : step === 'grant' ? (
-          <>
-            <p>
-              اشتراک <b>{planName(plan)}</b> به مدت <b>{number(months)} ماه</b> برای {salon.name} بدون دریافت
-              وجه ثبت شود؟
-            </p>
-            {status(salon) === 'فعال' && (
-              <p className={styles.hint}>
-                {salon.plan === plan
-                  ? 'مدت جدید به اعتبار فعلی افزوده می‌شود.'
-                  : 'پلن از همین حالا تغییر می‌کند. مدت باقی‌مانده با توجه به نسبت قیمت دو پلن محاسبه می‌شود.'}
-              </p>
-            )}
-            {confirm('تأیید و ثبت اشتراک', grantPlan)}
-          </>
-        ) : (
-          <>
-            {!suspended && (
-              <>
-                <h3>ثبت اشتراک توسط مدیر</h3>
-                <div className={styles.fields}>
-                  <div>
-                    پلن
-                    <Select
-                      label="پلن"
-                      value={plan}
-                      onChange={(v) => setPlan(v as Plan)}
-                      options={plans.map((p) => ({ value: p.id, label: p.name }))}
-                      disabled={busy}
-                    />
-                  </div>
-                  <div>
-                    مدت
-                    <Select
-                      label="مدت"
-                      value={String(months)}
-                      onChange={(v) => setMonths(Number(v))}
-                      options={[1, 3, 6, 12].map((m) => ({ value: String(m), label: number(m) + ' ماه' }))}
-                      disabled={busy}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-            <div className={styles.buttons}>
-              {!suspended && (
-                <button className={styles.primary} disabled={busy} onClick={() => setStep('grant')}>
-                  ثبت اشتراک
-                </button>
-              )}
-              <button
-                className={suspended ? styles.primary : styles.warn}
-                disabled={busy}
-                onClick={() => setStep('suspend')}
-              >
-                {toggle}
-              </button>
+            <h3>ثبت اشتراک توسط مدیر</h3>
+            <div className={styles.fields}>
+              <div>
+                پلن
+                <Select
+                  label="پلن"
+                  value={plan}
+                  onChange={(v) => setPlan(v as Plan)}
+                  options={plans.map((p) => ({ value: p.id, label: p.name }))}
+                  disabled={busy}
+                />
+              </div>
+              <div>
+                مدت
+                <Select
+                  label="مدت"
+                  value={String(months)}
+                  onChange={(v) => setMonths(Number(v))}
+                  options={[1, 3, 6, 12].map((m) => ({ value: String(m), label: number(m) + ' ماه' }))}
+                  disabled={busy}
+                />
+              </div>
             </div>
           </>
         )}
+        <div className={styles.buttons}>
+          {!suspended && (
+            <button className={styles.primary} disabled={busy} onClick={grantPlan}>
+              ثبت اشتراک
+            </button>
+          )}
+          <button
+            className={suspended ? styles.primary : styles.warn}
+            disabled={busy}
+            onClick={() =>
+              ask({
+                title: toggle,
+                icon: suspended ? Play : Pause,
+                danger: !suspended,
+                description: suspended ? (
+                  <>
+                    محدودیت دسترسی سالن «{salon.name}» برداشته می‌شود. اگر اشتراک اعتبار داشته باشد، سالن
+                    دوباره می‌تواند از آن استفاده کند.
+                  </>
+                ) : (
+                  <>
+                    سالن «{salon.name}» تا زمان رفع تعلیق نمی‌تواند از اشتراکش استفاده کند. زمان اشتراک همچنان
+                    می‌گذرد.
+                  </>
+                ),
+                confirmLabel: toggle,
+                changes: { suspended: !suspended },
+                success: suspended ? 'تعلیق سالن برداشته شد.' : 'سالن تعلیق شد.',
+              })
+            }
+          >
+            {toggle}
+          </button>
+        </div>
       </>,
     )
   }
@@ -298,7 +320,20 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             <button
               className={styles.primary}
               disabled={busy}
-              onClick={() => update('demos/' + id, { done: !d.done }, 'وضعیت پیگیری به‌روزرسانی شد.')}
+              onClick={() =>
+                ask({
+                  title: d.done ? 'بازگشت به صف پیگیری' : 'پایان پیگیری',
+                  icon: d.done ? Undo2 : CircleCheck,
+                  description: d.done ? (
+                    <>درخواست مشاورهٔ «{d.name}» دوباره در صف پیگیری قرار می‌گیرد.</>
+                  ) : (
+                    <>درخواست مشاورهٔ «{d.name}» به‌عنوان پیگیری‌شده ثبت و از صف پیگیری خارج می‌شود.</>
+                  ),
+                  confirmLabel: d.done ? 'بازگرداندن به صف' : 'ثبت پیگیری',
+                  changes: { done: !d.done },
+                  success: 'وضعیت پیگیری به‌روزرسانی شد.',
+                })
+              }
             >
               {d.done ? 'بازگشت به صف پیگیری' : 'پیگیری شد'}
             </button>
@@ -309,17 +344,32 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
 
   if (type === 'domains' && salon?.domain && salon.domainStatus) {
     const eligible = status(salon) === 'فعال' && salon.plan !== 'base'
-    function review(approve: boolean) {
-      if (!approve && !validNote('دلیل رد درخواست')) return
-      void update(
-        'salons/' + id,
-        {
-          domainStatus: approve ? 'active' : 'rejected',
-          domain: salon?.domain,
+    const address = <bdi dir="ltr">{salon.domain}</bdi>
+    const reviewNote = (reject: boolean) => {
+      if (!validNote(reject ? 'دلیل رد درخواست' : 'راهنمای اتصال')) return
+      ask({
+        title: reject ? 'رد درخواست دامنه' : 'ثبت راهنمای اتصال',
+        icon: reject ? undefined : Globe,
+        danger: reject,
+        description: reject ? (
+          <>
+            درخواست اتصال {address} رد می‌شود. مالک «{salon.name}» دلیل زیر را می‌بیند.
+          </>
+        ) : (
+          <>
+            راهنمای اتصال {address} در پنل «{salon.name}» نمایش داده می‌شود. دامنه همچنان در انتظار تأیید
+            می‌ماند.
+          </>
+        ),
+        preview: text.trim(),
+        confirmLabel: reject ? 'رد درخواست' : 'ثبت راهنما',
+        changes: {
+          domainStatus: reject ? 'rejected' : 'pending',
+          domain: salon.domain,
           domainNote: text.trim(),
         },
-        approve ? 'دامنه تأیید شد.' : 'درخواست دامنه رد شد.',
-      )
+        success: reject ? 'درخواست دامنه رد شد.' : 'راهنمای اتصال در پنل سالن ثبت شد.',
+      })
     }
     return show(
       'بررسی دامنه',
@@ -349,27 +399,12 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             <p className={styles.hint}>
               راهنما در پنل مالک نمایش داده می‌شود. تا تأیید شما دامنه در حال بررسی می‌ماند.
             </p>
-            {confirm('ثبت راهنما', () => {
-              if (!validNote('راهنمای اتصال')) return
-              void update(
-                'salons/' + id,
-                { domain: salon.domain, domainStatus: 'pending', domainNote: text.trim() },
-                'راهنمای اتصال در پنل سالن ثبت شد.',
-              )
-            })}
-          </>
-        ) : step === 'approve' ? (
-          <>
-            <p>
-              مالکیت دامنه، تنظیمات DNS و گواهی امنیتی را بررسی کرده‌اید؟ بعد از تأیید، دامنه برای سالن فعال
-              نمایش داده می‌شود.
-            </p>
-            {confirm('بررسی کردم، تأیید دامنه', () => review(true))}
+            {noteActions('ثبت راهنما', () => reviewNote(false))}
           </>
         ) : step === 'reject' ? (
           <>
             {note('دلیل رد درخواست برای مالک سالن', 500)}
-            {confirm('ثبت رد درخواست', () => review(false), true)}
+            {noteActions('ثبت رد درخواست', () => reviewNote(true), true)}
           </>
         ) : (
           <>
@@ -389,10 +424,21 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               <button
                 className={styles.primary}
                 disabled={busy}
-                onClick={() => {
-                  setText('')
-                  setStep('approve')
-                }}
+                onClick={() =>
+                  ask({
+                    title: 'تأیید دامنه',
+                    icon: Globe,
+                    description: (
+                      <>
+                        با تأیید شما، {address} برای «{salon.name}» فعال می‌شود. مالکیت دامنه، تنظیمات DNS و
+                        گواهی امنیتی را بررسی کرده‌اید؟
+                      </>
+                    ),
+                    confirmLabel: 'تأیید و فعال‌سازی',
+                    changes: { domainStatus: 'active', domain: salon.domain, domainNote: '' },
+                    success: 'دامنه تأیید شد.',
+                  })
+                }
               >
                 تأیید دامنه
               </button>
@@ -451,11 +497,23 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
                 disabled={busy}
                 onClick={() => {
                   if (!validNote(ticket.salonId ? 'پاسخ' : 'یادداشت پیگیری')) return
-                  void update(
-                    'tickets/' + id,
-                    { reply: text.trim() },
-                    ticket.salonId ? 'پاسخ برای سالن ثبت شد.' : 'نتیجه پیگیری ثبت شد.',
-                  )
+                  ask({
+                    title: ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجهٔ پیگیری',
+                    icon: ticket.salonId ? Send : CircleCheck,
+                    description: ticket.salonId ? (
+                      <>
+                        این پاسخ در پنل «
+                        {data.salons.find((item) => item.id === ticket.salonId)?.name || ticket.name}» نمایش
+                        داده می‌شود. بعد از ارسال امکان ویرایش آن را ندارید.
+                      </>
+                    ) : (
+                      <>این یادداشت برای پیام «{ticket.name}» ثبت می‌شود. فقط مدیران میرای آن را می‌بینند.</>
+                    ),
+                    preview: text.trim(),
+                    confirmLabel: ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجه',
+                    changes: { reply: text.trim() },
+                    success: ticket.salonId ? 'پاسخ برای سالن ثبت شد.' : 'نتیجه پیگیری ثبت شد.',
+                  })
                 }}
               >
                 {ticket.salonId ? 'ارسال پاسخ' : 'ثبت نتیجه'}

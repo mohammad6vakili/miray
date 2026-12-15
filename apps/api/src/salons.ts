@@ -119,14 +119,21 @@ export class SalonsController {
   }
 
   @Delete(':id/domain')
-  async removeDomain(@Req() req: Request, @Param('id') salonId: string) {
-    const { user } = await this.access.own(req, salonId)
+  async removeDomain(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    const { user, salon } = await this.access.own(req, salonId)
+    if (salon.suspended) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
+    // A pending request may have been approved or replaced while the owner was reviewing it.
+    const expected =
+      'domain' in data || 'domainStatus' in data
+        ? { domain: domain(data.domain), domainStatus: field(data.domainStatus, 'وضعیت دامنه', 16) }
+        : salon
     const [updated] = await this.db.scoped({ ownerId: user.id, salonId })<Salon>(
       `UPDATE salons SET domain=NULL,domain_status=NULL,domain_note=''
-       WHERE id=$1 AND owner_id=$2 AND NOT suspended RETURNING ${salonColumns}`,
-      [salonId, user.id],
+       WHERE id=$1 AND owner_id=$2 AND NOT suspended
+       AND domain IS NOT DISTINCT FROM $3 AND domain_status IS NOT DISTINCT FROM $4 RETURNING ${salonColumns}`,
+      [salonId, user.id, expected.domain, expected.domainStatus],
     )
-    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با پشتیبانی تماس بگیرید.')
+    if (!updated) throw new ConflictException('دامنه یا وضعیت آن تغییر کرده است. دوباره بررسی کنید.')
     return updated
   }
 

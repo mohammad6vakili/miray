@@ -1,12 +1,12 @@
 'use client'
 
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { AddressInput } from '@/components/Inputs'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
-import { Check, Copy, Globe2, Link2, RefreshCw } from 'lucide-react'
-import { api, englishDigits, type Salon } from '@/lib/api'
+import { Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
+import { api, ApiError, englishDigits, type Salon } from '@/lib/api'
 import {
-  Dialog,
   domainLabel,
   handleFailure,
   useValidation,
@@ -57,12 +57,16 @@ function CopyAddress({ value }: { value: string }) {
   )
 }
 
-function checkDomain(value: string) {
-  const host = englishDigits(value)
+function domainName(value: string) {
+  return englishDigits(value)
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/\/$/, '')
+}
+
+function checkDomain(value: string) {
+  const host = domainName(value)
   if (!host) return 'آدرس دامنه را وارد کنید.'
   const labels = host.split('.')
   if (
@@ -77,11 +81,15 @@ function checkDomain(value: string) {
   return ''
 }
 
+type DomainAction =
+  | { kind: 'request'; domain: string }
+  | { kind: 'remove'; domain: string; domainStatus: Salon['domainStatus'] }
+
 export default function Domain() {
   const { salon, saveSalon, refresh } = useDashboard()
   const [domain, setDomain] = useState('')
   const [refreshing, setRefreshing] = useState(false)
-  const [removing, setRemoving] = useState(false)
+  const [action, setAction] = useState<DomainAction>()
   const [busy, setBusy] = useState(false)
   const fields = useValidation({ domain: checkDomain })
   const [success, setSuccess] = useState('')
@@ -89,7 +97,8 @@ export default function Domain() {
   const allowed = isActive(salon) && salon.plan !== 'base'
   const connected = salon.domainStatus === 'active' && allowed
   const path = '/salons/' + salon.id + '/domain'
-  const removeLabel = salon.domainStatus === 'pending' ? 'لغو درخواست' : 'حذف دامنه'
+  const pending = (action?.kind === 'remove' ? action.domainStatus : salon.domainStatus) === 'pending'
+  const removeLabel = pending ? 'لغو درخواست' : 'حذف دامنه'
 
   async function checkStatus() {
     setRefreshing(true)
@@ -103,23 +112,36 @@ export default function Domain() {
     }
   }
 
-  async function update(event: FormEvent<HTMLFormElement>) {
+  function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || (!removing && !fields.validate(event.currentTarget))) return
+    if (!busy && fields.validate(event.currentTarget))
+      setAction({ kind: 'request', domain: domainName(domain) })
+  }
+
+  async function update() {
+    if (busy || !action) return
+    const { kind, ...details } = action
+    const removing = kind === 'remove'
     setSuccess('')
     setBusy(true)
     try {
-      const next = await api<Salon>(
-        path,
-        removing ? 'DELETE' : 'POST',
-        removing ? undefined : { domain: domain.trim() },
-      )
+      const next = await api<Salon>(path, removing ? 'DELETE' : 'POST', details)
       saveSalon(next)
       setDomain('')
-      setSuccess(removing ? 'دامنه از این سالن حذف شد.' : 'درخواست شما برای بررسی ثبت شد.')
-      setRemoving(false)
+      setSuccess(
+        removing
+          ? pending
+            ? 'درخواست اتصال لغو شد.'
+            : 'دامنه از این سالن حذف شد.'
+          : 'درخواست شما برای بررسی ثبت شد.',
+      )
+      setAction(undefined)
     } catch (err) {
       handleFailure(err)
+      if (removing && err instanceof ApiError && err.status === 409) {
+        setAction(undefined)
+        await checkStatus()
+      }
     } finally {
       setBusy(false)
     }
@@ -183,7 +205,7 @@ export default function Domain() {
             </div>
           )}
           {allowed && (!salon.domain || salon.domainStatus === 'rejected') && (
-            <form noValidate onSubmit={update} className={s.stack}>
+            <form noValidate onSubmit={review} className={s.stack}>
               <p>
                 اگر قبلاً دامنه خریده‌اید، آدرس آن را ثبت کنید. تیم میرای پس از بررسی، راهنمای تنظیم نام‌سرورها
                 (NS) را در اختیارتان می‌گذارد.
@@ -217,8 +239,10 @@ export default function Domain() {
               </Link>
               <button
                 className={s.danger}
+                disabled={busy || refreshing}
                 onClick={() => {
-                  setRemoving(true)
+                  if (salon.domain)
+                    setAction({ kind: 'remove', domain: salon.domain, domainStatus: salon.domainStatus })
                 }}
               >
                 {removeLabel}
@@ -227,27 +251,40 @@ export default function Domain() {
           )}
         </section>
       </div>
-      {removing && (
-        <Dialog title={removeLabel} close={() => setRemoving(false)} busy={busy}>
-          <form noValidate onSubmit={update} className={s.stack}>
-            <p>
-              دامنه <bdi>{salon.domain}</bdi> از این سالن حذف می‌شود. آدرس رایگان میرای باقی می‌ماند.
-            </p>
-            <div className={s.actions}>
-              <button className={s.danger} disabled={busy}>
-                {removeLabel}
-              </button>
-              <button
-                type="button"
-                className={s.secondary}
-                onClick={() => setRemoving(false)}
-                disabled={busy}
-              >
-                انصراف
-              </button>
-            </div>
-          </form>
-        </Dialog>
+      {action?.kind === 'request' && (
+        <ConfirmDialog
+          title="درخواست اتصال دامنه"
+          icon={Globe2}
+          description={
+            <>
+              درخواست اتصال این دامنه به «{salon.name}» برای بررسی به تیم میرای فرستاده می‌شود.
+              {salon.domainStatus === 'rejected' && ' این درخواست جایگزین درخواست قبلی خواهد شد.'}
+            </>
+          }
+          preview={<bdi dir="ltr">{action.domain}</bdi>}
+          confirmLabel="ثبت درخواست"
+          onCancel={() => setAction(undefined)}
+          onConfirm={update}
+          busy={busy}
+        />
+      )}
+      {action?.kind === 'remove' && (
+        <ConfirmDialog
+          title={pending ? 'لغو درخواست اتصال' : removeLabel}
+          icon={pending ? CircleX : Trash2}
+          danger
+          description={
+            <>
+              {pending ? 'بررسی درخواست اتصال این دامنه متوقف می‌شود.' : 'این دامنه از سالن شما حذف می‌شود.'}{' '}
+              آدرس رایگان میرای همچنان در دسترس است.
+            </>
+          }
+          preview={<bdi dir="ltr">{action.domain}</bdi>}
+          confirmLabel={removeLabel}
+          onCancel={() => setAction(undefined)}
+          onConfirm={update}
+          busy={busy}
+        />
       )}
     </div>
   )

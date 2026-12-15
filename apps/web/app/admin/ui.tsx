@@ -1,7 +1,8 @@
 import { Input } from '@/components/Inputs'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { Check, CircleAlert, Inbox, Search, X } from 'lucide-react'
 import { englishDigits, formatNumber } from '@/lib/api'
+import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Controls'
 import styles from './admin.module.css'
 
@@ -56,33 +57,12 @@ export function Dialog({
   onClose: () => void
   busy: boolean
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const node = ref.current
-    node?.showModal()
-    const old = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      node?.close()
-      document.body.style.overflow = old
-    }
-  }, [])
+  const titleId = useId()
   return (
-    <dialog
-      ref={ref}
-      className={styles.dialog}
-      aria-labelledby="detail-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) onClose()
-      }}
-      onClick={(event) => {
-        if (event.target === ref.current && !busy) onClose()
-      }}
-    >
+    <Modal className={styles.dialog} titleId={titleId} busy={busy} onClose={onClose}>
       <div>
         <div className={styles.dialogTitle}>
-          <h2 id="detail-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button
             className={styles.iconButton}
             type="button"
@@ -95,7 +75,7 @@ export function Dialog({
         </div>
         <div className={styles.dialogBody}>{children}</div>
       </div>
-    </dialog>
+    </Modal>
   )
 }
 

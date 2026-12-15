@@ -3,6 +3,7 @@
 import { Textarea } from '@/components/Inputs'
 import { useState, type FormEvent } from 'react'
 import { Headset, RefreshCw, Send } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { api, type Ticket } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import { date, handleFailure, useValidation, Loading, Notice, PageTitle, useDashboard } from '../shared'
@@ -15,15 +16,22 @@ export default function Support() {
   const { items, error, reload } = useCollection<Ticket>(path)
   const [message, setMessage] = useState('')
   const fields = useValidation({ message: (value) => validation.required(value, 'پیام') })
+  const [reviewing, setReviewing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !fields.validate(event.currentTarget)) return
+    setReviewing(true)
+  }
+
+  async function send() {
+    if (busy) return
     setBusy(true)
     try {
       await api(path, 'POST', { message: message.trim() })
+      setReviewing(false)
       setSent(true)
       setMessage('')
       await reload()
@@ -66,6 +74,18 @@ export default function Support() {
             </button>
           </div>
         </form>
+        {reviewing && (
+          <ConfirmDialog
+            title="ارسال پیام به پشتیبانی"
+            icon={Send}
+            description={<>پیام زیر از طرف «{salon?.name}» برای تیم میرای ارسال می‌شود.</>}
+            preview={message.trim()}
+            confirmLabel="ارسال پیام"
+            onConfirm={send}
+            onCancel={() => setReviewing(false)}
+            busy={busy}
+          />
+        )}
         <section className={s.panel}>
           <div className={s.between}>
             <h2>پیام‌های شما</h2>

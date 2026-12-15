@@ -2,6 +2,7 @@
 
 import { Input } from '@/components/Inputs'
 import Link from 'next/link'
+import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
 import { CircleUserRound, LogOut, Shield } from 'lucide-react'
 import { api } from '@/lib/api'
@@ -10,7 +11,7 @@ import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '.
 import s from '../dashboard.module.css'
 
 export default function Account() {
-  const { user, salon, saveName, logout, loggingOut } = useDashboard()
+  const { user, salon, saveName, tenantId } = useDashboard()
   const [name, setName] = useState(user.name || '')
   const fields = useValidation({ name: (value) => validation.required(value, 'نام و نام خانوادگی', 2) })
   const [busy, setBusy] = useState(false)
@@ -80,10 +81,10 @@ export default function Account() {
         </form>
       </section>
       <div className={s.accountActions}>
-        <button className={s.danger} disabled={loggingOut} onClick={logout}>
+        <LogoutButton className={s.danger} redirectTo={tenantId ? '/login' : '/'} disabled={busy}>
           <LogOut size={18} />
           خروج از حساب
-        </button>
+        </LogoutButton>
         {user.isAdmin && (
           <Link className={s.secondary} href="/admin">
             <Shield size={18} /> مدیریت میرای

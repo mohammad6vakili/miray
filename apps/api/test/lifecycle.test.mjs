@@ -176,6 +176,8 @@ test('owner, tenant, admin and support flows on a disposable database', async (t
   assert.equal((await a.send('/me')).salons.find((s) => s.id === salon.id).domainNote, guide.domainNote)
   await custom.send('/auth/request', 'POST', { phone: ownerPhone }, 404)
   await admin.send('/admin' + path, 'PATCH', { domain, domainStatus: 'active', domainNote: '' })
+  await a.send(path + '/domain', 'DELETE', { domain, domainStatus: 'pending' }, 409)
+  await a.send(path + '/domain', 'DELETE', { domain: 'old.example.com', domainStatus: 'active' }, 409)
   await admin.send('/admin' + path, 'PATCH', guide, 409)
   assert.equal((await custom.login(ownerPhone)).tenantId, salon.id)
   await admin.send('/admin' + path, 'PATCH', { suspended: true })

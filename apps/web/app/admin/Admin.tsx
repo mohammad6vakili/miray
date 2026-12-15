@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { LogoutButton } from '@/components/LogoutButton'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -84,16 +85,6 @@ export function Admin() {
     return () => window.clearTimeout(id)
   }, [notice])
 
-  async function logout() {
-    setBusy(true)
-    try {
-      await api('/auth/logout', 'POST')
-      window.location.replace('/login')
-    } catch {
-      setBusy(false)
-    }
-  }
-
   async function update(path: string, changes: object, message: string) {
     setSaving(true)
     try {
@@ -125,9 +116,9 @@ export function Admin() {
             <Link className={styles.primary} href="/dashboard">
               رفتن به پنل سالن
             </Link>
-            <button className={styles.link} disabled={busy} onClick={logout}>
+            <LogoutButton className={styles.link} disabled={busy} redirectTo="/login">
               خروج از حساب
-            </button>
+            </LogoutButton>
           </>
         ) : issue ? (
           <>
@@ -188,10 +179,10 @@ export function Admin() {
             <span>پنل سالن</span>
             <ChevronLeft size={15} />
           </Link>
-          <button type="button" disabled={busy} onClick={logout} title="خروج" aria-label="خروج از حساب">
+          <LogoutButton disabled={busy} redirectTo="/login" title="خروج" aria-label="خروج از حساب">
             <LogOut size={19} />
             <span>خروج از حساب</span>
-          </button>
+          </LogoutButton>
         </div>
       </aside>
       <main className={styles.main} aria-busy={busy}>

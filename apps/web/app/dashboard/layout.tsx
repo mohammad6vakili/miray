@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { LogoutButton } from '@/components/LogoutButton'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { api, persianDigits, type Session, type Salon } from '@/lib/api'
-import { Dashboard, Dialog, errorMessage, handleFailure, Loading, Notice } from './shared'
+import { Dashboard, Dialog, errorMessage, Loading, Notice } from './shared'
 import s from './dashboard.module.css'
 
 const nav = [
@@ -42,7 +43,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [salonId, setSalonId] = useState('')
   const [switching, setSwitching] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
   const path = usePathname()
@@ -122,20 +122,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     pending.current++
     setSession((prev) => (prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
-  const logout = async () => {
-    setLoggingOut(true)
-    setError('')
-    try {
-      await api('/auth/logout', 'POST')
-      window.location.replace(tenantId ? '/login' : '/')
-    } catch (err) {
-      handleFailure(err)
-      setLoggingOut(false)
-    }
-  }
 
   const newSalon = path === '/dashboard/new'
-  const context = { ...session, salon, saveSalon, saveName, refresh, logout, loggingOut }
+  const context = { ...session, salon, saveSalon, saveName, refresh }
   const profile = (
     <Link href="/dashboard/account" className={s.row}>
       <span className={s.icon}>
@@ -150,10 +139,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     </Link>
   )
   const logoutButton = (
-    <button aria-label="خروج از حساب" className={s.logout} onClick={logout} disabled={loggingOut}>
+    <LogoutButton className={s.logout} redirectTo={tenantId ? '/login' : '/'} aria-label="خروج از حساب">
       <LogOut size={18} />
       خروج از حساب
-    </button>
+    </LogoutButton>
   )
 
   return (
