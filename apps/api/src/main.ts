@@ -16,12 +16,13 @@ import { AuthController } from './auth.js'
 import { Database } from './database.js'
 import { AdminController, PublicController } from './platform.js'
 import { SalonsController } from './salons.js'
+import { SalonSettingsController } from './settings.js'
 import { SmsService } from './sms.js'
 import { Subscriptions } from './subscriptions.js'
 import { phone } from './validation.js'
 
 @Module({
-  controllers: [AuthController, SalonsController, PublicController, AdminController],
+  controllers: [AuthController, SalonsController, SalonSettingsController, PublicController, AdminController],
   providers: [Access, Database, Subscriptions, SmsService],
 })
 class MirayApi {}

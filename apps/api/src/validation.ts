@@ -9,18 +9,20 @@ export function digits(value: string) {
 
 export function field(value: unknown, label: string, max: number, min = 1): string {
   if (value == null && min === 0) return ''
-  const text = typeof value === 'string' ? value.trim() : ''
-  if (text.length < min || text.length > max || text.includes('\0')) {
+  if (typeof value !== 'string') throw new BadRequestException(label + ' را بررسی کنید.')
+  const text = value.trim()
+  if (text.length > max || Array.from(text).length < min || text.includes('\0')) {
     throw new BadRequestException(label + ' را بررسی کنید.')
   }
   return text
 }
 
 export function phone(value: unknown, mobile = true) {
-  const cleaned = digits(field(value, 'شماره تماس', 30, mobile ? 1 : 0))
+  const input = field(value, 'شماره تماس', 30, mobile ? 1 : 0)
+  const cleaned = digits(input)
     .replace(/[\s()-]/g, '')
     .replace(/^(?:\+98|0098)/, '0')
-  if (mobile ? !/^09\d{9}$/.test(cleaned) : cleaned && !/^0\d{10}$/.test(cleaned)) {
+  if (mobile ? !/^09\d{9}$/.test(cleaned) : input && !/^0\d{10}$/.test(cleaned)) {
     throw new BadRequestException(
       mobile ? 'شماره موبایل را درست وارد کنید.' : 'شماره تماس را با پیش‌شماره وارد کنید.',
     )

@@ -18,6 +18,7 @@ import {
   LogOut,
   MessageSquareText,
   Plus,
+  Settings2,
   Shield,
   Store,
   X,
@@ -34,6 +35,7 @@ import s from './dashboard.module.css'
 import f from './AppFrame.module.css'
 
 const home = { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' }
+const settings = { href: '/dashboard/settings', Icon: Settings2, title: 'سالن و شعبه‌ها' }
 const subscription = {
   href: '/dashboard/subscription',
   Icon: Crown,
@@ -123,7 +125,7 @@ function Navigation({ more }: { more: () => void }) {
       <nav className={f.nav} aria-label="پنل سالن">
         <SidebarLink {...home} />
         <div className={f.groups}>
-          <SidebarGroup id="salon" title="مدیریت سالن" links={[subscription, sms, domain]} />
+          <SidebarGroup id="salon" title="مدیریت سالن" links={[settings, subscription, sms, domain]} />
           <SidebarGroup id="account" title="حساب من" links={tenantId ? [account] : [account, addSalon]} />
         </div>
       </nav>
@@ -137,7 +139,7 @@ function Navigation({ more }: { more: () => void }) {
           type="button"
           onClick={more}
           aria-haspopup="dialog"
-          data-active={path === account.href || path === addSalon.href}
+          data-active={!mobileTabs.some(({ href }) => path === href)}
         >
           <Ellipsis size={22} /> بیشتر
         </button>
@@ -152,6 +154,14 @@ function membership(salon: Salon) {
   return salon.plan ? 'اشتراک منقضی' : 'بدون اشتراک'
 }
 
+function SalonIcon({ salon }: { salon: Salon }) {
+  return (
+    <span className={f.store}>
+      {salon.logo ? <img src={salon.logo} alt="" width={42} height={42} /> : <Store size={21} />}
+    </span>
+  )
+}
+
 function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: () => void }) {
   const { salon, user } = useDashboard()
   const { account, error } = useSmsBalance()
@@ -162,9 +172,7 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
       <div className={f.toolbarInner}>
         {salon ? (
           <button className={f.salon} type="button" aria-haspopup="dialog" onClick={switchSalon}>
-            <span className={f.store}>
-              <Store size={21} />
-            </span>
+            <SalonIcon salon={salon} />
             <span className={f.identity}>
               <strong>{salon.name}</strong>
               <small className={f.desktop}>
@@ -237,6 +245,13 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
         </button>
       </div>
       <div className={f.options}>
+        {salon && (
+          <Link href={settings.href} onClick={close}>
+            <Settings2 size={19} />
+            {settings.title}
+            <ChevronLeft size={16} />
+          </Link>
+        )}
         <Link href="/dashboard/account" onClick={close}>
           <CircleUserRound size={19} />
           حساب کاربری
@@ -294,7 +309,7 @@ function SalonPicker({ select, close }: { select: (id: string) => void; close: (
               select(item.id)
             }}
           >
-            <Store size={20} />
+            <SalonIcon salon={item} />
             <span className={s.grow}>
               <b>{item.name}</b>
               <span className={s.subtle}>

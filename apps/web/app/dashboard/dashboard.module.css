@@ -414,7 +414,12 @@
   margin-top: -15px;
   background: white;
 }
+.dialog .between h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .close {
+  flex: none;
   width: 38px;
   height: 38px;
   border: 0;

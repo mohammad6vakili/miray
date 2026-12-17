@@ -1,8 +1,8 @@
 'use client'
 
-import { Input, Textarea } from '@/components/Inputs'
+import { ContactEditor } from './ContactEditor'
 import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import {
   ArrowLeft,
   CalendarDays,
@@ -15,16 +15,13 @@ import {
   Check,
   Copy,
 } from 'lucide-react'
-import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
-import { validation } from '@/components/Controls'
+import { api, persianDigits, type Salon } from '@/lib/api'
 import { useSmsBalance } from './sms/Balance'
 import {
   date,
   dateTime,
-  Dialog,
   domainLabel,
   handleFailure,
-  useValidation,
   isActive,
   fa,
   Loading,
@@ -37,84 +34,22 @@ import h from './Home.module.css'
 function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
   const { saveSalon } = useDashboard()
   const [busy, setBusy] = useState(false)
-  const edit = useValidation({
-    name: (value) => validation.required(value, 'نام سالن', 2),
-    phone: (value) => {
-      const phone = englishDigits(value)
-        .replace(/[\s()-]/g, '')
-        .replace(/^(?:\+98|0098)/, '0')
-      return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
-    },
-  })
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy || !edit.validate(event.currentTarget)) return
-    const fields = Object.fromEntries(new FormData(event.currentTarget))
-    fields.phone = englishDigits(String(fields.phone))
-    setBusy(true)
-    try {
-      saveSalon(await api<Salon>('/salons/' + salon.id, 'PATCH', fields))
-      close()
-    } catch (err) {
-      handleFailure(err)
-      setBusy(false)
-    }
-  }
   return (
-    <Dialog title="ویرایش اطلاعات سالن" close={close} busy={busy}>
-      <form noValidate onSubmit={submit} className={s.stack}>
-        <label className={s.field}>
-          نام سالن
-          <Input
-            required
-            disabled={busy}
-            {...edit.input('name')}
-            minLength={2}
-            maxLength={100}
-            defaultValue={salon.name}
-          />
-          {edit.message('name')}
-        </label>
-        <label className={s.field}>
-          تلفن سالن
-          <Input
-            {...edit.input('phone')}
-            disabled={busy}
-            type="tel"
-            inputMode="tel"
-            maxLength={30}
-            dir="ltr"
-            defaultValue={salon.phone}
-            placeholder="۰۲۱۸۸۷۷۶۶۵۵"
-          />
-          {edit.message('phone')}
-        </label>
-        <label className={s.field}>
-          شهر
-          <Input
-            name="city"
-            disabled={busy}
-            autoComplete="address-level2"
-            maxLength={80}
-            defaultValue={salon.city}
-          />
-        </label>
-        <label className={s.field}>
-          نشانی
-          <Textarea
-            name="address"
-            disabled={busy}
-            autoComplete="street-address"
-            rows={2}
-            maxLength={500}
-            defaultValue={salon.address}
-          />
-        </label>
-        <button disabled={busy} className={s.primary}>
-          {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
-        </button>
-      </form>
-    </Dialog>
+    <ContactEditor
+      salon={salon}
+      close={close}
+      busy={busy}
+      save={async (fields) => {
+        setBusy(true)
+        try {
+          saveSalon(await api<Salon>('/salons/' + salon.id, 'PATCH', fields))
+          close()
+        } catch (err) {
+          handleFailure(err)
+          setBusy(false)
+        }
+      }}
+    />
   )
 }
 
@@ -280,7 +215,9 @@ export default function Overview() {
             <span className={s.icon}>
               <Store size={20} />
             </span>
-            اطلاعات سالن
+            <Link href="/dashboard/settings" className={h.settings} aria-label="اطلاعات سالن و شعبه‌ها">
+              اطلاعات سالن <ChevronLeft size={16} />
+            </Link>
           </h2>
           <dl className={h.facts}>
             <div>

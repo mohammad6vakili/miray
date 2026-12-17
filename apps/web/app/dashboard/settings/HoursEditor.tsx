@@ -1,0 +1,229 @@
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { Copy, Minus, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { FieldError } from '@/components/Controls'
+import { Input } from '@/components/Inputs'
+import { branchTime, englishDigits, isBranchHours, type BranchHours } from '@/lib/api'
+import s from '../dashboard.module.css'
+import h from './HoursEditor.module.css'
+
+type Props = {
+  hours: BranchHours | null
+  busy: boolean
+  save: (hours: BranchHours | null) => void
+  close: () => void
+}
+
+type Day = { open: boolean; shifts: BranchHours[number] }
+const days = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه']
+const suggested = [{ start: '09:00', end: '18:00' }]
+
+// Numeric phone keyboards often have no colon. Accept 9, 930 and 09:30.
+function time(text: string) {
+  const match = /^(\d{1,2})(?::?(\d{2}))?$/.exec(text)
+  return match ? match[1].padStart(2, '0') + ':' + (match[2] ?? '00') : text
+}
+
+function issue(shifts: Day['shifts'], index: number) {
+  const { start, end } = shifts[index]
+  if (!branchTime.test(start) || !branchTime.test(end)) {
+    return {
+      start: !branchTime.test(start),
+      end: !branchTime.test(end),
+      message: 'ساعت را مثل ۰۹:۳۰ وارد کنید.',
+    }
+  }
+  if (end <= start) return { start: false, end: true, message: 'پایان باید بعد از شروع باشد.' }
+  if (index && start < shifts[index - 1].end) {
+    return { start: true, end: false, message: 'شیفت دوم را بعد از شیفت اول بگذارید.' }
+  }
+}
+
+type ShiftProps = {
+  day: string
+  shifts: Day['shifts']
+  index: number
+  busy: boolean
+  error: ReturnType<typeof issue>
+  change: (shifts: Day['shifts']) => void
+}
+
+function ShiftFields({ day, shifts, index, busy, error, change }: ShiftProps) {
+  const errorId = useId()
+  const second = index === 1
+  const action = (second ? 'حذف' : 'افزودن') + ' شیفت دوم ' + day
+
+  function field(key: 'start' | 'end') {
+    const value = shifts[index][key]
+    function edit(next: string) {
+      if (next !== value) change(shifts.map((item, n) => (n === index ? { ...item, [key]: next } : item)))
+    }
+
+    return (
+      <Input
+        aria-label={(key === 'start' ? 'شروع' : 'پایان') + (second ? ' شیفت دوم ' : ' شیفت اول ') + day}
+        aria-invalid={!!error?.[key]}
+        aria-describedby={error?.[key] ? errorId : undefined}
+        autoComplete="off"
+        dir="ltr"
+        inputMode="numeric"
+        maxLength={5}
+        placeholder={key === 'start' ? '۰۹:۰۰' : '۱۸:۰۰'}
+        disabled={busy}
+        value={value}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => edit(englishDigits(event.currentTarget.value))}
+        onBlur={() => edit(time(value))}
+      />
+    )
+  }
+
+  return (
+    <div className={h.shift}>
+      <div className={h.times + ' ' + s.field}>
+        {field('start')}
+        <span>تا</span>
+        {field('end')}
+        {(second || shifts.length === 1) && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={action}
+            title={action}
+            onClick={() => change(second ? [shifts[0]] : [...shifts, { start: '', end: '' }])}
+          >
+            {second ? <Minus size={17} /> : <Plus size={17} />}
+          </button>
+        )}
+      </div>
+      <FieldError id={errorId} message={error?.message} />
+    </div>
+  )
+}
+
+export function HoursEditor({ hours, busy, save, close }: Props) {
+  const form = useRef<HTMLFormElement>(null)
+  const [removing, setRemoving] = useState(false)
+  const [checked, setChecked] = useState<number | 'all' | null>(null)
+  const [beforeCopy, setBeforeCopy] = useState<Day[] | null>(null)
+  const [week, setWeek] = useState<Day[]>(() =>
+    days.map((_, i) => {
+      const shifts = hours?.[i] ?? (i === 6 ? [] : suggested)
+      return { open: shifts.length > 0, shifts: shifts.length ? shifts : suggested }
+    }),
+  )
+  const schedule = week.map(({ open, shifts }) =>
+    open ? shifts.map(({ start, end }) => ({ start: time(start), end: time(end) })) : [],
+  )
+  const first = week.findIndex((day) => day.open)
+
+  function update(i: number, change: Partial<Day>) {
+    setBeforeCopy(null)
+    setWeek(week.map((day, j) => (j === i ? { ...day, ...change } : day)))
+  }
+
+  function validate(target: number | 'all') {
+    if (target === 'all' && isBranchHours(schedule)) return true
+    if (target !== 'all' && !schedule[target].some((_, i) => issue(schedule[target], i))) return true
+    setChecked(target)
+    requestAnimationFrame(() => {
+      const field = form.current?.querySelector<HTMLInputElement>('input[aria-invalid=true]')
+      field?.focus({ preventScroll: true })
+      field?.scrollIntoView({ block: 'center' })
+    })
+    return false
+  }
+
+  function copy() {
+    if (beforeCopy) {
+      setWeek(beforeCopy)
+      setBeforeCopy(null)
+    } else if (validate(first)) {
+      setBeforeCopy(week)
+      setWeek(week.map((day) => (day.open ? { open: true, shifts: schedule[first] } : day)))
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!busy && validate('all')) save(schedule)
+  }
+
+  return (
+    <form ref={form} noValidate onSubmit={submit} className={h.form}>
+      <p className={s.subtle}>
+        {!hours && 'ساعت‌ها پیشنهادی‌اند. '}
+        برای شیفت دوم + را بزنید.
+      </p>
+      {week.filter((day) => day.open).length > 1 && (
+        <button className={h.copy} type="button" disabled={busy} onClick={copy}>
+          {beforeCopy ? (
+            <>
+              <Undo2 size={15} /> بازگرداندن ساعت‌های قبلی
+            </>
+          ) : (
+            <>
+              <Copy size={15} /> کپی ساعت {days[first]} برای بقیهٔ روزهای کاری
+            </>
+          )}
+        </button>
+      )}
+      {week.map(({ open, shifts }, i) => (
+        <div className={h.day} key={days[i]}>
+          <button
+            type="button"
+            role="switch"
+            className={h.toggle}
+            aria-checked={open}
+            disabled={busy}
+            onClick={() => update(i, { open: !open })}
+          >
+            {days[i]} <span />
+          </button>
+          {open ? (
+            <div>
+              {shifts.map((_, index) => (
+                <ShiftFields
+                  key={index}
+                  day={days[i]}
+                  shifts={shifts}
+                  index={index}
+                  busy={busy}
+                  error={checked === 'all' || checked === i ? issue(schedule[i], index) : undefined}
+                  change={(shifts) => update(i, { shifts })}
+                />
+              ))}
+            </div>
+          ) : (
+            <span className={h.closed}>تعطیل</span>
+          )}
+        </div>
+      ))}
+      <div className={h.actions}>
+        <button className={s.primary} disabled={busy}>
+          {busy ? 'در حال ذخیره…' : 'ذخیره'}
+        </button>
+        <button type="button" className={s.secondary} disabled={busy} onClick={close}>
+          انصراف
+        </button>
+        {hours && (
+          <button type="button" className={h.clear} disabled={busy} onClick={() => setRemoving(true)}>
+            <Trash2 size={16} /> پاک کردن
+          </button>
+        )}
+      </div>
+      {removing && (
+        <ConfirmDialog
+          title="پاک کردن ساعت کاری"
+          description="ساعت کاری همهٔ روزهای این شعبه پاک شود؟"
+          confirmLabel="پاک کردن"
+          danger
+          icon={Trash2}
+          busy={busy}
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => save(null)}
+        />
+      )}
+    </form>
+  )
+}

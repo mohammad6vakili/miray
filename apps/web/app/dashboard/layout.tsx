@@ -95,7 +95,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         : {
             ...prev,
             salons: prev.salons.some((x) => x.id === next.id)
-              ? prev.salons.map((x) => (x.id === next.id ? next : x))
+              ? prev.salons.map((x) => (x.id === next.id ? { ...x, ...next } : x))
               : [...prev.salons, next],
           },
     )

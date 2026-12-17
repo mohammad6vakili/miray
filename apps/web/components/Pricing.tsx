@@ -45,6 +45,7 @@ function PlanCard({
   const highlights = [
     previous ? 'همهٔ امکانات ' + previous : 'مدیریت و سوابق اشتراک',
     ...additions.filter((f) => f.available).map((f) => f.title),
+    plan.branches === null ? 'شعبه‌های فعال نامحدود' : formatNumber(plan.branches) + ' شعبهٔ فعال',
     formatNumber(plan.smsPerMonth) + ' پیامک رایگان در ماه',
   ]
   const future = additions.filter((f) => !f.available).slice(0, 2)
@@ -83,17 +84,7 @@ function PlanCard({
       </ul>
       <div className={s.future}>
         <strong>پس از عرضهٔ ابزارهای سالن</strong>
-        <p>
-          {plan.providers === null && plan.branches === null ? (
-            'خدمت‌دهنده و شعبهٔ نامحدود'
-          ) : (
-            <>
-              {plan.providers ? 'تا ' + formatNumber(plan.providers) + ' خدمت‌دهنده' : 'خدمت‌دهندهٔ نامحدود'}
-              {' و '}
-              {plan.branches ? formatNumber(plan.branches) + ' شعبه' : 'شعبهٔ نامحدود'}
-            </>
-          )}
-        </p>
+        <p>{plan.providers ? 'تا ' + formatNumber(plan.providers) + ' خدمت‌دهنده' : 'خدمت‌دهندهٔ نامحدود'}</p>
         {!compact && future.length > 0 && <p>{future.map((item) => item.title).join('، ')}</p>}
       </div>
     </article>
@@ -192,10 +183,10 @@ function Comparison({ months }: { months: Period }) {
           )
         })}
         <tbody>
-          <GroupHeading title="ظرفیت هر سالن" note="پس از عرضه" />
-          {(['providers', 'branches'] as const).map((key) => (
+          <GroupHeading title="ظرفیت هر سالن" note="براساس پلن" />
+          {(['branches', 'providers'] as const).map((key) => (
             <tr key={key}>
-              <th scope="row">{key === 'providers' ? 'خدمت‌دهنده' : 'شعبه'}</th>
+              <th scope="row">{key === 'providers' ? 'خدمت‌دهنده (در راه)' : 'شعبهٔ فعال'}</th>
               {plans.map((plan) => (
                 <td key={plan.id}>{plan[key] == null ? 'نامحدود' : formatNumber(plan[key])}</td>
               ))}

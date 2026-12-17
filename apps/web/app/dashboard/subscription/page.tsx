@@ -107,13 +107,21 @@ function PeriodPicker({
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
+  const capacity = plans.find((p) => p.id === target)?.branches
   const removed = live.filter(
     (f) => salon.plan && includesFeature(salon.plan, f.id) && !includesFeature(target, f.id),
   )
-  if (!removed.length) return null
   return (
     <Notice>
-      در پلن {planName(target)}، {removed.map((f) => '«' + f.title + '»').join(' و ')} غیرفعال می‌شود.
+      {removed.length > 0 && (
+        <>
+          در پلن {planName(target)}، {removed.map((f) => '«' + f.title + '»').join(' و ')} غیرفعال
+          می‌شود.{' '}
+        </>
+      )}
+      {capacity != null && (
+        <>ظرفیت به {fa(capacity)} شعبهٔ فعال می‌رسد. شعبهٔ اصلی در اولویت است و اطلاعات بقیه حفظ می‌شود.</>
+      )}
       {salon.domain && !includesFeature(target, 'domain') && (
         <>
           {' '}
@@ -551,6 +559,10 @@ function PlanCard({
       </div>
       <div className={b.features} id={detailsId} data-expanded={expanded}>
         <ul>
+          <li>
+            <Check size={16} aria-hidden />
+            {plan.branches === null ? 'شعبه‌های فعال نامحدود' : fa(plan.branches) + ' شعبهٔ فعال'}
+          </li>
           {live.map((feature) => {
             const included = includesFeature(plan.id, feature.id)
             return (
@@ -563,11 +575,7 @@ function PlanCard({
         </ul>
         <div className={b.limits}>
           ظرفیت پس از عرضهٔ ابزارهای سالن
-          <div>
-            {plan.providers === null && plan.branches === null
-              ? 'خدمت‌دهنده و شعبهٔ نامحدود'
-              : fa(plan.providers) + ' خدمت‌دهنده · ' + fa(plan.branches) + ' شعبه'}
-          </div>
+          <div>{plan.providers === null ? 'خدمت‌دهندهٔ نامحدود' : fa(plan.providers) + ' خدمت‌دهنده'}</div>
         </div>
       </div>
       <div className={b.planActions}>

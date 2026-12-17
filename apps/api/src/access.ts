@@ -61,18 +61,22 @@ export class Access {
     return salon.id
   }
 
-  async session(req: Request, { includeAvatar = false } = {}): Promise<Session> {
+  async session(req: Request, { includePhotos = false } = {}): Promise<Session> {
     const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
-      `SELECT u.id,u.name,u.phone${includeAvatar ? ',u.avatar' : ''}
+      `SELECT u.id,u.name,u.phone${includePhotos ? ',u.avatar' : ''}
        FROM users u JOIN sessions s ON s.user_id=u.id
        WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()`,
       [sessionHash(req), hostOf(req)],
     )
     if (!account) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
-    return this.describe(account, await this.tenant(req))
+    return this.describe(account, await this.tenant(req), includePhotos)
   }
 
-  async describe(account: Omit<User, 'isAdmin'>, tenantId: string | null): Promise<Session> {
+  async describe(
+    account: Omit<User, 'isAdmin'>,
+    tenantId: string | null,
+    includePhotos = false,
+  ): Promise<Session> {
     const user = asUser(account)
     if (user.isAdmin) {
       // A hostname must never turn the platform administrator into a salon owner.
@@ -80,9 +84,8 @@ export class Access {
       return { user, salons: [], tenantId: null }
     }
     const salons = await this.db.scoped({ ownerId: account.id, salonId: tenantId })<Salon>(
-      'SELECT ' +
-        salonColumns +
-        ' FROM salons WHERE owner_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY created_at DESC',
+      `SELECT ${salonColumns}${includePhotos ? ',logo' : ''}
+       FROM salons WHERE owner_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY created_at DESC`,
       [account.id, tenantId],
     )
     if (tenantId && !salons.length) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')

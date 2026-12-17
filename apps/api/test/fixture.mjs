@@ -1,0 +1,90 @@
+import { strict as assert } from 'node:assert'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { spawn } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
+
+export const adminPhone = '09120000000'
+export const ownerPhone = '09120000001'
+
+export async function boot(t) {
+  const block = createServer().listen(0, '127.0.0.1')
+  await once(block, 'listening')
+  const { port } = block.address()
+  block.close()
+  const base = 'http://127.0.0.1:' + port + '/api'
+  const dir = await mkdtemp(join(tmpdir(), 'miray-api-'))
+  const server = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+    cwd: new URL('../', import.meta.url),
+    env: {
+      ...process.env,
+      TSX_TSCONFIG_PATH: 'tsconfig.json',
+      NODE_ENV: 'test',
+      API_PORT: String(port),
+      DATABASE_URL: '',
+      MIRAY_DATA_DIR: dir,
+      MIRAY_ADMIN_PHONE: adminPhone,
+    },
+  })
+  let log = ''
+  for (const stream of [server.stdout, server.stderr])
+    stream.on('data', (chunk) => {
+      log += chunk
+    })
+  t.after(async () => {
+    if (server.exitCode === null) {
+      const closed = once(server, 'exit')
+      server.kill()
+      await closed
+    }
+    await rm(dir, { recursive: true, force: true })
+  })
+  for (let i = 0; i < 200 && server.exitCode === null; i++) {
+    await delay(100)
+    const status = await fetch(base + '/me')
+      .then((response) => response.status)
+      .catch(() => 0)
+    if (status === 401) return base
+  }
+  assert.fail('API failed to start\n' + log)
+}
+
+export function client(base, host = 'localhost') {
+  const cookies = new Map()
+  async function request(path, method, data, overrideHost = host) {
+    const response = await fetch(base + path, {
+      method,
+      headers: {
+        'x-miray-host': overrideHost,
+        'content-type': 'application/json',
+        cookie: Array.from(cookies)
+          .map(([k, v]) => k + '=' + v)
+          .join('; '),
+      },
+      body: JSON.stringify(data),
+    })
+    for (const header of response.headers.getSetCookie()) {
+      const [k, v] = header.split(';')[0].split('=')
+      cookies.set(k, v)
+    }
+    return { status: response.status, result: await response.json() }
+  }
+  async function send(path, method = 'GET', data, expected, overrideHost) {
+    const { status, result } = await request(path, method, data, overrideHost)
+    assert.equal(
+      status,
+      expected ?? (method === 'POST' ? 201 : 200),
+      method + ' ' + path + ' ' + JSON.stringify(result),
+    )
+    return result
+  }
+  async function login(phone) {
+    await send('/auth/request', 'POST', { phone })
+    await send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
+    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
+  }
+  return { send, login, request }
+}

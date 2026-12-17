@@ -2,39 +2,12 @@ import { useId, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
-import { api, avatarMaxLength, avatarSize } from '@/lib/api'
+import { api } from '@/lib/api'
+import { thumbnail, photoAccept, photoError } from '@/lib/thumbnail'
 import { Dialog, handleFailure, useDashboard } from '../shared'
 import { Avatar } from './Avatar'
 import a from './Account.module.css'
 import s from '../dashboard.module.css'
-
-const types = ['image/jpeg', 'image/png', 'image/webp']
-
-// Keep the original photo on the device and send only the square preview.
-async function thumbnail(file: File) {
-  const url = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    const { naturalWidth: w, naturalHeight: h } = image
-    const side = Math.min(w, h)
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = avatarSize
-    const context = canvas.getContext('2d')
-    if (!context) return
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, avatarSize, avatarSize)
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(image, (w - side) / 2, (h - side) / 2, side, side, 0, 0, avatarSize, avatarSize)
-    for (const quality of [0.9, 0.75, 0.55, 0.35]) {
-      const result = canvas.toDataURL('image/jpeg', quality)
-      if (result.length <= avatarMaxLength) return result
-    }
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
 
 export function AvatarEditor({ disabled }: { disabled: boolean }) {
   const { user, refresh } = useDashboard()
@@ -49,8 +22,8 @@ export function AvatarEditor({ disabled }: { disabled: boolean }) {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file || busy || disabled) return
-    if (!types.includes(file.type)) return setError('یک عکس با فرمت JPG، PNG یا WebP انتخاب کنید.')
-    if (file.size > 8 * 1024 * 1024) return setError('حجم عکس باید حداکثر ۸ مگابایت باشد.')
+    const problem = photoError(file)
+    if (problem) return setError(problem)
     setError('')
     setBusy(true)
     const photo = await thumbnail(file).catch(() => undefined)
@@ -86,7 +59,7 @@ export function AvatarEditor({ disabled }: { disabled: boolean }) {
           </span>
         </div>
         <div className={a.photoActions}>
-          <input ref={input} type="file" hidden accept={types.join(',')} onChange={select} />
+          <input ref={input} type="file" hidden accept={photoAccept} onChange={select} />
           <button
             type="button"
             className={s.secondary}

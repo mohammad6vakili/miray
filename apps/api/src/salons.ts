@@ -67,20 +67,34 @@ export class SalonsController {
 
   @Patch(':id')
   async update(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
-    const { salon, user } = await this.access.own(req, salonId)
-    const [updated] = await this.db.scoped({ ownerId: user.id, salonId })<Salon>(
-      `UPDATE salons SET name=$1, city=$2, address=$3, phone=$4 WHERE id=$5 AND owner_id=$6 AND NOT suspended RETURNING ${salonColumns}`,
-      [
-        field(data.name ?? salon.name, 'نام سالن', 100, 2),
-        field(data.city ?? salon.city, 'شهر', 80, 0),
-        field(data.address ?? salon.address, 'نشانی', 500, 0),
-        phone(data.phone ?? salon.phone, false),
-        salonId,
-        user.id,
-      ],
+    const { user } = await this.access.own(req, salonId)
+    return this.db.transaction(
+      async (q) => {
+        // Apply only supplied fields, after waiting for any in-flight primary branch change.
+        const [updated] = await q<Salon>(
+          `UPDATE salons SET name=coalesce($1,name), city=coalesce($2,city),
+           address=coalesce($3,address), phone=coalesce($4,phone)
+           WHERE id=$5 AND owner_id=$6 AND NOT suspended RETURNING ${salonColumns}`,
+          [
+            data.name == null ? null : field(data.name, 'نام سالن', 100, 2),
+            data.city == null ? null : field(data.city, 'شهر', 80, 0),
+            data.address == null ? null : field(data.address, 'نشانی', 500, 0),
+            data.phone == null ? null : phone(data.phone, false),
+            salonId,
+            user.id,
+          ],
+        )
+        if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
+        await q('UPDATE branches SET city=$2,address=$3,phone=$4 WHERE salon_id=$1 AND is_primary', [
+          salonId,
+          updated.city,
+          updated.address,
+          updated.phone,
+        ])
+        return updated
+      },
+      { ownerId: user.id, salonId },
     )
-    if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
-    return updated
   }
 
   @Get([':id/sms', ':id/sms/balance'])

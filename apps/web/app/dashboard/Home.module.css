@@ -94,6 +94,19 @@
   gap: 10px;
   font-size: 16px;
 }
+.settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-height: 38px;
+}
+.settings svg {
+  color: var(--muted);
+}
+.settings:hover {
+  color: var(--brand);
+}
 .info h2 span {
   color: #9c0041;
   background: #faecf2;

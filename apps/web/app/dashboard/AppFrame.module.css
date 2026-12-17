@@ -61,6 +61,7 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
+  overflow: hidden;
   width: 42px;
   height: 42px;
   flex: none;

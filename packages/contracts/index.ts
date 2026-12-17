@@ -125,6 +125,7 @@ export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
 export type Salon = {
   id: string
   name: string
+  logo?: string | null
   slug: string
   city: string
   address: string
@@ -143,6 +144,57 @@ type Subscription = Pick<Salon, 'plan' | 'expiresAt' | 'suspended'>
 export function activePlan(salon: Subscription, at = Date.now()): Plan | null {
   return !salon.suspended && salon.expiresAt && new Date(salon.expiresAt).getTime() > at ? salon.plan : null
 }
+
+// Saturday through Friday in Tehran local time. An empty day is closed, null means unset.
+export type BranchHours = { start: string; end: string }[][]
+export type Branch = {
+  id: string
+  name: string
+  phone: string
+  city: string
+  address: string
+  hours: BranchHours | null
+  primary: boolean
+  enabled: boolean
+  active: boolean
+}
+export type SalonSettings = {
+  salon: Salon
+  description: string
+  instagram: string
+  logo: string | null
+  branches: Branch[]
+}
+
+export const instagramPattern = /^(?!.*\.\.)(?!\.)(?!.*\.$)[a-zA-Z0-9._]{1,30}$/
+export const branchTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+export function isBranchHours(value: unknown): value is BranchHours {
+  if (!Array.isArray(value) || value.length !== 7) return false
+  for (const day of value) {
+    if (!Array.isArray(day) || day.length > 2) return false
+    let lastEnd = ''
+    for (const shift of day) {
+      if (!shift || typeof shift !== 'object' || Object.keys(shift).length !== 2) return false
+      const { start, end } = shift
+      if (
+        typeof start !== 'string' ||
+        typeof end !== 'string' ||
+        !branchTime.test(start) ||
+        !branchTime.test(end)
+      )
+        return false
+      if (start >= end || start < lastEnd) return false
+      lastEnd = end
+    }
+  }
+  return true
+}
+
+export function branchCapacity(salon: Subscription, at = Date.now()) {
+  const tier = plans.find(({ id }) => id === activePlan(salon, at))
+  return tier ? tier.branches : 1
+}
+
 export function liveFeature(plan: Plan, feature: FeatureId) {
   return includesFeature(plan, feature) && featureCatalog.some((f) => f.id === feature && f.available)
 }

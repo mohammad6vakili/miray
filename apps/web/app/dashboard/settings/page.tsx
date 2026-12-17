@@ -1,0 +1,273 @@
+'use client'
+
+import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AtSign, Globe2, PencilLine, RefreshCw } from 'lucide-react'
+import { api, ApiError, branchCapacity, type Salon, type SalonSettings } from '@/lib/api'
+import { ContactEditor } from '../ContactEditor'
+import { Dialog, handleFailure, Loading, Notice, PageTitle, useDashboard, usePeriodEnd } from '../shared'
+import { BranchConfirm, Branches, BranchOptions, CapacityDialog, type BranchAction } from './Branches'
+import { HoursEditor } from './HoursEditor'
+import { Logo, ProfileEditor } from './ProfileEditor'
+import s from '../dashboard.module.css'
+import c from './Settings.module.css'
+
+type Action = BranchAction | { type: 'profile' }
+type Request = { path: string; method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown; message: string }
+
+function SettingsDialog({
+  action,
+  settings,
+  busy,
+  show,
+  close,
+  submit,
+}: {
+  action: Action
+  settings: SalonSettings
+  busy: boolean
+  show: (action: Action) => void
+  close: () => void
+  submit: (request: Request) => void
+}) {
+  const { salon, branches } = settings
+  const path = 'branch' in action ? '/branches/' + action.branch.id : '/branches'
+  switch (action.type) {
+    case 'profile':
+      return (
+        <ProfileEditor
+          settings={settings}
+          busy={busy}
+          close={close}
+          save={(body) =>
+            submit({ path: '/settings', method: 'PATCH', body, message: 'مشخصات سالن ذخیره شد.' })
+          }
+        />
+      )
+    case 'limit':
+      return <CapacityDialog salon={salon} close={close} />
+    case 'options': {
+      const capacity = branchCapacity(salon)
+      return (
+        <BranchOptions
+          branch={action.branch}
+          full={capacity !== null && branches.filter((b) => b.active).length >= capacity}
+          show={show}
+          close={close}
+        />
+      )
+    }
+    case 'edit':
+    case 'create': {
+      const editing = action.type === 'edit'
+      return (
+        <ContactEditor
+          branch={editing ? action.branch : undefined}
+          branches={branches}
+          busy={busy}
+          close={close}
+          save={(body) =>
+            submit({
+              path,
+              method: editing ? 'PATCH' : 'POST',
+              body,
+              message: editing ? 'اطلاعات شعبه ذخیره شد.' : 'شعبهٔ جدید ثبت شد.',
+            })
+          }
+        />
+      )
+    }
+    case 'hours':
+      return (
+        <Dialog title={'ساعت کاری ' + action.branch.name} close={close} busy={busy}>
+          <HoursEditor
+            hours={action.branch.hours}
+            busy={busy}
+            close={close}
+            save={(hours) =>
+              submit({
+                path,
+                method: 'PATCH',
+                body: { hours },
+                message: hours ? 'ساعت کاری ذخیره شد.' : 'ساعت کاری حذف شد.',
+              })
+            }
+          />
+        </Dialog>
+      )
+    default: {
+      const type = action.type
+      const changes = {
+        primary: { body: { primary: true }, message: 'شعبهٔ اصلی تغییر کرد.' },
+        enable: { body: { enabled: true }, message: 'شعبه فعال شد.' },
+        disable: { body: { enabled: false }, message: 'شعبه غیرفعال شد.' },
+        delete: { message: 'شعبه حذف شد.' },
+      }
+      return (
+        <BranchConfirm
+          action={type}
+          branch={action.branch}
+          busy={busy}
+          close={close}
+          submit={() => submit({ path, method: type === 'delete' ? 'DELETE' : 'PATCH', ...changes[type] })}
+        />
+      )
+    }
+  }
+}
+
+function Settings({ salon }: { salon: Salon }) {
+  const { saveSalon } = useDashboard()
+  const [settings, setSettings] = useState<SalonSettings>()
+  const [action, setAction] = useState<Action | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const reading = useRef<AbortController | null>(null)
+  const writing = useRef<AbortController | null>(null)
+  const root = '/salons/' + salon.id
+
+  const load = useCallback(async () => {
+    if (writing.current) return
+    reading.current?.abort()
+    const request = new AbortController()
+    reading.current = request
+    setFailed(false)
+    try {
+      const data = await api<SalonSettings>(root + '/settings', 'GET', undefined, request.signal)
+      if (!request.signal.aborted) setSettings(data)
+    } catch (error) {
+      if (request.signal.aborted) return
+      setFailed(true)
+      handleFailure(error)
+    }
+  }, [root])
+
+  useEffect(() => {
+    void load()
+    return () => reading.current?.abort()
+  }, [load, salon.billingRevision, salon.suspended])
+  usePeriodEnd(salon.expiresAt, load)
+  useEffect(
+    () => () => {
+      writing.current?.abort()
+    },
+    [],
+  )
+  useEffect(() => {
+    if (action) return
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
+  }, [action, load])
+  useEffect(() => {
+    if (!message) return
+    const id = window.setTimeout(() => setMessage(''), 3200)
+    return () => window.clearTimeout(id)
+  }, [message])
+
+  async function submit({ path, method, body, message }: Request) {
+    if (writing.current || salon.suspended) return
+    reading.current?.abort()
+    const request = new AbortController()
+    writing.current = request
+    setBusy(true)
+    try {
+      const next = await api<SalonSettings>(root + path, method, body, request.signal)
+      if (request.signal.aborted) return
+      setSettings(next)
+      saveSalon({ ...next.salon, logo: next.logo })
+      setAction(null)
+      setMessage(message)
+      setFailed(false)
+    } catch (error) {
+      if (request.signal.aborted) return
+      handleFailure(error)
+      if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
+        writing.current = null
+        if (error.status !== 409 || !['create', 'edit'].includes(action?.type ?? '')) setAction(null)
+        void load()
+      }
+    } finally {
+      writing.current = null
+      setBusy(false)
+    }
+  }
+  function show(next: Action) {
+    setMessage('')
+    setAction(next)
+  }
+  const readOnly = salon.suspended || settings?.salon.suspended
+  return (
+    <>
+      <PageTitle title="تنظیمات سالن و شعبه‌ها" />
+      {failed && (
+        <Notice kind="error">
+          اطلاعات سالن به‌روز نشد.{' '}
+          <button className={s.textAction} onClick={load}>
+            <RefreshCw size={16} />
+            تلاش دوباره
+          </button>
+        </Notice>
+      )}
+      {!settings ? (
+        !failed && <Loading />
+      ) : (
+        <>
+          {message && (
+            <div className={c.saved}>
+              <Notice kind="success">{message}</Notice>
+            </div>
+          )}
+          <div className={c.layout}>
+            <section className={s.panel + ' ' + c.profile} aria-label="مشخصات سالن">
+              <div className={c.identity}>
+                <Logo logo={settings.logo} />
+                <div>
+                  <h2>{settings.salon.name}</h2>
+                  <Link href="/dashboard/domain">
+                    <Globe2 size={15} />
+                    <bdi dir="ltr">{settings.salon.slug}.getmiray.ir</bdi>
+                  </Link>
+                </div>
+              </div>
+              {settings.description && <p>{settings.description}</p>}
+              {settings.instagram && (
+                <a
+                  className={c.instagram}
+                  href={'https://www.instagram.com/' + settings.instagram + '/'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <AtSign size={16} />
+                  <bdi dir="ltr">{settings.instagram}</bdi>
+                </a>
+              )}
+              {!readOnly && (
+                <button className={s.secondary} onClick={() => show({ type: 'profile' })}>
+                  <PencilLine size={16} />
+                  ویرایش مشخصات سالن
+                </button>
+              )}
+            </section>
+            <Branches settings={settings} show={show} />
+          </div>
+          {action && !readOnly && (
+            <SettingsDialog
+              settings={settings}
+              busy={busy}
+              action={action}
+              show={show}
+              close={() => setAction(null)}
+              submit={submit}
+            />
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+export default function SettingsPage() {
+  const { salon } = useDashboard()
+  return salon ? <Settings key={salon.id} salon={salon} /> : null
+}

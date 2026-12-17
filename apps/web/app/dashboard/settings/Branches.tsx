@@ -1,0 +1,282 @@
+import Link from 'next/link'
+import { useState } from 'react'
+import {
+  Check,
+  ChevronLeft,
+  Clock3,
+  Ellipsis,
+  MapPin,
+  PencilLine,
+  Phone,
+  Plus,
+  Power,
+  Star,
+  Trash2,
+  Search,
+} from 'lucide-react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Input } from '@/components/Inputs'
+import { branchCapacity, persianDigits, plans, type Branch, type Salon, type SalonSettings } from '@/lib/api'
+import { date, Dialog, fa, Notice, planName } from '../shared'
+import { branchText } from '../ContactEditor'
+import s from '../dashboard.module.css'
+import c from './Settings.module.css'
+
+type Operation = 'enable' | 'disable' | 'primary' | 'delete'
+export type BranchAction =
+  { type: 'create' | 'limit' } | { type: 'edit' | 'hours' | 'options' | Operation; branch: Branch }
+
+const dayInTehran = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Tehran' })
+function today(branch: Branch) {
+  if (!branch.hours) return 'ساعت کاری ثبت نشده'
+  const i = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'].indexOf(dayInTehran.format(new Date()))
+  const shifts = branch.hours[i]
+  if (!shifts.length) return 'امروز تعطیل'
+  return 'امروز ' + shifts.map(({ start, end }) => persianDigits(start + ' تا ' + end)).join(' و ')
+}
+
+type Show = (action: BranchAction) => void
+
+function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; readOnly: boolean }) {
+  const location = [branch.city, branch.address].filter(Boolean).join('، ')
+  return (
+    <article className={s.panel + ' ' + c.branch}>
+      <div className={c.row}>
+        <div className={c.name}>
+          <h3>{branch.name}</h3>
+          {branch.primary && (
+            <span className={c.primary}>
+              <Star size={13} />
+              اصلی
+            </span>
+          )}
+          <span className={c.state} data-active={branch.active}>
+            {branch.active ? 'فعال' : branch.enabled ? 'خارج از ظرفیت' : 'غیرفعال'}
+          </span>
+        </div>
+        {!branch.primary && !readOnly && (
+          <button
+            className={c.more}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={'مدیریت ' + branch.name}
+            onClick={() => show({ type: 'options', branch })}
+          >
+            <Ellipsis size={21} />
+          </button>
+        )}
+      </div>
+      <div className={c.facts}>
+        <div>
+          <MapPin />
+          {location || 'نشانی ثبت نشده'}
+        </div>
+        <div>
+          <Phone />
+          {branch.phone ? (
+            <a href={'tel:' + branch.phone} dir="ltr">
+              {persianDigits(branch.phone)}
+            </a>
+          ) : (
+            'شماره تماس ثبت نشده'
+          )}
+        </div>
+        <div>
+          <Clock3 />
+          {today(branch)}
+        </div>
+      </div>
+      {!readOnly && (
+        <div className={c.actions}>
+          <button type="button" onClick={() => show({ type: 'edit', branch })}>
+            <PencilLine size={16} />
+            ویرایش شعبه
+          </button>
+          <button type="button" onClick={() => show({ type: 'hours', branch })}>
+            <Clock3 size={16} />
+            ساعت کاری
+          </button>
+        </div>
+      )}
+    </article>
+  )
+}
+
+export function Branches({ settings, show }: { settings: SalonSettings; show: Show }) {
+  const { salon, branches } = settings
+  const [query, setQuery] = useState('')
+  const limit = branchCapacity(salon)
+  const count = branches.filter((b) => b.active).length
+  const overLimit = branches.some((b) => b.enabled && !b.active)
+  const next = salon.scheduled
+  const future = plans.find((p) => p.id === next?.plan)?.branches
+  const canSearch = branches.length > 5
+  const search = branchText(query)
+  const filtered =
+    canSearch && search
+      ? branches.filter((b) => branchText([b.name, b.phone, b.city, b.address].join(' ')).includes(search))
+      : branches
+  return (
+    <section className={c.branches} aria-label="شعبه‌ها">
+      <div className={c.row}>
+        <div className={c.capacity}>
+          <h2>شعبه‌ها</h2>
+          <span>
+            {limit === null ? fa(count) + ' شعبهٔ فعال' : fa(count) + ' از ' + fa(limit) + ' شعبه فعال'}
+          </span>
+        </div>
+        {!salon.suspended && (
+          <button
+            type="button"
+            className={s.primary}
+            onClick={() => show({ type: limit !== null && count >= limit ? 'limit' : 'create' })}
+          >
+            <Plus size={18} />
+            افزودن شعبه
+          </button>
+        )}
+      </div>
+      {overLimit && !salon.suspended && (
+        <Notice>
+          اطلاعات شعبه‌های خارج از ظرفیت محفوظ است. با افزایش ظرفیت یا آزاد شدن جای یک شعبه، به ترتیب ثبت
+          دوباره فعال می‌شوند. <Link href="/dashboard/subscription">مدیریت اشتراک</Link>
+        </Notice>
+      )}
+      {next && future != null && future < count && (
+        <Notice>
+          از {date(next.startsAt)} با شروع پلن {planName(next.plan)}، ظرفیت به {fa(future)} شعبه می‌رسد. شعبهٔ
+          اصلی در اولویت است و اطلاعات بقیه حفظ می‌شود.
+        </Notice>
+      )}
+      {canSearch && (
+        <label className={c.search}>
+          <Search size={17} />
+          <Input
+            aria-label="جستجوی شعبه"
+            type="search"
+            placeholder="جستجوی نام، نشانی یا تلفن شعبه"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      )}
+      {filtered.map((branch) => (
+        <BranchCard key={branch.id} branch={branch} readOnly={salon.suspended} show={show} />
+      ))}
+      {!filtered.length && <p role="status">شعبه‌ای با این مشخصات پیدا نشد.</p>}
+    </section>
+  )
+}
+
+export function BranchOptions({
+  branch,
+  full,
+  show,
+  close,
+}: {
+  branch: Branch
+  full: boolean
+  show: Show
+  close: () => void
+}) {
+  return (
+    <Dialog title={branch.name} close={close}>
+      <div className={c.options}>
+        {branch.active && (
+          <button className={s.listButton} onClick={() => show({ type: 'primary', branch })}>
+            <Star size={18} />
+            انتخاب به‌عنوان شعبهٔ اصلی
+          </button>
+        )}
+        <button
+          className={s.listButton}
+          onClick={() =>
+            show(
+              !branch.enabled && full
+                ? { type: 'limit' }
+                : { type: branch.enabled ? 'disable' : 'enable', branch },
+            )
+          }
+        >
+          <Power size={18} />
+          {branch.enabled ? 'غیرفعال کردن شعبه' : 'فعال کردن شعبه'}
+        </button>
+        <button className={s.listButton} onClick={() => show({ type: 'delete', branch })}>
+          <Trash2 size={18} />
+          حذف شعبه
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+export function CapacityDialog({ salon, close }: { salon: Salon; close: () => void }) {
+  const limit = branchCapacity(salon)
+  const upgrade = plans.find((p) => p.branches === null || p.branches > (limit ?? 0))
+  return (
+    <Dialog title="ظرفیت شعبه‌ها تکمیل است" close={close}>
+      <div className={s.stack}>
+        <p>
+          {limit === 1
+            ? 'در حال حاضر فقط شعبهٔ اصلی فعال است. برای داشتن شعبهٔ بیشتر،'
+            : 'برای داشتن شعبهٔ بیشتر، یکی از شعبه‌های فرعی را غیرفعال کنید یا'}{' '}
+          پلن {upgrade?.name} را انتخاب کنید.
+        </p>
+        <Link className={s.primary} href={'/dashboard/subscription?plan=' + upgrade?.id}>
+          مشاهده پلن‌ها <ChevronLeft size={17} />
+        </Link>
+      </div>
+    </Dialog>
+  )
+}
+
+const confirmation = {
+  primary: {
+    label: 'تغییر شعبهٔ اصلی',
+    description: 'تلفن و نشانی این شعبه در صفحهٔ خانه جایگزین اطلاعات شعبهٔ اصلی فعلی می‌شود.',
+    icon: Star,
+  },
+  enable: {
+    label: 'فعال کردن شعبه',
+    description: 'این شعبه دوباره در ظرفیت اشتراک شما حساب می‌شود.',
+    icon: Check,
+  },
+  disable: {
+    label: 'غیرفعال کردن شعبه',
+    description: 'اطلاعات و ساعت کاری شعبه حفظ می‌شود و بعداً می‌توانید آن را دوباره فعال کنید.',
+    icon: Power,
+  },
+  delete: {
+    label: 'حذف شعبه',
+    description: 'تمام اطلاعات این شعبه و ساعت کاری آن برای همیشه حذف می‌شود.',
+    icon: Trash2,
+  },
+}
+export function BranchConfirm({
+  branch,
+  action,
+  close,
+  busy,
+  submit,
+}: {
+  branch: Branch
+  action: Operation
+  close: () => void
+  busy: boolean
+  submit: () => void
+}) {
+  const { label, description, icon } = confirmation[action]
+  return (
+    <ConfirmDialog
+      title={label}
+      description={description}
+      icon={icon}
+      preview={branch.name}
+      danger={action === 'delete' || action === 'disable'}
+      confirmLabel={label}
+      busy={busy}
+      onCancel={close}
+      onConfirm={submit}
+    />
+  )
+}

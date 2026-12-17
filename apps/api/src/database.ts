@@ -56,7 +56,7 @@ export class Database implements OnModuleInit, OnModuleDestroy {
           await exec('CREATE ROLE miray_app NOLOGIN NOSUPERUSER NOBYPASSRLS')
         }
         await exec(
-          'GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, otp_requests, salons, payments, subscription_quotes, tickets, demos TO miray_app',
+          'GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, otp_requests, salons, branches, payments, subscription_quotes, tickets, demos TO miray_app',
         )
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
         await exec('GRANT UPDATE (status) ON sms_usage TO miray_app')
