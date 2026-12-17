@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -21,6 +21,7 @@ import {
   Shield,
   Store,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
@@ -32,62 +33,115 @@ import { Dialog, fa, isActive, Notice, planName, useDashboard } from './shared'
 import s from './dashboard.module.css'
 import f from './AppFrame.module.css'
 
-const pages = [
-  { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' },
-  { href: '/dashboard/subscription', Icon: Crown, title: 'اشتراک و تمدید', short: 'اشتراک' },
-  { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' },
-  { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' },
-]
+const home = { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' }
+const subscription = {
+  href: '/dashboard/subscription',
+  Icon: Crown,
+  title: 'اشتراک و تمدید',
+  short: 'اشتراک',
+}
+const sms = { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' }
+const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' }
+const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری' }
+const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'افزودن سالن' }
+
+// Adding a sidebar page shouldn't change the four shortcuts alongside More.
+const mobileTabs = [home, subscription, sms, domain]
+
+type SidebarItem = { href: string; title: string; Icon: LucideIcon }
+
+function SidebarLink({ href, title, Icon }: SidebarItem) {
+  const path = usePathname()
+  return (
+    <Link href={href} aria-current={path === href ? 'page' : undefined}>
+      <Icon size={18} strokeWidth={1.8} /> {title}
+    </Link>
+  )
+}
+
+function SidebarGroup({ id, title, links }: { id: string; title: string; links: SidebarItem[] }) {
+  const { user } = useDashboard()
+  const preference = `miray:sidebar:${user.id}:${id}`
+  const list = useRef<HTMLDivElement>(null)
+  const path = usePathname()
+  const active = links.some(({ href }) => href === path)
+  const [expanded, setExpanded] = useState(true)
+
+  // Temporarily reveal the destination without changing the user's saved preference.
+  useLayoutEffect(() => {
+    try {
+      setExpanded(active || localStorage.getItem(preference) !== 'collapsed')
+    } catch {
+      if (active) setExpanded(true)
+    }
+  }, [active, path, preference])
+
+  useEffect(() => {
+    if (active && expanded)
+      list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [active, expanded, path])
+
+  function toggle() {
+    setExpanded(!expanded)
+    try {
+      if (expanded) localStorage.setItem(preference, 'collapsed')
+      else localStorage.removeItem(preference)
+    } catch {
+      // The menu still works when the browser blocks storage.
+    }
+  }
+
+  return (
+    <div className={f.group}>
+      <button
+        type="button"
+        aria-controls={'sidebar-' + id}
+        aria-expanded={expanded}
+        data-active={active}
+        onClick={toggle}
+      >
+        {title}
+        <ChevronDown size={15} />
+      </button>
+      <div id={'sidebar-' + id} ref={list} hidden={!expanded}>
+        {links.map((item) => (
+          <SidebarLink key={item.href} {...item} />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
   const { tenantId } = useDashboard()
-  const account = path === '/dashboard/account'
   return (
     <aside className={f.sidebar}>
       <Link href={tenantId ? '/dashboard' : '/'} className={f.brand} aria-label="میرای">
         <Brand />
       </Link>
       <nav className={f.nav} aria-label="پنل سالن">
-        <span className={f.section}>مدیریت سالن</span>
-        {pages.map(({ href, title, short, Icon }) => (
+        <SidebarLink {...home} />
+        <div className={f.groups}>
+          <SidebarGroup id="salon" title="مدیریت سالن" links={[subscription, sms, domain]} />
+          <SidebarGroup id="account" title="حساب من" links={tenantId ? [account] : [account, addSalon]} />
+        </div>
+      </nav>
+      <nav className={f.mobileNav} aria-label="پنل سالن">
+        {mobileTabs.map(({ href, short, Icon }) => (
           <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
-            <Icon size={20} strokeWidth={1.8} />
-            <span className={f.desktop}>{title}</span>
-            <span className={f.compact}>{short}</span>
+            <Icon size={22} strokeWidth={1.8} /> {short}
           </Link>
         ))}
-        <span className={f.section}>حساب من</span>
-        <Link href="/dashboard/account" className={f.desktop} aria-current={account ? 'page' : undefined}>
-          <CircleUserRound size={20} strokeWidth={1.8} /> حساب کاربری
-        </Link>
-        {!tenantId && (
-          <Link
-            href="/dashboard/new"
-            className={f.desktop}
-            aria-current={path === '/dashboard/new' ? 'page' : undefined}
-          >
-            <Plus size={20} /> افزودن سالن
-          </Link>
-        )}
         <button
           type="button"
-          className={f.compact}
           onClick={more}
           aria-haspopup="dialog"
-          data-active={account || path === '/dashboard/new'}
+          data-active={path === account.href || path === addSalon.href}
         >
           <Ellipsis size={22} /> بیشتر
         </button>
       </nav>
-      {!tenantId && (
-        <Link href="/docs" target="_blank" rel="noopener" className={f.guide}>
-          <img src="/photos/studio-menu.webp" alt="" width={560} height={373} />
-          <span>
-            راهنمای میرای <ArrowUpLeft size={17} />
-          </span>
-        </Link>
-      )}
     </aside>
   )
 }

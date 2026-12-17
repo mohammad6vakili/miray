@@ -160,91 +160,88 @@
   flex-direction: column;
   width: var(--side);
   border-left: 1px solid var(--line);
-  padding: 0 16px 20px;
   background: white;
   z-index: 7;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 .brand {
   min-height: var(--header);
   align-self: start;
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  padding-inline: 26px;
 }
 .brand > span {
-  font-size: 32px;
+  font-size: 30px;
 }
 .nav {
-  display: grid;
-  gap: 5px;
-  padding-bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
-.section {
-  font-size: 12px;
-  color: #79747d;
-  padding: 21px 14px 7px;
-  font-weight: 500;
+.nav > a {
+  margin: 6px 14px 0;
 }
-.section:not(:first-child) {
+.groups {
+  min-height: 0;
+  padding: 0 14px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #dad6dd transparent;
+}
+.group {
+  margin-top: 14px;
   border-top: 1px solid var(--line);
-  margin-top: 12px;
+  padding-top: 10px;
 }
 .nav a,
-.nav button {
+.group button {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #544f5a;
+  padding: 6px 12px;
   font-weight: 500;
-  border-radius: 12px;
-  min-height: 46px;
-  padding: 8px 14px;
-  border: 0;
-  background: none;
+  border-radius: 10px;
+  scroll-margin-block: 8px;
 }
-.nav a:hover {
+.nav a {
+  min-height: 42px;
+  gap: 10px;
+  color: #544f5a;
+}
+.nav a + a {
+  margin-top: 2px;
+}
+.group button {
+  width: 100%;
+  min-height: 36px;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.group button svg {
+  transition: transform 0.18s ease;
+}
+.group [aria-expanded='false'] svg {
+  transform: rotate(90deg);
+}
+.group [aria-expanded='false'][data-active='true'] {
+  color: var(--brand);
+}
+.nav a:hover,
+.group button:hover {
   color: var(--ink);
   background: var(--fill);
 }
-.nav [aria-current],
-.nav [data-active='true'] {
+.nav a[aria-current] {
   background: var(--blush);
   color: var(--brand);
   font-weight: 700;
 }
-.nav [aria-current]::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin-inline-start: auto;
-  background: currentColor;
-  border-radius: 50%;
-}
-.guide {
-  margin-top: auto;
-  display: block;
-  overflow: hidden;
-  border-radius: 15px;
-  border: 1px solid var(--line);
-  background: #fffcfb;
-}
-.guide img {
-  display: block;
-  width: 100%;
-  height: 98px;
-  object-fit: cover;
-}
-.guide span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 14px;
-  font-weight: 500;
-}
-.guide:hover {
-  color: var(--brand);
+.mobileNav {
+  display: none;
 }
 .frame .compact {
   display: none;
@@ -339,10 +336,8 @@
     --gutter: clamp(14px, 4.1vw, 24px);
   }
   .frame .desktop,
-  .guide,
-  .section,
+  .nav,
   .brand,
-  .nav [aria-current]::after,
   .plan {
     display: none;
   }
@@ -359,37 +354,39 @@
     inset: auto 0 0;
     width: 100%;
     padding: 0 6px env(safe-area-inset-bottom);
-    overflow: visible;
     border: 0;
     border-top: 1px solid var(--line);
     background: #fffffff7;
     backdrop-filter: blur(14px);
     box-shadow: 0 -4px 24px #34253408;
   }
-  .nav {
+  .mobileNav {
+    display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0;
-    padding: 0;
   }
-  .nav :is(a, button) {
+  .mobileNav :is(a, button) {
+    display: flex;
+    align-items: center;
     gap: 3px;
     min-height: 65px;
     flex-direction: column;
     justify-content: center;
     padding: 7px 0 5px;
+    border: 0;
+    background: none;
     color: #706b76;
     font-size: 12px;
+    font-weight: 500;
     line-height: 1.6;
-    border-radius: 0;
     position: relative;
   }
-  .nav [aria-current],
-  .nav [data-active='true'] {
+  .mobileNav [aria-current],
+  .mobileNav [data-active='true'] {
     color: var(--brand);
-    background: none;
+    font-weight: 700;
   }
-  .nav [aria-current]::before,
-  .nav [data-active='true']::before {
+  .mobileNav [aria-current]::before,
+  .mobileNav [data-active='true']::before {
     content: '';
     width: 30px;
     height: 3px;
@@ -397,10 +394,6 @@
     top: -1px;
     border-radius: 0 0 5px 5px;
     background: currentColor;
-  }
-  .nav svg {
-    width: 22px;
-    height: 22px;
   }
   .toolbarInner {
     gap: 12px;
