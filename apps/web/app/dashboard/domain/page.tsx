@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { AddressInput } from '@/components/Inputs'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
-import { Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
+import { ArrowUpLeft, Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
 import { api, ApiError, englishDigits, hasFeature, includesFeature, type Salon } from '@/lib/api'
 import {
   dateTime,
@@ -149,7 +149,11 @@ export default function Domain() {
 
   return (
     <div className={s.narrow}>
-      <PageTitle title="دامنه سالن" description="آدرس اینترنتی سالن خود را مدیریت کنید." />
+      <PageTitle title="دامنه سالن">
+        <Link href="/docs#domains" className={s.textAction} target="_blank" rel="noopener">
+          راهنمای اتصال <ArrowUpLeft size={16} />
+        </Link>
+      </PageTitle>
       <div className={s.stack}>
         <section className={s.panel}>
           <div className={s.sectionHead}>
@@ -160,13 +164,22 @@ export default function Domain() {
           </div>
           <CopyAddress value={salon.slug + '.getmiray.ir'} />
         </section>
-        <section className={s.panel + ' ' + s.stack}>
+        <section className={s.panel + ' ' + s.stack + ' ' + s.customDomain}>
           <div className={s.row}>
             <span className={s.icon + ' ' + s.rose}>
               <Globe2 size={21} />
             </span>
             <h2>دامنه اختصاصی</h2>
           </div>
+          {!salon.domain && !salon.suspended && (
+            <div className={s.domainPreview}>
+              <img src="/photos/site.webp" alt="" width={750} height={500} />
+              <div>
+                <strong>آدرس دلخواه سالن شما</strong>
+                <p>با اتصال دامنه، مشتریان نام سایت خودتان را در مرورگر می‌بینند.</p>
+              </div>
+            </div>
+          )}
           <Notice kind="success">{success}</Notice>
           {allowed && salon.scheduled && !includesFeature(salon.scheduled.plan, 'domain') && (
             <Notice>
@@ -215,10 +228,6 @@ export default function Domain() {
           )}
           {allowed && (!salon.domain || salon.domainStatus === 'rejected') && (
             <form noValidate onSubmit={review} className={s.stack}>
-              <p>
-                اگر قبلاً دامنه خریده‌اید، آدرس آن را ثبت کنید. تیم میرای پس از بررسی، راهنمای تنظیم نام‌سرورها
-                (NS) را در اختیارتان می‌گذارد.
-              </p>
               <label className={s.field}>
                 آدرس دامنه
                 <AddressInput
@@ -234,6 +243,10 @@ export default function Domain() {
                 />
                 {fields.message('domain')}
               </label>
+              <span className={s.subtle}>
+                دامنه‌ای را که خریده‌اید وارد کنید. بعد از بررسی، تیم میرای راهنمای تنظیم نام‌سرورها (NS) را
+                برایتان می‌فرستد.
+              </span>
               <div>
                 <button className={s.primary} disabled={busy}>
                   {busy ? 'در حال ثبت…' : 'ثبت درخواست اتصال'}
@@ -251,6 +264,7 @@ export default function Domain() {
                     setAction({ kind: 'remove', domain: salon.domain, domainStatus: salon.domainStatus })
                 }}
               >
+                {pending ? <CircleX size={17} /> : <Trash2 size={17} />}
                 {removeLabel}
               </button>
             </div>

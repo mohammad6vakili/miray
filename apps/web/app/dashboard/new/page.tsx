@@ -117,109 +117,111 @@ export default function CreateSalon() {
 
   return (
     <section className={s.onboard + ' ' + s.panel}>
-      <span className={s.icon + ' ' + s.rose}>
-        <Store size={29} />
-      </span>
-      <h1>{salon ? 'افزودن سالن جدید' : 'سالن خود را بسازید'}</h1>
-      <p>
-        {plan
-          ? 'پس از ساخت سالن، جزئیات پلن ' +
-            plan.name +
-            ' برای ' +
-            formatNumber(months) +
-            ' ماه را بررسی می‌کنید.'
-          : 'برای شروع فقط نام و آدرس اینترنتی سالن را وارد کنید.'}
-      </p>
-      <form noValidate className={s.stack} onSubmit={submit}>
-        <label className={s.field}>
-          نام سالن
-          <Input
-            {...fields.input('name')}
-            disabled={saving}
-            required
-            minLength={2}
-            maxLength={100}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="مثلاً سالن زیبایی یاس"
-            autoComplete="organization"
-          />
-          {fields.message('name')}
-        </label>
-        <div className={s.field}>
-          <label htmlFor="salon-slug">آدرس اینترنتی سالن</label>
-          <span className={s.suffix} dir="ltr" data-status={status}>
-            <AddressInput
-              {...slugInput}
-              id="salon-slug"
-              aria-invalid={invalid}
-              aria-describedby={slugInput['aria-describedby'] ?? 'slug-feedback'}
+      <div className={s.intro}>
+        <img src="/photos/salon.webp" width={2060} height={763} alt="" />
+      </div>
+      <div className={s.onboardFields}>
+        <h1>{salon ? 'افزودن سالن جدید' : 'سالن خود را بسازید'}</h1>
+        <p>
+          {plan
+            ? 'پس از ساخت سالن، جزئیات پلن ' +
+              plan.name +
+              ' برای ' +
+              formatNumber(months) +
+              ' ماه را بررسی می‌کنید.'
+            : 'برای شروع فقط نام و آدرس اینترنتی سالن را وارد کنید.'}
+        </p>
+        <form noValidate className={s.stack} onSubmit={submit}>
+          <label className={s.field}>
+            نام سالن
+            <Input
+              {...fields.input('name')}
               disabled={saving}
               required
-              value={slug}
-              onChange={(event) => {
-                const next = normalizeSlug(event.target.value)
-                if (slug === next) return
-                if (status === 'failed' || status === 'taken') dismissToast()
-                setCheck(undefined)
-                setSlug(next)
-              }}
-              maxLength={40}
-              autoCapitalize="none"
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="نام به انگلیسی"
+              minLength={2}
+              maxLength={100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="مثلاً سالن زیبایی یاس"
+              autoComplete="organization"
             />
-            .getmiray.ir
-          </span>
-          {fields.message('slug')}
-          <div className={s.slugFeedback} id="slug-feedback" role="status" data-status={status}>
-            {!slugInput['aria-invalid'] && (
-              <>
-                {status === 'checking' && <LoaderCircle className={s.spin} size={15} aria-hidden />}
-                {status === 'available' && <CircleCheck size={15} aria-hidden />}
-                {invalid && <CircleAlert size={15} aria-hidden />}
-                {status ? messages[status] : 'با حروف انگلیسی و عدد بنویسید.'}
-                {status === 'failed' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      dismissToast()
-                      setCheck({ slug, status: 'checking' })
-                      setRetry((value) => value + 1)
-                    }}
-                  >
-                    بررسی دوباره
-                  </button>
-                )}
-              </>
-            )}
+            {fields.message('name')}
+          </label>
+          <div className={s.field}>
+            <label htmlFor="salon-slug">آدرس اینترنتی سالن</label>
+            <span className={s.suffix} dir="ltr" data-status={status}>
+              <AddressInput
+                {...slugInput}
+                id="salon-slug"
+                aria-invalid={invalid}
+                aria-describedby={slugInput['aria-describedby'] ?? 'slug-feedback'}
+                disabled={saving}
+                required
+                value={slug}
+                onChange={(event) => {
+                  const next = normalizeSlug(event.target.value)
+                  if (slug === next) return
+                  if (status === 'failed' || status === 'taken') dismissToast()
+                  setCheck(undefined)
+                  setSlug(next)
+                }}
+                maxLength={40}
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="نام به انگلیسی"
+              />
+              .getmiray.ir
+            </span>
+            {fields.message('slug')}
+            <div className={s.slugFeedback} id="slug-feedback" role="status" data-status={status}>
+              {!slugInput['aria-invalid'] && (
+                <>
+                  {status === 'checking' && <LoaderCircle className={s.spin} size={15} aria-hidden />}
+                  {status === 'available' && <CircleCheck size={15} aria-hidden />}
+                  {invalid && <CircleAlert size={15} aria-hidden />}
+                  {status ? messages[status] : 'با حروف انگلیسی و عدد بنویسید.'}
+                  {status === 'failed' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dismissToast()
+                        setCheck({ slug, status: 'checking' })
+                        setRetry((value) => value + 1)
+                      }}
+                    >
+                      بررسی دوباره
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+            <span className={s.subtle}>این آدرس بعداً قابل تغییر نیست.</span>
           </div>
-          <span className={s.subtle}>این آدرس بعداً قابل تغییر نیست.</span>
-        </div>
-        <button className={s.primary} type="submit" disabled={saving || (!!slug && status !== 'available')}>
-          {saving ? 'در حال ساخت سالن…' : 'ساخت سالن'} <ArrowLeft size={18} />
-        </button>
-      </form>
-      {reviewing && (
-        <ConfirmDialog
-          title="ساخت سالن"
-          icon={Store}
-          description={
-            <>سالن «{name.trim()}» با آدرس زیر ساخته می‌شود. بعد از ثبت، امکان تغییر این آدرس را ندارید.</>
-          }
-          preview={<bdi dir="ltr">{slug}.getmiray.ir</bdi>}
-          confirmLabel="ساخت سالن"
-          onCancel={() => setReviewing(false)}
-          onConfirm={createSalon}
-          busy={saving}
-        />
-      )}
-      {salon && (
-        <Link className={s.textAction} href="/dashboard">
-          <ChevronRight size={17} /> بازگشت به سالن فعلی
-        </Link>
-      )}
+          <button className={s.primary} type="submit" disabled={saving || (!!slug && status !== 'available')}>
+            {saving ? 'در حال ساخت سالن…' : 'ساخت سالن'} <ArrowLeft size={18} />
+          </button>
+        </form>
+        {reviewing && (
+          <ConfirmDialog
+            title="ساخت سالن"
+            icon={Store}
+            description={
+              <>سالن «{name.trim()}» با آدرس زیر ساخته می‌شود. بعد از ثبت، امکان تغییر این آدرس را ندارید.</>
+            }
+            preview={<bdi dir="ltr">{slug}.getmiray.ir</bdi>}
+            confirmLabel="ساخت سالن"
+            onCancel={() => setReviewing(false)}
+            onConfirm={createSalon}
+            busy={saving}
+          />
+        )}
+        {salon && (
+          <Link className={s.textAction} href="/dashboard">
+            <ChevronRight size={17} /> بازگشت به سالن فعلی
+          </Link>
+        )}
+      </div>
     </section>
   )
 }

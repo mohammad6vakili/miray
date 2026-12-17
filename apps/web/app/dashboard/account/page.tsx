@@ -4,10 +4,12 @@ import { Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
-import { CircleUserRound, LogOut, Shield } from 'lucide-react'
+import { LockKeyhole, LogOut, Shield } from 'lucide-react'
 import { api } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
+import { AvatarEditor } from './AvatarEditor'
+import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
 export default function Account() {
@@ -40,12 +42,7 @@ export default function Account() {
         description={user.isAdmin ? 'حساب مدیر میرای' : 'این اطلاعات برای همه سالن‌های شما یکسان است.'}
       />
       <section className={s.panel}>
-        <div className={s.sectionHead}>
-          <span className={s.icon + ' ' + s.rose}>
-            <CircleUserRound size={23} />
-          </span>
-          <h2>اطلاعات شخصی</h2>
-        </div>
+        <AvatarEditor disabled={busy} />
         <form noValidate onSubmit={submit} className={s.stack}>
           <label className={s.field}>
             نام و نام خانوادگی
@@ -67,11 +64,14 @@ export default function Account() {
           </label>
           <label className={s.field}>
             شماره موبایل
-            <Input type="tel" dir="ltr" value={user.phone} readOnly />
+            <span className={a.mobile}>
+              <Input type="tel" dir="ltr" value={user.phone} readOnly />
+              <LockKeyhole size={16} aria-hidden />
+            </span>
             <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
           </label>
           {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
-          <div className={s.actions}>
+          <div className={s.actions + ' ' + a.save}>
             <button className={s.primary} type="submit" disabled={busy}>
               {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
             </button>

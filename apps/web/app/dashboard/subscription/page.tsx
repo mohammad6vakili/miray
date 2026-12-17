@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowUpLeft,
   CalendarClock,
@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   Crown,
   Download,
+  Info,
   MessageSquareText,
   Minus,
   ReceiptText,
@@ -35,7 +36,6 @@ import {
   type SubscriptionQuote,
 } from '@/lib/api'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Select } from '@/components/Controls'
 import {
   date,
   dateTime,
@@ -56,6 +56,7 @@ import b from './Subscription.module.css'
 
 const money = (value: number) => fa(value) + ' تومان'
 const live = featureCatalog.filter((f) => f.available)
+const planImages: Record<Plan, string> = { base: 'manager', pro: 'staff', infinite: 'studio-menu' }
 const labels = {
   purchase: 'خرید اشتراک',
   renew: 'تمدید اشتراک',
@@ -77,6 +78,32 @@ const explanations: Record<SubscriptionAction, string> = {
     'پلن جدید بلافاصله فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
   downgrade:
     'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار اشتراک همین سالن برمی‌گردد.',
+}
+
+function PeriodPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Period
+  onChange: (period: Period) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className={b.periods} role="group" aria-label="مدت اشتراک">
+      {periods.map((n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onChange(n)}
+          aria-pressed={value === n}
+          disabled={disabled}
+        >
+          {fa(n)} ماه
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
@@ -194,22 +221,20 @@ function Checkout({
   return (
     <Dialog title={labels[action]} close={close} busy={busy}>
       <form className={s.stack + ' ' + b.checkout} onSubmit={submit}>
-        <div>
-          <h3 className={b.name}>
-            {salon.name} · پلن {planName(plan)}
-          </h3>
+        <div className={b.checkoutHeading}>
+          <div className={s.row}>
+            <img src={'/photos/' + planImages[plan] + '.webp'} width={46} height={46} alt="" />
+            <div>
+              <h3>پلن {planName(plan)}</h3>
+              <span className={s.subtle}>{salon.name}</span>
+            </div>
+          </div>
           <p>{explanations[action]}</p>
         </div>
         {action !== 'upgrade' && (
           <div className={s.field}>
             مدت اشتراک
-            <Select
-              label="مدت اشتراک"
-              value={String(period)}
-              options={periods.map((n) => ({ value: String(n), label: fa(n) + ' ماه' }))}
-              onChange={(value) => changePeriod(periods.find((n) => String(n) === value) ?? 1)}
-              disabled={busy}
-            />
+            <PeriodPicker value={period} onChange={changePeriod} disabled={busy} />
           </div>
         )}
         {action === 'downgrade' && <LostAccess salon={salon} target={plan} />}
@@ -260,7 +285,7 @@ function Checkout({
             </p>
           </div>
         )}
-        <div className={s.actions}>
+        <div className={s.actions + ' ' + b.checkoutActions}>
           {!issue && quote?.available === false ? (
             <Link className={s.primary + ' ' + s.grow} href="/contact">
               تماس با تیم میرای
@@ -281,6 +306,12 @@ function Checkout({
       </form>
     </Dialog>
   )
+}
+
+function PaymentStatus({ payment, scheduled }: { payment: Payment; scheduled: boolean }) {
+  if (payment.cancelledAt) return <span className={b.status + ' ' + b.cancelled}>لغو شده</span>
+  if (scheduled) return <span className={b.status + ' ' + b.upcoming}>دورهٔ بعد</span>
+  return <span className={b.status}>ثبت شده</span>
 }
 
 function History({ salon }: { salon: Salon }) {
@@ -309,7 +340,7 @@ function History({ salon }: { salon: Salon }) {
     <section className={s.panel}>
       <div className={b.toolbar}>
         <div className={s.row}>
-          <span className={s.icon}>
+          <span className={s.icon + ' ' + s.violet}>
             <ReceiptText size={20} />
           </span>
           <h2>سوابق اشتراک</h2>
@@ -326,28 +357,30 @@ function History({ salon }: { salon: Salon }) {
         </button>
       )}
       {!items && !error && <Loading />}
-      {items?.length === 0 && <p className={b.empty}>هنوز اشتراکی برای این سالن ثبت نشده است.</p>}
+      {items?.length === 0 && (
+        <p className={b.empty}>پس از خرید، جزئیات پرداخت و تاریخ هر دوره را اینجا می‌بینید.</p>
+      )}
       {items?.map((item) => (
-        <details key={item.id} className={b.record}>
+        <details
+          key={item.id}
+          className={b.record}
+          onToggle={({ currentTarget }) => {
+            if (currentTarget.open) currentTarget.scrollIntoView({ block: 'nearest' })
+          }}
+        >
           <summary>
             <div>
               <strong>
                 {item.action ? labels[item.action] : 'اشتراک'} · {planName(item.plan)}
-                {item.months > 0 && ' · ' + fa(item.months) + ' ماه'}
               </strong>
-              <time className={s.subtle} dateTime={item.createdAt}>
-                {date(item.createdAt)}
-              </time>
+              <span className={s.subtle}>
+                <time dateTime={item.createdAt}>{date(item.createdAt)}</time>
+                {item.months > 0 && ' · ' + fa(item.months) + ' ماه'}
+              </span>
             </div>
             <div>
               <strong>{item.source === 'admin' ? 'بدون هزینه' : money(item.amount)}</strong>
-              <span className={s.subtle}>
-                {item.cancelledAt
-                  ? 'لغو شده'
-                  : item.id === salon.scheduled?.paymentId
-                    ? 'دورهٔ بعد'
-                    : 'ثبت شده'}
-              </span>
+              <PaymentStatus payment={item} scheduled={item.id === salon.scheduled?.paymentId} />
             </div>
             <ChevronDown size={17} />
           </summary>
@@ -465,8 +498,100 @@ function CurrentPlan({ salon, cancel }: { salon: Salon; cancel: () => void }) {
 function actionLabel(action: SubscriptionAction, name: string) {
   if (action === 'purchase') return 'انتخاب ' + name
   if (action === 'upgrade') return 'ارتقا به ' + name
-  if (action === 'downgrade') return 'انتخاب ' + name + ' برای دورهٔ بعد'
+  if (action === 'downgrade') return 'انتخاب برای دورهٔ بعد'
   return 'تمدید اشتراک'
+}
+
+function PlanCard({
+  plan,
+  action,
+  period,
+  highlighted,
+  checkout,
+}: {
+  plan: (typeof plans)[number]
+  action: SubscriptionAction
+  period: Period
+  highlighted: Plan | null
+  checkout: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const detailsId = useId()
+  const card = useRef<HTMLElement>(null)
+  const focused = plan.id === highlighted
+  const monthly = action === 'upgrade' || period === 1
+
+  useEffect(() => {
+    if (expanded) card.current?.scrollIntoView({ block: 'nearest' })
+  }, [expanded])
+
+  return (
+    <article ref={card} className={s.panel + ' ' + b.plan} data-highlight={focused}>
+      <div className={b.planHeader}>
+        <img src={'/photos/' + planImages[plan.id] + '.webp'} width={44} height={44} alt="" />
+        <h2>{plan.name}</h2>
+        {action === 'renew' ? (
+          <span className={s.badge + ' ' + s.active}>پلن فعلی</span>
+        ) : focused ? (
+          <span className={s.badge}>انتخاب شما</span>
+        ) : null}
+      </div>
+      <div className={b.price}>
+        <strong>{fa(monthly ? plan.price : planTotal(plan.id, period))}</strong>
+        {monthly ? 'تومان در ماه' : 'تومان برای ' + fa(period) + ' ماه'}
+        {action === 'upgrade' ? (
+          <div>فقط اختلاف قیمت تا پایان دوره</div>
+        ) : period !== 1 ? (
+          <div>ماهانه {money(plan.price)}</div>
+        ) : null}
+      </div>
+      <div className={b.allowance}>
+        <MessageSquareText size={17} />
+        {fa(plan.smsPerMonth)} پیامک رایگان در ماه
+      </div>
+      <div className={b.features} id={detailsId} data-expanded={expanded}>
+        <ul>
+          {live.map((feature) => {
+            const included = includesFeature(plan.id, feature.id)
+            return (
+              <li key={feature.id} className={included ? undefined : b.unavailable}>
+                {included ? <Check size={16} aria-label="دارد" /> : <Minus size={16} aria-label="ندارد" />}
+                {feature.title}
+              </li>
+            )
+          })}
+        </ul>
+        <div className={b.limits}>
+          ظرفیت پس از عرضهٔ ابزارهای سالن
+          <div>
+            {plan.providers === null && plan.branches === null
+              ? 'خدمت‌دهنده و شعبهٔ نامحدود'
+              : fa(plan.providers) + ' خدمت‌دهنده · ' + fa(plan.branches) + ' شعبه'}
+          </div>
+        </div>
+      </div>
+      <div className={b.planActions}>
+        <button
+          type="button"
+          className={b.toggle}
+          aria-label={'جزئیات پلن ' + plan.name}
+          aria-controls={detailsId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          جزئیات <ChevronDown size={16} />
+        </button>
+        <button
+          type="button"
+          className={focused || (!highlighted && plan.id === 'pro') ? s.primary : s.secondary}
+          aria-label={action === 'downgrade' ? 'انتخاب برای دورهٔ بعد، پلن ' + plan.name : undefined}
+          onClick={checkout}
+        >
+          {actionLabel(action, plan.name)}
+        </button>
+      </div>
+    </article>
+  )
 }
 
 export default function Subscription() {
@@ -482,7 +607,7 @@ export default function Subscription() {
 
   if (!salon) return null
   const selected = !message && plans.find((p) => p.id === query.get('plan'))?.id
-  const highlighted = selected || salon.plan
+  const highlighted = selected || (isActive(salon) ? salon.plan : null)
   const scheduled = salon.scheduled
 
   function complete(next: Salon) {
@@ -523,7 +648,7 @@ export default function Subscription() {
 
   return (
     <>
-      <PageTitle title="اشتراک و تمدید" description={salon.name}>
+      <PageTitle title="اشتراک و تمدید">
         <Link
           className={s.textAction}
           href={'/pricing?months=' + period + '#compare'}
@@ -540,81 +665,31 @@ export default function Subscription() {
           <section className={b.options}>
             <div className={b.toolbar}>
               <h2>مدت اشتراک</h2>
-              <div className={b.periods} role="group" aria-label="مدت اشتراک">
-                {periods.map((n) => (
-                  <button key={n} type="button" onClick={() => setPeriod(n)} aria-pressed={period === n}>
-                    {fa(n)} ماه
-                  </button>
-                ))}
-              </div>
+              <PeriodPicker value={period} onChange={setPeriod} />
             </div>
-            <div className={s.plans}>
-              {plans.map((plan) => {
-                const action = subscriptionAction(salon, plan.id)
-                const focus = plan.id === highlighted
-                return (
-                  <article key={plan.id} className={s.panel + ' ' + s.plan + (focus ? ' ' + s.chosen : '')}>
-                    <div className={b.toolbar}>
-                      <h2>{plan.name}</h2>
-                      {action === 'renew' ? (
-                        <span className={s.badge + ' ' + s.active}>پلن فعلی</span>
-                      ) : selected === plan.id ? (
-                        <span className={s.badge}>انتخاب شما</span>
-                      ) : null}
-                    </div>
-                    <p>
-                      <strong>{fa(plan.price)}</strong> تومان در ماه
-                    </p>
-                    <div className={b.duration}>
-                      {action === 'upgrade'
-                        ? 'فقط اختلاف قیمت تا پایان دوره'
-                        : 'مجموع ' + fa(period) + ' ماه · ' + money(planTotal(plan.id, period))}
-                    </div>
-                    <ul>
-                      <li>
-                        <Check size={16} aria-hidden />
-                        {fa(plan.smsPerMonth)} پیامک رایگان در ماه
-                      </li>
-                      {live.map((feature) => {
-                        const included = includesFeature(plan.id, feature.id)
-                        return (
-                          <li key={feature.id} className={included ? undefined : b.unavailable}>
-                            {included ? (
-                              <Check size={16} aria-label="دارد" />
-                            ) : (
-                              <Minus size={16} aria-label="ندارد" />
-                            )}
-                            {feature.title}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    <div className={b.limits}>
-                      ظرفیت پس از عرضهٔ ابزارهای سالن
-                      <div>
-                        {plan.providers ? fa(plan.providers) + ' خدمت‌دهنده' : 'خدمت‌دهندهٔ نامحدود'}
-                        {' · '}
-                        {plan.branches ? fa(plan.branches) + ' شعبه' : 'شعبهٔ نامحدود'}
-                      </div>
-                    </div>
-                    <button
-                      className={focus || (!highlighted && plan.id === 'pro') ? s.primary : s.secondary}
-                      onClick={() => setCheckout(plan.id)}
-                    >
-                      {actionLabel(action, plan.name)}
-                    </button>
-                  </article>
-                )
-              })}
+            <div className={b.plans}>
+              {plans.map((plan) => (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  period={period}
+                  action={subscriptionAction(salon, plan.id)}
+                  highlighted={highlighted}
+                  checkout={() => setCheckout(plan.id)}
+                />
+              ))}
             </div>
-            <p className={s.subtle}>
-              تمدید خودکار نیست.{' '}
-              {isActive(salon) &&
-                'ارتقا از همین امروز و تغییر به پلن ارزان‌تر از پایان دورهٔ فعلی انجام می‌شود.'}
+            <p className={s.subtle + ' ' + b.note}>
+              <Info size={16} />
+              <span>
+                اشتراک به‌صورت خودکار تمدید نمی‌شود.{' '}
+                {isActive(salon) &&
+                  'ارتقا از همین امروز و تغییر به پلن ارزان‌تر از پایان دورهٔ فعلی انجام می‌شود.'}
+              </span>
             </p>
           </section>
         )}
-        <Link className={s.listButton} href="/dashboard/sms">
+        <Link className={s.listButton + ' ' + b.sms} href="/dashboard/sms">
           <span className={s.icon + ' ' + s.rose}>
             <MessageSquareText size={20} />
           </span>

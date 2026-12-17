@@ -1,6 +1,10 @@
 'use client'
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
+import m from './Modal.module.css'
+
+// Keep the dashboard presentation for confirmations portalled to document.body.
+export const MobileSheets = createContext(false)
 
 type ModalProps = {
   className: string
@@ -14,20 +18,17 @@ type ModalProps = {
 
 export function Modal({ className, titleId, descriptionId, role, busy, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const sheets = useContext(MobileSheets)
+  const start = useRef(0)
   useLayoutEffect(() => {
     const dialog = ref.current!
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     dialog.showModal()
-    return () => {
-      dialog.close()
-      document.body.style.overflow = overflow
-    }
+    return () => dialog.close()
   }, [])
   return (
     <dialog
       ref={ref}
-      className={className}
+      className={sheets ? className + ' ' + m.sheet : className}
       role={role}
       aria-modal="true"
       aria-labelledby={titleId}
@@ -44,6 +45,29 @@ export function Modal({ className, titleId, descriptionId, role, busy, onClose, 
           onClose()
       }}
     >
+      {sheets && (
+        <div
+          className={m.handle}
+          aria-hidden
+          onPointerDown={(event) => {
+            if (busy || !event.isPrimary || event.button !== 0) return
+            start.current = event.clientY
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }}
+          onPointerMove={(event) => {
+            if (busy || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+            const distance = Math.max(0, event.clientY - start.current)
+            ref.current!.style.translate = '0 ' + distance + 'px'
+          }}
+          onPointerUp={(event) => {
+            if (busy || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+            if (event.clientY - start.current > 64) onClose()
+          }}
+          onLostPointerCapture={() => {
+            ref.current?.style.removeProperty('translate')
+          }}
+        />
+      )}
       {children}
     </dialog>
   )

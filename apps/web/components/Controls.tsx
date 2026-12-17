@@ -32,6 +32,12 @@ export function FieldError({ message, id }: { message?: string; id?: string }) {
   )
 }
 
+function toastTarget() {
+  return (
+    document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]') || document.body
+  )
+}
+
 export function ToastHost() {
   const [alert, setAlert] = useState<{ message: string; target: Element } | null>(null)
   const notice = useRef<HTMLDivElement>(null)
@@ -44,7 +50,7 @@ export function ToastHost() {
       if (!message) return setAlert(null)
       setAlert({
         message,
-        target: document.querySelector('dialog[open]') || document.body,
+        target: toastTarget(),
       })
       timer = window.setTimeout(() => setAlert(null), 4600)
     }
@@ -60,7 +66,7 @@ export function ToastHost() {
   useLayoutEffect(() => {
     // An error can also close the dialog in the same render, e.g. when a salon address is taken.
     if (alert && !alert.target.isConnected) {
-      setAlert({ ...alert, target: document.querySelector('dialog[open]') || document.body })
+      setAlert({ ...alert, target: toastTarget() })
       return
     }
     const node = notice.current

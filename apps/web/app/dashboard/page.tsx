@@ -3,10 +3,21 @@
 import { Input, Textarea } from '@/components/Inputs'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronLeft, Crown, Globe2, PencilLine, Plus, Store } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronLeft,
+  Crown,
+  Globe2,
+  MessageSquareText,
+  PencilLine,
+  Store,
+  Check,
+  Copy,
+} from 'lucide-react'
 import { api, englishDigits, persianDigits, type Salon } from '@/lib/api'
 import { validation } from '@/components/Controls'
-import { SmsWidget } from './sms/Balance'
+import { useSmsBalance } from './sms/Balance'
 import {
   date,
   dateTime,
@@ -15,11 +26,13 @@ import {
   handleFailure,
   useValidation,
   isActive,
-  PageTitle,
+  fa,
+  Loading,
   planName,
   useDashboard,
 } from './shared'
 import s from './dashboard.module.css'
+import h from './Home.module.css'
 
 function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
   const { saveSalon } = useDashboard()
@@ -105,122 +118,198 @@ function EditSalon({ salon, close }: { salon: Salon; close: () => void }) {
   )
 }
 
-export default function Overview() {
-  const { salon, tenantId } = useDashboard()
-  const [editing, setEditing] = useState(false)
-  if (!salon) return null
+function Membership({ salon }: { salon: Salon }) {
   const active = isActive(salon)
+  const next = salon.scheduled
+  const title = salon.suspended
+    ? 'دسترسی محدود است'
+    : active
+      ? 'پلن ' + planName(salon.plan)
+      : salon.plan
+        ? 'زمان تمدید اشتراک'
+        : 'یک قدم تا شروع'
+  const action = salon.suspended
+    ? 'جزئیات اشتراک'
+    : next
+      ? 'مدیریت تغییر پلن'
+      : salon.plan
+        ? 'مدیریت و تمدید'
+        : 'مشاهده پلن‌ها'
   return (
-    <>
-      <PageTitle title={salon.name} description="اطلاعات و اشتراک سالن شما در میرای">
-        {!tenantId && (
-          <Link className={s.secondary} href="/dashboard/new">
-            <Plus size={18} />
-            افزودن سالن
-          </Link>
+    <section className={h.banner}>
+      <img src="/photos/miray-membership.webp" alt="" fetchPriority="high" width={1902} height={827} />
+      <div className={h.copy}>
+        <span className={h.kicker}>
+          <Crown size={17} />
+          اشتراک میرای
+        </span>
+        <h2>{title}</h2>
+        <p>
+          {salon.suspended
+            ? 'وضعیت اشتراک سالن را بررسی کنید.'
+            : salon.expiresAt
+              ? (active ? 'اعتبار تا ' : 'پایان اعتبار در ') + date(salon.expiresAt)
+              : 'برای فعال‌سازی سالن، پلن مناسب خود را انتخاب کنید.'}
+        </p>
+        {next && (
+          <p>
+            پلن {planName(next.plan)} از {dateTime(next.startsAt)}
+          </p>
         )}
-      </PageTitle>
-      <div className={s.stack}>
-        <section className={s.hero}>
-          <div>
-            <div className={s.row}>
-              <Crown size={20} /> اشتراک میرای
+        <Link className={s.primary} href="/dashboard/subscription">
+          {action} <ArrowLeft size={17} />
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+function SmsCard({ salon }: { salon: Salon }) {
+  const { account, retry } = useSmsBalance()
+  return (
+    <section className={h.card + ' ' + h.sms}>
+      <h2>
+        <span className={s.icon}>
+          <MessageSquareText size={20} />
+        </span>
+        موجودی پیامک
+      </h2>
+      {retry ||
+        (account ? (
+          <div className={h.balance}>
+            <span className={h.total}>
+              <strong>{fa(account.total)}</strong> پیامک
+            </span>
+            <div className={h.meter} aria-hidden>
+              {!!account.total && <span style={{ width: (account.free / account.total) * 100 + '%' }} />}
             </div>
-            <h2>{salon.plan ? 'پلن ' + planName(salon.plan) : 'انتخاب اشتراک'}</h2>
-            <p>
-              {salon.suspended
-                ? 'دسترسی این سالن موقتاً محدود است.'
-                : salon.expiresAt
-                  ? (active ? 'اعتبار تا ' : 'پایان اعتبار در ') + date(salon.expiresAt)
-                  : 'برای فعال‌سازی سالن یک پلن انتخاب کنید.'}
-            </p>
-            {salon.scheduled && (
-              <p>
-                پلن {planName(salon.scheduled.plan)} از {dateTime(salon.scheduled.startsAt)}
-              </p>
-            )}
-            <Link className={s.primary} href="/dashboard/subscription">
-              {salon.scheduled
-                ? 'مدیریت تغییر پلن'
-                : salon.suspended
-                  ? 'جزئیات اشتراک'
-                  : salon.plan
-                    ? 'مدیریت و تمدید'
-                    : 'مشاهده پلن‌ها'}{' '}
-              <ArrowLeft size={18} />
-            </Link>
+            <div className={h.split}>
+              <span>{fa(account.free)} رایگان</span>
+              <span>{fa(account.paid)} خریداری‌شده</span>
+            </div>
           </div>
-          <div aria-hidden className={s.monogram} />
-        </section>
-        <SmsWidget salon={salon} />
-        <div className={s.grid}>
-          <section className={s.panel}>
-            <div className={s.between}>
-              <div className={s.row}>
-                <span className={s.icon + ' ' + s.rose}>
-                  <Store size={21} />
-                </span>
-                <h2>اطلاعات سالن</h2>
-              </div>
-              {!salon.suspended && (
-                <button className={s.textAction} onClick={() => setEditing(true)}>
-                  <PencilLine size={17} /> ویرایش
-                </button>
-              )}
-            </div>
-            <dl className={s.details}>
-              <div>
-                <dt>نام سالن</dt>
-                <dd>{salon.name}</dd>
-              </div>
-              <div>
-                <dt>تلفن</dt>
-                <dd>{salon.phone ? <bdi dir="ltr">{persianDigits(salon.phone)}</bdi> : 'ثبت نشده'}</dd>
-              </div>
-              <div>
-                <dt>شهر</dt>
-                <dd>{salon.city || 'ثبت نشده'}</dd>
-              </div>
-              <div>
-                <dt>نشانی</dt>
-                <dd>{salon.address || 'ثبت نشده'}</dd>
-              </div>
-            </dl>
-          </section>
-          <section className={s.panel}>
-            <div className={s.between}>
-              <div className={s.row}>
-                <span className={s.icon + ' ' + s.violet}>
-                  <Globe2 size={22} />
-                </span>
-                <h2>دامنه سالن</h2>
-              </div>
-              <Link href="/dashboard/domain" className={s.textAction}>
-                مدیریت <ChevronLeft size={17} />
-              </Link>
-            </div>
-            <dl className={s.details}>
-              <div>
-                <dt>آدرس میرای</dt>
-                <dd>
-                  <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
-                </dd>
-              </div>
-              <div>
-                <dt>دامنه اختصاصی</dt>
-                <dd>{salon.domain ? <bdi dir="ltr">{salon.domain}</bdi> : 'ثبت نشده'}</dd>
-              </div>
-              {salon.domain && (
-                <div>
-                  <dt>وضعیت اتصال</dt>
-                  <dd>{domainLabel(salon)}</dd>
-                </div>
-              )}
-            </dl>
-          </section>
+        ) : (
+          <Loading />
+        ))}
+      <Link className={h.action} href="/dashboard/sms">
+        {salon.suspended ? 'مشاهده سوابق' : 'شارژ پیامک'} <ChevronLeft size={17} />
+      </Link>
+    </section>
+  )
+}
+
+function AddressCard({ salon }: { salon: Salon }) {
+  const [copied, setCopied] = useState(false)
+  const [fallback, setFallback] = useState(false)
+  const address = salon.slug + '.getmiray.ir'
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText('https://' + address)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2200)
+    } catch {
+      setFallback(true)
+    }
+  }
+  return (
+    <section className={h.card + ' ' + h.domain}>
+      <h2>
+        <span className={s.icon}>
+          <Globe2 size={20} />
+        </span>
+        دامنه سالن
+      </h2>
+      <div className={h.address}>
+        <span className={s.subtle}>آدرس میرای</span>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={copied ? 'کپی شد' : 'کپی آدرس سالن'}
+          aria-live="polite"
+        >
+          <bdi dir="ltr">{address}</bdi>
+          {copied ? <Check size={16} /> : <Copy size={15} />}
+        </button>
+        {fallback && (
+          <span role="status" className={s.subtle}>
+            آدرس را انتخاب و کپی کنید.
+          </span>
+        )}
+        <span className={s.subtle}>دامنه اختصاصی</span>
+        <div>
+          {salon.domain ? (
+            <>
+              <bdi dir="ltr">{salon.domain}</bdi> · {domainLabel(salon)}
+            </>
+          ) : (
+            'متصل نشده'
+          )}
         </div>
       </div>
+      <Link className={h.action} href="/dashboard/domain">
+        مدیریت دامنه <ChevronLeft size={17} />
+      </Link>
+    </section>
+  )
+}
+
+const weekday = new Intl.DateTimeFormat('fa-IR', {
+  weekday: 'long',
+  timeZone: 'Asia/Tehran',
+})
+
+export default function Overview() {
+  const { salon, user } = useDashboard()
+  const [editing, setEditing] = useState(false)
+  if (!salon) return null
+  const name = user.name?.trim().split(/\s+/)[0]
+  const now = new Date()
+  return (
+    <div className={h.home}>
+      <header className={h.greeting}>
+        <h1>{name ? 'سلام، ' + name : 'به میرای خوش آمدید'}</h1>
+        <span>
+          <CalendarDays size={17} />
+          {weekday.format(now)}، {date(now.toISOString())}
+        </span>
+      </header>
+      <Membership salon={salon} />
+      <div className={h.cards}>
+        <section className={h.card + ' ' + h.info}>
+          <h2>
+            <span className={s.icon}>
+              <Store size={20} />
+            </span>
+            اطلاعات سالن
+          </h2>
+          <dl className={h.facts}>
+            <div>
+              <dt>نام سالن</dt>
+              <dd>{salon.name}</dd>
+            </div>
+            <div>
+              <dt>تلفن</dt>
+              <dd>{salon.phone ? <bdi dir="ltr">{persianDigits(salon.phone)}</bdi> : 'ثبت نشده'}</dd>
+            </div>
+            <div>
+              <dt>شهر</dt>
+              <dd>{salon.city || 'ثبت نشده'}</dd>
+            </div>
+            <div>
+              <dt>نشانی</dt>
+              <dd>{salon.address || 'ثبت نشده'}</dd>
+            </div>
+          </dl>
+          {!salon.suspended && (
+            <button className={h.action} onClick={() => setEditing(true)}>
+              ویرایش اطلاعات <PencilLine size={16} />
+            </button>
+          )}
+        </section>
+        <SmsCard salon={salon} />
+        <AddressCard salon={salon} />
+      </div>
       {editing && <EditSalon salon={salon} close={() => setEditing(false)} />}
-    </>
+    </div>
   )
 }

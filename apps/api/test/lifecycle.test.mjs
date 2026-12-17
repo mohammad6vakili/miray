@@ -8,6 +8,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
+import sharp from 'sharp'
 
 const adminPhone = '09120000000'
 const ownerPhone = '09120000001'
@@ -87,6 +88,44 @@ function client(base, host = 'localhost') {
   }
   return { send, login }
 }
+
+test('profile photos are private to the account, normalized and removable', async (t) => {
+  const base = await boot(t)
+  const owner = client(base)
+  const admin = client(base)
+  const update = (avatar, status) => owner.send('/me/avatar', 'PATCH', { avatar }, status)
+  const prefix = 'data:image/jpeg;base64,'
+  const jpeg = async (width) => {
+    const image = sharp({ create: { width, height: 192, channels: 3, background: '#9c0041' } })
+    return prefix + (await image.jpeg().withMetadata().toBuffer()).toString('base64')
+  }
+  await update(null, 401)
+  assert.equal((await owner.login(ownerPhone)).user.avatar, null)
+  await update(await jpeg(192))
+  const { avatar } = (await owner.send('/me')).user
+  assert.match(avatar, /^data:image\/webp;base64,/)
+  const photo = await sharp(Buffer.from(avatar.split(',')[1], 'base64')).metadata()
+  assert.equal(photo.width, 192)
+  assert.equal(photo.height, 192)
+  assert.equal(photo.exif, undefined)
+  for (const invalid of [
+    undefined,
+    '',
+    'https://example.com/avatar',
+    prefix + '/9j/AAAA',
+    prefix + 'A'.repeat(30_000),
+    await jpeg(191),
+  ]) {
+    await update(invalid, 400)
+  }
+  assert.equal((await client(base).login(ownerPhone)).user.avatar, avatar)
+  assert.equal((await admin.login(adminPhone)).user.avatar, null)
+  assert.ok((await admin.send('/admin')).users.every((user) => !('avatar' in user)))
+  await admin.send('/me/avatar', 'PATCH', { avatar: null })
+  assert.equal((await owner.send('/me', 'PATCH', { name: 'مالک سالن' })).user.avatar, avatar)
+  await update(null)
+  assert.equal((await owner.send('/me')).user.avatar, null)
+})
 
 test('owner, tenant, admin and public contact flows on a disposable database', async (t) => {
   const base = await boot(t)

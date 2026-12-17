@@ -1,0 +1,53 @@
+.handle {
+  display: none;
+}
+@media (max-width: 800px) {
+  dialog.sheet[open][aria-modal] {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - max(20px, env(safe-area-inset-top)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -12px 48px #30142514;
+    padding-top: 0;
+    animation: slideUp 0.32s cubic-bezier(0.2, 0.84, 0.32, 1);
+  }
+  .sheet[role='alertdialog'] {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .handle {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .handle::after {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 5px;
+    background: #dedce1;
+  }
+  dialog.sheet[open][aria-modal]::backdrop {
+    background: #23162259;
+    backdrop-filter: blur(4px);
+    animation: shade 0.22s ease-out;
+  }
+}
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+}

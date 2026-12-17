@@ -63,6 +63,10 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
+/* Nested dialogs can unmount in either order during navigation. */
+body:has(dialog[open][aria-modal='true']) {
+  overflow: hidden;
+}
 button,
 input,
 textarea,

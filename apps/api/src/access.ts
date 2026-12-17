@@ -61,9 +61,11 @@ export class Access {
     return salon.id
   }
 
-  async session(req: Request): Promise<Session> {
+  async session(req: Request, { includeAvatar = false } = {}): Promise<Session> {
     const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
-      'SELECT u.id,u.name,u.phone FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()',
+      `SELECT u.id,u.name,u.phone${includeAvatar ? ',u.avatar' : ''}
+       FROM users u JOIN sessions s ON s.user_id=u.id
+       WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()`,
       [sessionHash(req), hostOf(req)],
     )
     if (!account) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')

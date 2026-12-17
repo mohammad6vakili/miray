@@ -117,7 +117,9 @@ export function recommendPlan(providers: number, branches: number, features: rea
   return tier.id
 }
 
-export type User = { id: string; phone: string; name: string; isAdmin: boolean }
+export type User = { id: string; phone: string; name: string; isAdmin: boolean; avatar?: string | null }
+export const avatarSize = 192
+export const avatarMaxLength = 30_000 // Keep the encoded image and its JSON envelope below the proxy limit.
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
 export type Salon = {

@@ -1,34 +1,15 @@
 'use client'
 
-import Link from 'next/link'
-import { LogoutButton } from '@/components/LogoutButton'
 import { usePathname, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  Check,
-  ChevronsUpDown,
-  CircleUserRound,
-  Crown,
-  Globe2,
-  House,
-  LogOut,
-  MessageSquareText,
-  Plus,
-  Store,
-} from 'lucide-react'
-import { Brand } from '@/components/Brand'
+import { startTransition, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api, persianDigits, type Session, type Salon } from '@/lib/api'
-import { Dashboard, Dialog, errorMessage, Notice, usePeriodEnd } from './shared'
+import { api, type Session, type Salon } from '@/lib/api'
+import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
+import { SmsProvider } from './sms/Balance'
+import { AppFrame } from './AppFrame'
 import s from './dashboard.module.css'
 
-const nav = [
-  { href: '/dashboard', Icon: House, label: 'خانه' },
-  { href: '/dashboard/subscription', Icon: Crown, label: 'اشتراک' },
-  { href: '/dashboard/sms', Icon: MessageSquareText, label: 'پیامک' },
-  { href: '/dashboard/domain', Icon: Globe2, label: 'دامنه' },
-  { href: '/dashboard/account', Icon: CircleUserRound, label: 'حساب کاربری' },
-]
 const storageKey = 'miray:salon'
 
 function remember(id: string) {
@@ -42,7 +23,6 @@ function remember(id: string) {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [salonId, setSalonId] = useState('')
-  const [switching, setSwitching] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
   const path = usePathname()
@@ -107,7 +87,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     )
   }
 
-  const { salons, user, tenantId } = session
   const saveSalon = (next: Salon) => {
     pending.current++
     setSession((prev) =>
@@ -128,125 +107,21 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     setSession((prev) => (prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
 
-  const newSalon = path === '/dashboard/new'
-  const context = { ...session, salon, saveSalon, saveName, refresh }
-  const profile = (
-    <Link href="/dashboard/account" className={s.row}>
-      <span className={s.icon}>
-        <CircleUserRound size={23} />
-      </span>
-      <div className={s.grow}>
-        <strong className={s.truncate}>{user.name || 'حساب من'}</strong>
-        <span className={s.subtle}>
-          <bdi dir="ltr">{persianDigits(user.phone)}</bdi>
-        </span>
-      </div>
-    </Link>
-  )
-  const logoutButton = (
-    <LogoutButton className={s.logout} redirectTo={tenantId ? '/login' : '/'} aria-label="خروج از حساب">
-      <LogOut size={18} />
-      خروج از حساب
-    </LogoutButton>
-  )
+  function selectSalon(id: string) {
+    remember(id)
+    startTransition(() => {
+      setSalonId(id)
+      router.push('/dashboard')
+    })
+  }
 
   return (
-    <Dashboard.Provider value={context}>
-      <div className={s.shell}>
-        {salon && !newSalon ? (
-          <aside className={s.sidebar}>
-            <Link href={tenantId ? '/dashboard' : '/'} className={s.brand} aria-label="میرای">
-              <Brand />
-            </Link>
-            <button className={s.switcher} onClick={() => setSwitching(true)}>
-              <span className={s.icon + ' ' + s.rose}>
-                <Store size={21} />
-              </span>
-              <div className={s.grow}>
-                <strong className={s.truncate}>{salon.name}</strong>
-                <span dir="ltr" className={s.subtle + ' ' + s.truncate}>
-                  <bdi>{salon.slug}.getmiray.ir</bdi>
-                </span>
-              </div>
-              <ChevronsUpDown size={16} aria-hidden />
-            </button>
-            <nav className={s.nav} aria-label="پنل سالن">
-              {nav.map(({ href, label, Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={s.navLink}
-                  aria-current={path === href ? 'page' : undefined}
-                >
-                  <Icon size={21} strokeWidth={1.8} />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-            <div className={s.foot}>
-              <div>{profile}</div>
-              {logoutButton}
-            </div>
-          </aside>
-        ) : (
-          <header className={s.simpleHeader}>
-            <Link href={salon ? '/dashboard' : '/'} aria-label="میرای">
-              <Brand />
-            </Link>
-            <div className={s.row}>
-              {profile}
-              {logoutButton}
-            </div>
-          </header>
-        )}
-
-        <main className={salon && !newSalon ? s.content : s.simple}>
-          <div className={s.container}>
-            {salon?.suspended && !newSalon && (
-              <div className={s.suspended}>
-                <Notice kind="error">
-                  دسترسی این سالن موقتاً محدود است. <Link href="/contact">تماس با تیم میرای</Link>
-                </Notice>
-              </div>
-            )}
-            <div key={salon?.id}>{children}</div>
-          </div>
-        </main>
-
-        {switching && (
-          <Dialog title={tenantId ? 'سالن شما' : 'انتخاب سالن'} close={() => setSwitching(false)}>
-            <div className={s.stack}>
-              {salons.map((item) => (
-                <button
-                  key={item.id}
-                  className={s.listButton}
-                  aria-pressed={item.id === salon?.id}
-                  onClick={() => {
-                    setSwitching(false)
-                    router.push('/dashboard')
-                    setSalonId(item.id)
-                    remember(item.id)
-                  }}
-                >
-                  <Store size={20} />
-                  <span className={s.grow}>
-                    <b>{item.name}</b>
-                    <span className={s.subtle}>
-                      <bdi>{item.slug}.getmiray.ir</bdi>
-                    </span>
-                  </span>
-                  {item.id === salon?.id && <Check size={18} />}
-                </button>
-              ))}
-              {!tenantId && (
-                <Link href="/dashboard/new" className={s.secondary} onClick={() => setSwitching(false)}>
-                  <Plus size={19} /> افزودن سالن
-                </Link>
-              )}
-            </div>
-          </Dialog>
-        )}
-      </div>
+    <Dashboard.Provider value={{ ...session, salon, saveSalon, saveName, refresh }}>
+      <SmsProvider key={salon?.id} salon={salon}>
+        <MobileSheets.Provider value={true}>
+          <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
+        </MobileSheets.Provider>
+      </SmsProvider>
     </Dashboard.Provider>
   )
 }

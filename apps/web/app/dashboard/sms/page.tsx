@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, MessageSquareText, Plus, ReceiptText, Wallet } from 'lucide-react'
+import { ChevronDown, Clock3, MessageSquareText, Plus, ReceiptText, Send, Wallet } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
@@ -19,7 +19,7 @@ import {
   type SmsPayment,
 } from '@/lib/api'
 import { date, dateTime, fa, handleFailure, Loading, Notice, PageTitle, useDashboard } from '../shared'
-import { useSmsAccount } from './Balance'
+import { useSmsBalance } from './Balance'
 import s from '../dashboard.module.css'
 import receipt from '../subscription/Subscription.module.css'
 import m from './Sms.module.css'
@@ -34,22 +34,22 @@ function Balance({ account, salon }: { account: SmsAccount; salon: Salon }) {
   return (
     <section className={s.panel + ' ' + m.balance}>
       <div className={m.heading}>
-        <div className={s.row}>
-          <span className={s.icon + ' ' + s.rose}>
-            <MessageSquareText size={21} />
-          </span>
+        <div>
           <h2>موجودی پیامک</h2>
+          <div className={m.amount} aria-live="polite" aria-atomic="true">
+            <strong>{fa(total)}</strong> پیامک
+          </div>
         </div>
-        <div className={m.amount} aria-live="polite">
-          <strong>{fa(total)}</strong> پیامک
-        </div>
+        <span className={m.plane} aria-hidden>
+          <Send size={29} strokeWidth={1.7} />
+        </span>
       </div>
       <div className={m.breakdown}>
         <div>
-          <span>رایگان این ماه</span>
+          <span>سهمیهٔ رایگان این ماه</span>
           <strong>
             {fa(free)}
-            {allowance > 0 && ' از ' + fa(allowance)}
+            {allowance > 0 && <span> از {fa(allowance)}</span>}
           </strong>
         </div>
         {allowance > 0 && (
@@ -59,27 +59,33 @@ function Balance({ account, salon }: { account: SmsAccount; salon: Salon }) {
         )}
         <div>
           <span>
-            خریداری‌شده <span className={s.subtle}>بدون انقضا</span>
+            خریداری‌شده <span className={m.permanent}>بدون انقضا</span>
           </span>
           <strong>{fa(paid)}</strong>
         </div>
       </div>
-      <p className={s.subtle}>
+      <div className={m.note}>
         {resetAt ? (
           <>
-            {free
-              ? 'اول پیامک‌های رایگان مصرف می‌شوند.'
-              : paid
-                ? 'سهمیهٔ رایگان تمام شده و از شارژ شما کم می‌شود.'
-                : 'موجودی تمام شده است. برای ارسال، پنل را شارژ کنید.'}
-            <br />
-            {renews ? 'سهمیهٔ بعدی از ' : 'پایان اعتبار سهمیه در '}
-            <time dateTime={resetAt}>{dateTime(resetAt)}</time>
+            <p>
+              {free
+                ? 'اول پیامک‌های رایگان مصرف می‌شوند.'
+                : paid
+                  ? 'سهمیهٔ رایگان تمام شده و از شارژ شما کم می‌شود.'
+                  : 'موجودی تمام شده است. برای ارسال، پنل را شارژ کنید.'}
+            </p>
+            <div>
+              <Clock3 size={15} aria-hidden />
+              <span>
+                {renews ? 'سهمیهٔ بعدی از ' : 'پایان اعتبار سهمیه در '}
+                <time dateTime={resetAt}>{dateTime(resetAt)}</time>
+              </span>
+            </div>
           </>
         ) : (
-          'با اشتراک فعال، هر ماه متناسب با پلن سالن پیامک رایگان می‌گیرید.'
+          <p>با اشتراک فعال، هر ماه متناسب با پلن سالن پیامک رایگان می‌گیرید.</p>
         )}
-      </p>
+      </div>
     </section>
   )
 }
@@ -91,15 +97,8 @@ function readQuantity(input: string) {
   return isSmsQuantity(count) ? count : 0
 }
 
-function TopUp({
-  salon,
-  available,
-  purchased,
-}: {
-  salon: Salon
-  available: boolean
-  purchased: (next: SmsAccount) => void
-}) {
+function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
+  const { purchased } = useSmsBalance()
   const [input, setInput] = useState(String(presets[0]))
   const [review, setReview] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -217,7 +216,7 @@ function TopUp({
           </p>
         ) : (
           <button type="submit" className={s.primary} disabled={busy}>
-            <Plus size={18} /> شارژ پیامک
+            <Plus size={18} aria-hidden /> شارژ پیامک
           </button>
         )}
         {success && <Notice kind="success">{success}</Notice>}
@@ -251,26 +250,25 @@ function TopUp({
 
 function History({ payments }: { payments: SmsPayment[] }) {
   return (
-    <section className={s.panel}>
-      <div className={s.sectionHead}>
-        <span className={s.icon}>
+    <section className={s.panel + ' ' + m.history}>
+      <div className={s.row}>
+        <span className={s.icon + ' ' + m.receiptIcon}>
           <ReceiptText size={20} />
         </span>
         <h2>سوابق شارژ پیامک</h2>
       </div>
-      {!payments.length && <p>هنوز شارژی برای این سالن ثبت نشده است.</p>}
+      {!payments.length && <p className={m.empty}>بعد از اولین شارژ، رسید پرداخت را اینجا می‌بینید.</p>}
       {payments.map((item) => (
         <details key={item.id} className={receipt.record}>
           <summary>
             <div>
-              <strong>شارژ پنل پیامک</strong>
+              <strong>شارژ {fa(item.quantity)} پیامک</strong>
               <time className={s.subtle} dateTime={item.createdAt}>
                 {date(item.createdAt)}
               </time>
             </div>
             <div>
               <strong>{money(item.amount)}</strong>
-              <span className={s.subtle}>{fa(item.quantity)} پیامک</span>
             </div>
             <ChevronDown size={17} />
           </summary>
@@ -294,20 +292,22 @@ function History({ payments }: { payments: SmsPayment[] }) {
   )
 }
 
-function SmsPanel({ salon }: { salon: Salon }) {
-  const { account, retry, purchased } = useSmsAccount(salon)
+export default function Sms() {
+  const { salon } = useDashboard()
+  const { account, retry, payments } = useSmsBalance()
+  if (!salon) return null
   return (
     <>
-      <PageTitle title="پیامک" description={salon.name} />
+      <PageTitle title="پنل پیامک" />
       <div className={s.stack}>
         {retry}
         {account ? (
           <>
-            <div className={s.grid}>
+            <div className={m.cards}>
               <Balance account={account} salon={salon} />
-              <TopUp salon={salon} available={account.available} purchased={purchased} />
+              <TopUp salon={salon} available={account.available} />
             </div>
-            <History payments={account.payments} />
+            {payments ? <History payments={payments} /> : !retry && <Loading />}
           </>
         ) : (
           !retry && <Loading />
@@ -315,9 +315,4 @@ function SmsPanel({ salon }: { salon: Salon }) {
       </div>
     </>
   )
-}
-
-export default function Sms() {
-  const { salon } = useDashboard()
-  return salon && <SmsPanel salon={salon} />
 }
