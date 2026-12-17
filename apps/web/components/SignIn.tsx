@@ -1,7 +1,15 @@
 'use client'
 
 import { Input } from '@/components/Inputs'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ClipboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ClipboardEvent,
+} from 'react'
 import { ArrowLeft, ChevronRight, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -16,6 +24,7 @@ import {
 } from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
+import { PanelLoading } from './PanelLoading'
 import s from './SignIn.module.css'
 
 function destination(session: Session, register: boolean) {
@@ -37,7 +46,13 @@ function destination(session: Session, register: boolean) {
 
 const blank = ['', '', '', '']
 
-export function SignIn({ register = false }: { register?: boolean }) {
+export function SignIn({
+  register = false,
+  hasSessionCookie,
+}: {
+  register?: boolean
+  hasSessionCookie: boolean
+}) {
   const mobile = useRef<HTMLInputElement>(null)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [phone, setPhone] = useState('')
@@ -45,19 +60,31 @@ export function SignIn({ register = false }: { register?: boolean }) {
   const [verify, setVerify] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [redirecting, setRedirecting] = useState(hasSessionCookie)
   const [resendWait, setResendWait] = useState(0)
 
+  const enterPanel = useCallback(
+    (session: Session) => {
+      location.replace(destination(session, register))
+      setRedirecting(true)
+    },
+    [register],
+  )
+
   useEffect(() => {
+    if (!hasSessionCookie) return
     let active = true
     api<Session>('/me')
       .then((session) => {
-        if (active) location.replace(destination(session, register))
+        if (active) enterPanel(session)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setRedirecting(false)
+      })
     return () => {
       active = false
     }
-  }, [register])
+  }, [enterPanel, hasSessionCookie])
 
   useEffect(() => {
     if (!resendWait) return
@@ -142,7 +169,7 @@ export function SignIn({ register = false }: { register?: boolean }) {
     setError('')
     try {
       const session = await api<Session>('/auth/verify', 'POST', { phone, code: digits.join('') })
-      location.replace(destination(session, register))
+      enterPanel(session)
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 400) {
         setDigits(blank)
@@ -151,6 +178,8 @@ export function SignIn({ register = false }: { register?: boolean }) {
       setBusy(false)
     }
   }
+
+  if (redirecting) return <PanelLoading />
 
   return (
     <main className={s.wrap}>

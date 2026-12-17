@@ -17,8 +17,9 @@ import {
   Store,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
+import { PanelLoading } from '@/components/PanelLoading'
 import { api, persianDigits, type Session, type Salon } from '@/lib/api'
-import { Dashboard, Dialog, errorMessage, Loading, Notice, usePeriodEnd } from './shared'
+import { Dashboard, Dialog, errorMessage, Notice, usePeriodEnd } from './shared'
 import s from './dashboard.module.css'
 
 const nav = [
@@ -90,19 +91,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, [adminRedirect, needsSetup, onTenantNew, router])
 
   if (!session || adminRedirect || needsSetup || onTenantNew) {
+    if (!error) return <PanelLoading />
+
     return (
       <main className={s.shell}>
         <div className={s.center}>
-          {error ? (
-            <div className={s.stack}>
-              <Notice kind="error">{error}</Notice>
-              <button className={s.secondary} onClick={() => window.location.reload()}>
-                تلاش دوباره
-              </button>
-            </div>
-          ) : (
-            <Loading />
-          )}
+          <div className={s.stack}>
+            <Notice kind="error">{error}</Notice>
+            <button className={s.secondary} onClick={() => window.location.reload()}>
+              تلاش دوباره
+            </button>
+          </div>
         </div>
       </main>
     )

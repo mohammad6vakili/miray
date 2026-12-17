@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError, type AdminData } from '@/lib/api'
 import { Brand } from '@/components/Brand'
+import { PanelLoading } from '@/components/PanelLoading'
 import { date, number, Alert, Dialog } from './ui'
 import { Records, Overview, type RecordView, type Detail } from './Records'
 import { Actions } from './Actions'
@@ -103,6 +104,8 @@ export function Admin() {
     }
   }
 
+  if (!data && !denied && !issue) return <PanelLoading />
+
   if (!data)
     return (
       <main className={styles.center}>
@@ -120,15 +123,13 @@ export function Admin() {
               خروج از حساب
             </LogoutButton>
           </>
-        ) : issue ? (
+        ) : (
           <>
             <Alert>{issue}</Alert>
             <button type="button" className={styles.secondary} onClick={refresh}>
               تلاش دوباره
             </button>
           </>
-        ) : (
-          <p role="status">در حال بارگذاری…</p>
         )}
       </main>
     )

@@ -1,0 +1,87 @@
+.screen {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at top right, #fae6ee, transparent 52%),
+    radial-gradient(ellipse at bottom left, #fbe9e5, transparent 52%), #fffdfc;
+}
+
+.strands {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: max(208%, 135vh);
+  height: 70%;
+  bottom: -21%;
+  left: -2%;
+  color: #9c004114;
+}
+
+.strands + .strands {
+  inset: -21% -2% auto auto;
+  transform: rotate(180deg);
+}
+
+@media (orientation: portrait) {
+  .strands {
+    height: 58%;
+  }
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.8;
+}
+
+.content > span {
+  font-size: clamp(40px, 5vw, 48px);
+}
+
+.track {
+  width: min(100%, 176px);
+  height: 3px;
+  margin: 26px 0 16px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f1dfe6;
+}
+
+.track::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 50%;
+  margin: auto;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), #cf648b);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .track::after {
+    animation: glide 1.25s ease-in -0.5s infinite alternate;
+  }
+}
+
+@keyframes glide {
+  from {
+    transform: translateX(75%) scaleX(0.5);
+  }
+  50% {
+    transform: translateX(0) scaleX(1);
+    animation-timing-function: ease-out;
+  }
+  to {
+    transform: translateX(-75%) scaleX(0.5);
+  }
+}

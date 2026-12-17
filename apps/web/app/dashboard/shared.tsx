@@ -64,7 +64,10 @@ export function redirectLogin() {
 
 export function errorMessage(err: unknown) {
   if (err instanceof ApiError) {
-    if (err.status === 401) redirectLogin()
+    if (err.status === 401) {
+      redirectLogin()
+      return ''
+    }
     return err.message
   }
   return 'ارتباط با میرای برقرار نشد. اینترنت را بررسی و دوباره تلاش کنید.'

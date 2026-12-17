@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { PanelLoading } from '@/components/PanelLoading'
 import { Admin } from './Admin'
 
 export const metadata = {
@@ -8,7 +9,7 @@ export const metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={<p role="status">در حال بارگذاری…</p>}>
+    <Suspense fallback={<PanelLoading />}>
       <Admin />
     </Suspense>
   )
