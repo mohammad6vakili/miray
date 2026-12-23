@@ -38,7 +38,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     } catch {
       /* Storage is optional. */
     }
-    setSalonId((previous) => next.tenantId || previous || restored)
+    // A second tab may have switched salons while the customer was at the gateway.
+    const url = new URL(window.location.href)
+    const returning =
+      url.pathname === '/dashboard/subscription' && url.searchParams.has('checkoutId')
+        ? url.searchParams.get('salonId')
+        : null
+    const paidSalon = next.salons.find((s) => s.id === returning)?.id
+    setSalonId((previous) => next.tenantId || paidSalon || previous || restored)
     setError('')
     setSession(next)
   }, [])

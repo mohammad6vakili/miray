@@ -228,6 +228,21 @@ export type SubscriptionQuote = {
   available: boolean
 }
 export type Session = { user: User; salons: Salon[]; tenantId: string | null }
+export type SubscriptionReceipt = {
+  plan: Plan
+  action: SubscriptionAction
+  salonName: string
+  paid: number
+  creditUsed: number
+  refId: string | null
+  startsAt: string
+  expiresAt: string
+}
+export type SubscriptionPaid = { status: 'paid'; salon: Salon; receipt: SubscriptionReceipt }
+export type SubscriptionCheckout = SubscriptionPaid | { status: 'redirect'; checkoutId: string; url: string }
+export type SubscriptionVerification =
+  SubscriptionPaid | { status: 'cancelled' | 'failed' } | { status: 'review'; refId: string }
+
 export type Payment = {
   id: string
   salonId: string
@@ -236,7 +251,8 @@ export type Payment = {
   amount: number
   months: number
   createdAt: string
-  source: 'test' | 'admin'
+  source: 'test' | 'admin' | 'zarinpal_sandbox' | 'credit'
+  refId: string | null
   action: SubscriptionAction | 'grant' | null
   previousPlan: Plan | null
   startsAt: string | null

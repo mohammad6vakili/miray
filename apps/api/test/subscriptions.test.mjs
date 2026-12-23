@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { callback } from './fixture.mjs'
+import { orders } from './zarinpal.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -67,8 +69,30 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     [a.id, b.id],
   )
   const review = (plan, months) => service.quote(s, a.id, { plan, months, amount: 1, creditUsed: 1000 })
-  const commit = (quote, key = quote.id) =>
-    service.subscribe(s, a.id, { ...quote, quoteId: quote.id, requestId: key, amount: 1 }, 'test')
+  const origin = 'http://localhost:3000'
+  const purchase = (quote, key = quote.id) => ({
+    ...quote,
+    quoteId: quote.id,
+    requestId: key,
+    amount: 1,
+    due: 1,
+  })
+  const checkout = (quote, key) => service.checkout(s, a.id, purchase(quote, key), origin)
+  const verify = (request) => service.verify(s, a.id, request)
+  const commit = async (quote, key) => {
+    const start = await checkout(quote, key)
+    const request = quote.due ? callback(start) : null
+    const order = request && orders.get(request.authority)
+    if (order) assert.equal(order.amount, quote.due * 10)
+    const result = request ? await verify(request) : start
+    assert.equal(result.status, 'paid')
+    assert.equal(result.receipt.refId, order ? String(order.refId) : null)
+    assert.equal(result.receipt.paid, quote.due)
+    assert.equal(result.receipt.creditUsed, quote.creditUsed)
+    assert.equal(result.receipt.action, quote.action)
+    assert.equal(result.receipt.plan, quote.plan)
+    return result.salon
+  }
   const status = (code) => (err) => err.status === code
   const me = async () => (await access.describe(a, null)).salons[0]
   const custom = () => access.tenant({ get: () => 'studio.example.com' })
@@ -82,8 +106,32 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   assert.equal(restart.action, 'purchase')
   assert.equal(restart.previousPlan, null)
   assert.equal(restart.due, 5_970_000)
+  await t.test(
+    'a verified payment after an administrative grant goes to review without overwriting it',
+    async () => {
+      const start = await service.checkout(other, b.id, purchase(restart), origin)
+      const returned = callback(start)
+      const { billingRevision } = (await access.describe(b, null)).salons[0]
+      const grant = await service.subscribe(
+        other,
+        a.id,
+        { plan: 'infinite', months: 1, billingRevision, requestId: randomUUID() },
+        'admin',
+      )
+      const late = await service.verify(other, b.id, returned)
+      assert.equal(late.status, 'review')
+      assert.equal(late.refId, String(orders.get(returned.authority).refId))
+      assert.deepEqual(await service.verify(other, b.id, returned), late)
+      const [salon] = (await access.describe(b, null)).salons
+      assert.equal(salon.plan, 'infinite')
+      assert.equal(salon.billingRevision, grant.billingRevision)
+      assert.deepEqual(await q('SELECT action FROM payments WHERE salon_id=$1', [other]), [
+        { action: 'grant' },
+      ])
+    },
+  )
   await assert.rejects(
-    service.subscribe(s, a.id, { plan: 'base', months: 1, requestId: randomUUID() }, 'test'),
+    service.checkout(s, a.id, { plan: 'base', months: 1, requestId: randomUUID() }, origin),
     status(400),
   )
   const owner = db.scoped({ ownerId: a.id, salonId: s })
@@ -98,20 +146,61 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     [outdated.id],
   )
   await assert.rejects(commit(outdated), status(409))
+  await t.test('neither a cancelled checkout nor a forged OK grants a subscription', async () => {
+    const cancelled = callback(await checkout(await review('base', 1)), 'NOK')
+    assert.equal((await verify(cancelled)).status, 'cancelled')
+    assert.equal(orders.get(cancelled.authority).verifies, 0)
+    const rejected = callback(await checkout(await review('base', 1)))
+    const order = orders.get(rejected.authority)
+    order.rejected = true
+    await assert.rejects(verify({ ...rejected, authority: cancelled.authority }), status(409))
+    assert.equal(order.verifies, 0)
+    assert.equal((await verify(rejected)).status, 'failed')
+    assert.equal(order.verifies, 1)
+    assert.equal((await me()).plan, null)
+    assert.deepEqual(await q('SELECT id FROM payments WHERE salon_id=$1', [s]), [])
+  })
   const first = await review('base', 1)
   assert.equal(first.amount, 1_990_000)
   assert.equal(first.action, 'purchase')
   assert.deepEqual(await db.query('SELECT * FROM subscription_quotes'), [])
   assert.deepEqual(await db.scoped({ ownerId: b.id, salonId: s })('SELECT * FROM subscription_quotes'), [])
-  await assert.rejects(
-    service.subscribe(other, b.id, { ...first, requestId: first.id, quoteId: first.id }, 'test'),
-    status(409),
-  )
+  await assert.rejects(service.checkout(other, b.id, purchase(first), origin), status(409))
   await assert.rejects(commit({ ...first, months: 3 }), status(409))
   const stale = await review('base', 1)
-  const [paid, retry] = await Promise.all([commit(first), commit(first)])
+  const before = orders.size
+  const [startA, startB] = await Promise.all([checkout(first), checkout(first)])
+  assert.deepEqual(startA, startB)
+  assert.equal(orders.size, before + 1)
+  await assert.rejects(checkout(first, randomUUID()), status(409))
+  await assert.rejects(checkout(stale, first.id), status(409))
+  const returned = callback(startA)
+  const order = orders.get(returned.authority)
+  const records = 'SELECT state FROM subscription_checkouts WHERE id=$1'
+  assert.deepEqual(await owner(records, [first.id]), [{ state: 'pending' }])
+  assert.deepEqual(await db.query(records, [first.id]), [])
+  assert.deepEqual(await db.scoped({ ownerId: b.id, salonId: s })(records, [first.id]), [])
+  assert.equal(order.amount, 19_900_000)
+  assert.equal(
+    order.callback.href,
+    origin + '/dashboard/subscription?salonId=' + s + '&checkoutId=' + first.id,
+  )
+  order.loseResponse = true
+  await assert.rejects(verify(returned), status(503))
+  assert.equal((await me()).plan, null)
+  assert.equal(order.verifies, 1)
+  // The quote may have been cleaned up while the customer was at the bank.
+  await owner('DELETE FROM subscription_quotes WHERE id=$1', [first.id])
+  const [confirmed, duplicate] = await Promise.all([verify(returned), verify(returned)])
+  assert.equal(order.verifies, 2) // One lost response plus one shared retry.
+  assert.equal(confirmed.status, 'paid')
+  assert.equal(confirmed.receipt.refId, String(order.refId))
+  assert.deepEqual(confirmed.receipt, duplicate.receipt)
+  assert.deepEqual((await checkout(first)).receipt, confirmed.receipt)
+  assert.deepEqual(await owner(records, [first.id]), [{ state: 'paid' }])
+  const { salon: paid } = confirmed
   assert.equal(paid.plan, 'base')
-  assert.deepEqual(retry, paid)
+  assert.deepEqual(duplicate.salon, paid)
   const [{ starts_at: start, expires_at: end }] = await q(
     'SELECT starts_at,expires_at FROM payments WHERE salon_id=$1',
     [s],
@@ -177,7 +266,13 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const cheaper = await review('base', 1)
   assert.equal(cheaper.creditUsed, 1_990_000)
   assert.equal(cheaper.due, 0)
+  const prior = orders.size
   const next = await commit(cheaper)
+  assert.equal(orders.size, prior)
+  assert.deepEqual(
+    await owner('SELECT source, gateway_ref FROM payments WHERE id=$1', [next.scheduled.paymentId]),
+    [{ source: 'credit', gateway_ref: null }],
+  )
   assert.equal(next.credit, 9_950_000)
   await cancel()
   assert.equal((await me()).scheduled.paymentId, next.scheduled.paymentId)
@@ -195,7 +290,11 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const use = await review('base', 6)
   assert.equal(use.creditUsed, 9_950_000)
   assert.equal(use.due, 1_990_000)
+  const partial = callback(await checkout(use))
+  assert.equal(orders.get(partial.authority).amount, 19_900_000)
+  assert.equal((await me()).credit, 9_950_000)
   await commit(use)
+  assert.equal(orders.get(partial.authority).verifies, 1)
   assert.equal((await me()).credit, 0)
   assert.equal(
     (await db.scoped({ ownerId: a.id, salonId: s })('SELECT * FROM subscription_quotes')).length,

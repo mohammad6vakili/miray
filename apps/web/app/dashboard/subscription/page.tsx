@@ -33,6 +33,10 @@ import {
   type Plan,
   type Salon,
   type SubscriptionAction,
+  persianDigits,
+  type SubscriptionCheckout,
+  type SubscriptionPaid,
+  type SubscriptionReceipt,
   type SubscriptionQuote,
 } from '@/lib/api'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -53,6 +57,8 @@ import {
 import { useCollection } from '../useCollection'
 import s from '../dashboard.module.css'
 import b from './Subscription.module.css'
+import { PaymentSuccess } from './PaymentSuccess'
+import { PaymentReturn } from './PaymentReturn'
 
 const money = (value: number) => fa(value) + ' تومان'
 const live = featureCatalog.filter((f) => f.available)
@@ -72,10 +78,10 @@ const confirmations: Record<SubscriptionAction, string> = {
 }
 const expired = 'مهلت تأیید این مبلغ تمام شد.'
 const explanations: Record<SubscriptionAction, string> = {
-  purchase: 'اشتراک پس از تأیید شما شروع می‌شود و تمدید خودکار ندارد.',
+  purchase: 'اشتراک پس از تسویه فعال می‌شود و تمدید خودکار ندارد.',
   renew: 'مدت انتخابی به انتهای اشتراک فعلی اضافه می‌شود.',
   upgrade:
-    'پلن جدید بلافاصله فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
+    'پلن جدید پس از تسویه فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
   downgrade:
     'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار اشتراک همین سالن برمی‌گردد.',
 }
@@ -145,7 +151,7 @@ function Checkout({
   period: Period
   changePeriod: (value: Period) => void
   close: () => void
-  success: (salon: Salon) => void
+  success: (payment: SubscriptionPaid) => void
 }) {
   const { refresh } = useDashboard()
   const action = subscriptionAction(salon, plan)
@@ -186,6 +192,16 @@ function Checkout({
     }
   }, [path, plan, months, action, attempt])
 
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      submitting.current = false
+      setBusy(false)
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
+
   async function retry() {
     setBusy(true)
     try {
@@ -209,18 +225,21 @@ function Checkout({
     setBusy(true)
     try {
       // A retry after an interrupted response must reuse the confirmed quote.
-      const next = await api<Salon>(path + '/subscribe', 'POST', {
+      const next = await api<SubscriptionCheckout>(path + '/subscribe', 'POST', {
         plan,
         months,
         requestId: quote.id,
         quoteId: quote.id,
       })
+      if (next.status === 'redirect') {
+        window.location.assign(next.url)
+        return
+      }
       success(next)
     } catch (err) {
       handleFailure(err)
       if (err instanceof ApiError && err.status >= 400 && err.status < 500)
         setIssue('مبلغ و شرایط اشتراک را دوباره بررسی کنید.')
-    } finally {
       submitting.current = false
       setBusy(false)
     }
@@ -288,7 +307,12 @@ function Checkout({
             </div>
             <p className={s.subtle}>
               {quote.available
-                ? 'مبلغ تا ' + dateTime(quote.validUntil) + ' معتبر است. ثبت بدون برداشت بانکی انجام می‌شود.'
+                ? 'مبلغ تا ' +
+                  dateTime(quote.validUntil) +
+                  ' معتبر است. ' +
+                  (quote.due
+                    ? 'پس از پرداخت در زرین‌پال، به همین صفحه برمی‌گردید.'
+                    : 'نیازی به پرداخت بانکی نیست.')
                 : 'درگاه پرداخت هنوز فعال نیست. برای ثبت اشتراک با تیم میرای تماس بگیرید.'}
             </p>
           </div>
@@ -304,7 +328,13 @@ function Checkout({
               className={s.primary + ' ' + s.grow}
               disabled={busy || !quote?.available || quote.months !== months}
             >
-              {busy ? 'در حال ثبت…' : confirmations[action]}
+              {quote?.due
+                ? busy
+                  ? 'در حال انتقال…'
+                  : 'پرداخت با زرین‌پال'
+                : busy
+                  ? 'در حال ثبت…'
+                  : confirmations[action]}
             </button>
           ) : null}
           <button type="button" className={s.secondary} onClick={close} disabled={busy}>
@@ -429,10 +459,29 @@ function History({ salon }: { salon: Salon }) {
                 </dd>
               </div>
             )}
-            <div>
-              <dt>ثبت اشتراک</dt>
-              <dd>{item.source === 'admin' ? 'توسط میرای' : 'بدون برداشت بانکی'}</dd>
-            </div>
+            {item.refId ? (
+              <>
+                <div>
+                  <dt>پرداخت با زرین‌پال</dt>
+                  <dd>{money(item.amount - item.creditUsed)}</dd>
+                </div>
+                <div>
+                  <dt>شماره پیگیری</dt>
+                  <dd dir="ltr">{persianDigits(item.refId)}</dd>
+                </div>
+              </>
+            ) : (
+              <div>
+                <dt>ثبت اشتراک</dt>
+                <dd>
+                  {item.source === 'admin'
+                    ? 'توسط میرای'
+                    : item.source === 'credit' && item.creditUsed
+                      ? 'از اعتبار اشتراک'
+                      : 'بدون برداشت بانکی'}
+                </dd>
+              </div>
+            )}
           </dl>
         </details>
       ))}
@@ -609,6 +658,7 @@ export default function Subscription() {
     () => periods.find((n) => String(n) === query.get('months')) ?? 1,
   )
   const [checkout, setCheckout] = useState<Plan>()
+  const [receipt, setReceipt] = useState<SubscriptionReceipt>()
   const [cancelId, setCancelId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -618,21 +668,12 @@ export default function Subscription() {
   const highlighted = selected || (isActive(salon) ? salon.plan : null)
   const scheduled = salon.scheduled
 
-  function complete(next: Salon) {
-    saveSalon(next)
+  function paid(payment: SubscriptionPaid) {
+    saveSalon(payment.salon)
     setCheckout(undefined)
-    setCancelId(undefined)
-    setMessage(
-      next.scheduled
-        ? 'پلن ' +
-            planName(next.scheduled.plan) +
-            ' از ' +
-            dateTime(next.scheduled.startsAt) +
-            ' فعال می‌شود.'
-        : scheduled
-          ? 'تغییر پلن لغو شد و ' + money(scheduled.amount) + ' به اعتبار اشتراک برگشت.'
-          : 'پلن ' + planName(next.plan) + ' تا ' + dateTime(next.expiresAt!) + ' فعال شد.',
-    )
+    setMessage('')
+    setReceipt(payment.receipt)
+    window.history.replaceState(null, '', '/dashboard/subscription')
     window.scrollTo(0, 0)
   }
 
@@ -640,9 +681,12 @@ export default function Subscription() {
     if (!salon || !cancelId || busy || cancelId !== scheduled?.paymentId) return
     setBusy(true)
     try {
-      complete(
+      saveSalon(
         await api<Salon>('/salons/' + salon.id + '/subscription/cancel', 'POST', { paymentId: cancelId }),
       )
+      setCancelId(undefined)
+      setMessage('تغییر پلن لغو شد و ' + money(scheduled.amount) + ' به اعتبار اشتراک برگشت.')
+      window.scrollTo(0, 0)
     } catch (err) {
       handleFailure(err)
       if (err instanceof ApiError && err.status === 409) {
@@ -667,6 +711,13 @@ export default function Subscription() {
         </Link>
       </PageTitle>
       <div className={s.stack}>
+        {receipt ? (
+          <PaymentSuccess receipt={receipt} close={() => setReceipt(undefined)} />
+        ) : (
+          query.has('checkoutId') && (
+            <PaymentReturn key={query.toString()} salonId={salon.id} success={paid} />
+          )
+        )}
         {message && <Notice kind="success">{message}</Notice>}
         {salon.plan && <CurrentPlan salon={salon} cancel={() => setCancelId(scheduled?.paymentId)} />}
         {!salon.suspended && !scheduled && (
@@ -720,7 +771,7 @@ export default function Subscription() {
           period={period}
           changePeriod={setPeriod}
           close={() => setCheckout(undefined)}
-          success={complete}
+          success={paid}
         />
       )}
       {scheduled && cancelId === scheduled.paymentId && (

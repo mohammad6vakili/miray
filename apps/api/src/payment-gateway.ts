@@ -1,3 +1,6 @@
+import { ServiceUnavailableException } from '@nestjs/common'
+import { production } from './env.js'
+
 /** Use the server-calculated total. Only the outgoing gateway request uses rials. */
 export async function sendGatewayPayment<T>(
   amountToman: number,
@@ -7,4 +10,66 @@ export async function sendGatewayPayment<T>(
     throw new RangeError('مبلغ پرداخت معتبر نیست.')
   }
   return send(amountToman * 10)
+}
+
+const gateway = 'https://sandbox.zarinpal.com/pg/'
+const unavailable = () => new ServiceUnavailableException('ارتباط با زرین‌پال برقرار نشد. دوباره تلاش کنید.')
+type Reply = {
+  data?: { code?: number; authority?: string; ref_id?: number | string }
+  errors?: { code?: number }
+}
+
+async function post(
+  method: 'request' | 'verify',
+  amountToman: number,
+  fields: Record<string, string>,
+): Promise<Reply> {
+  // The sandbox accepts any UUID. Never use production credentials or a user-supplied gateway URL.
+  if (production) throw unavailable()
+  const merchant_id = process.env.ZARINPAL_SANDBOX_MERCHANT_ID || '31cbafd2-f8a2-45f1-b1f9-43c02bd4464f'
+  return sendGatewayPayment(amountToman, async (amount) => {
+    try {
+      const response = await fetch(gateway + 'v4/payment/' + method + '.json', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ merchant_id, amount, ...fields }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+      })
+      const reply = (await response.json()) as Reply
+      if (!response.ok || !reply || typeof reply !== 'object') throw unavailable()
+      return reply
+    } catch {
+      throw unavailable()
+    }
+  })
+}
+
+export async function requestPayment(due: number, callbackUrl: string, description: string) {
+  if (due < 100) throw new ServiceUnavailableException('حداقل مبلغ پرداخت با زرین‌پال ۱۰۰ تومان است.')
+  const { data, errors } = await post('request', due, {
+    currency: 'IRR',
+    callback_url: callbackUrl,
+    description,
+  })
+  if (
+    errors?.code ||
+    data?.code !== 100 ||
+    typeof data.authority !== 'string' ||
+    !/^S[a-zA-Z0-9]{35}$/.test(data.authority)
+  )
+    throw unavailable()
+  return data.authority
+}
+
+export const paymentUrl = (authority: string) => gateway + 'StartPay/' + authority
+
+export async function verifyPayment(due: number, authority: string): Promise<string | null> {
+  const { data, errors } = await post('verify', due, { authority })
+  if (errors?.code === -51 || data?.code === -51) return null
+  if (errors?.code || (data?.code !== 100 && data?.code !== 101)) throw unavailable()
+  const ref = data.ref_id
+  if ((typeof ref !== 'string' && !Number.isSafeInteger(ref)) || !/^[1-9]\d{0,19}$/.test(String(ref)))
+    throw unavailable()
+  return String(ref)
 }

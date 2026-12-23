@@ -6,6 +6,7 @@ import {
   hasFeature,
   includesFeature,
   periods,
+  persianDigits,
   plans,
   type AdminData,
   type Plan,
@@ -359,6 +360,11 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       if (p.expiresAt) rows.push(['پایان دوره', dateTime(p.expiresAt)])
       rows.push([p.action === 'upgrade' ? 'مابه‌التفاوت ارتقا' : 'ارزش اشتراک', number(p.amount) + ' تومان'])
       if (p.creditUsed) rows.push(['از اعتبار اشتراک', number(p.creditUsed) + ' تومان'])
+      if (p.refId)
+        rows.push(
+          ['پرداخت با زرین‌پال', number(p.amount - p.creditUsed) + ' تومان'],
+          ['شماره پیگیری', persianDigits(p.refId)],
+        )
       if (p.cancelledAt) {
         rows.push(['زمان لغو', dateTime(p.cancelledAt)], ['بازگشت به اعتبار', number(p.amount) + ' تومان'])
       }
@@ -376,7 +382,11 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               ? 'تغییر پلن قبل از شروع لغو شد. ارزش کامل دوره به اعتبار همین سالن برگشت.'
               : p.source === 'admin'
                 ? 'مدیر میرای این اشتراک را بدون دریافت وجه ثبت کرده است.'
-                : 'برای این تراکنش وجهی از حساب بانکی برداشت نشده است.'}
+                : p.refId
+                  ? 'زرین‌پال پرداخت این اشتراک را تأیید کرده است.'
+                  : p.source === 'credit' && p.creditUsed
+                    ? 'هزینهٔ این دوره از اعتبار اشتراک سالن پرداخت شده است.'
+                    : 'برای این تراکنش وجهی از حساب بانکی برداشت نشده است.'}
           </p>
           <Details rows={rows} />
         </>,

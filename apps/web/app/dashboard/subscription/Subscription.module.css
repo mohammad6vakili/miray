@@ -372,3 +372,19 @@ a.sms {
     width: 100%;
   }
 }
+
+.result {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 12px 10px;
+}
+.result p {
+  color: var(--muted);
+  line-height: 2;
+  max-width: 36ch;
+}
+.result bdi {
+  font-variant-numeric: tabular-nums;
+}

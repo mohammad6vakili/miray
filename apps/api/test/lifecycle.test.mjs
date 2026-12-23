@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
-import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerPhone } from './fixture.mjs'
 
 test('profile photos are private to the account, normalized and removable', async (t) => {
   const base = await boot(t)
@@ -63,7 +63,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const salon = await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose' })
   assert.deepEqual(await a.send(availability + 'ROSE'), { status: 'taken' })
   const path = '/salons/' + salon.id
-  await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose-two' })
+  const sibling = await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose-two' })
   await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose' }, 409)
   await a.send('/admin', 'GET', undefined, 403)
   await b.login('09120000002')
@@ -109,11 +109,35 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await a.send(sms + '/send', 'POST', {}, 404)
   const quote = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 })
   const purchase = { plan: 'pro', months: 1, requestId: randomUUID(), quoteId: quote.id }
-  const [paid, retry] = await Promise.all([
+  const [checkout, retry] = await Promise.all([
     a.send(path + '/subscribe', 'POST', purchase),
     a.send(path + '/subscribe', 'POST', purchase),
   ])
-  assert.equal(paid.expiresAt, retry.expiresAt)
+  assert.deepEqual(checkout, retry)
+  assert.deepEqual(await a.send(path + '/payments'), [])
+  assert.equal((await tenant.send(sms + '/balance')).free, 0)
+  await a.send(path + '/domain', 'POST', { domain }, 403)
+  const verify = path + '/subscription/verify'
+  const returned = callback(checkout)
+  await client(base).send(verify, 'POST', returned, 401)
+  await b.send(verify, 'POST', returned, 404)
+  await b.send('/salons/' + other.id + '/subscription/verify', 'POST', returned, 404)
+  await a.send('/salons/' + sibling.id + '/subscription/verify', 'POST', returned, 404)
+  await a.send(verify, 'POST', { ...returned, checkoutId: randomUUID() }, 404)
+  await a.send(verify, 'POST', { ...returned, authority: '' }, 400)
+  await a.send(verify, 'POST', { ...returned, status: 'invalid' }, 400)
+  await a.send(verify, 'POST', { ...returned, authority: 'S' + '9'.repeat(35) }, 409)
+  const [confirmed, duplicate] = await Promise.all([
+    a.send(verify, 'POST', returned),
+    tenant.send(verify, 'POST', returned),
+  ])
+  assert.equal(confirmed.status, 'paid')
+  assert.deepEqual(confirmed.receipt, duplicate.receipt)
+  assert.equal(confirmed.receipt.paid, 3_990_000)
+  assert.equal(confirmed.receipt.plan, 'pro')
+  assert.equal(confirmed.receipt.salonName, salon.name)
+  assert.match(confirmed.receipt.refId, /^\d+$/)
+  const { salon: paid } = confirmed
   const summary = await tenant.send(sms + '/balance')
   assert.equal(summary.total, 340)
   assert.equal(summary.free, 300)
@@ -123,15 +147,21 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const history = await a.send(path + '/payments')
   assert.equal(history.length, 1)
   assert.equal(history[0].amount, 3990000)
+  assert.equal(history[0].source, 'zarinpal_sandbox')
+  assert.equal(history[0].refId, confirmed.receipt.refId)
+  assert.equal(history[0].startsAt, confirmed.receipt.startsAt)
+  assert.equal(history[0].expiresAt, confirmed.receipt.expiresAt)
   await a.send(path + '/subscribe', 'POST', { ...purchase, months: 3 }, 409)
   const renewal = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 3 })
-  const next = await a.send(path + '/subscribe', 'POST', {
+  const renewCheckout = await a.send(path + '/subscribe', 'POST', {
     ...purchase,
     quoteId: renewal.id,
     months: 3,
     requestId: randomUUID(),
   })
+  const { salon: next } = await a.send(verify, 'POST', callback(renewCheckout))
   assert.ok(new Date(next.expiresAt) > new Date(paid.expiresAt))
+  assert.deepEqual((await a.send(verify, 'POST', returned)).receipt, confirmed.receipt)
   assert.equal((await a.send(path + '/payments'))[0].amount, 11_970_000)
   await a.send(path + '/domain', 'POST', { domain: 'admin.getmiray.ir' }, 400)
   await a.send(path + '/domain', 'POST', { domain })
@@ -158,6 +188,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await admin.send('/salons', 'POST', { name: 'سالن مدیر', slug: 'admin-salon', ownerId: first.user.id }, 403)
   await admin.send(path, 'PATCH', { name: 'تغییر از پنل مالک' }, 403)
   await admin.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 }, 403)
+  await admin.send(verify, 'POST', returned, 403)
   await admin.send(sms + '/top-up', 'POST', topUp, 403)
   await admin.send('/me', 'PATCH', { name: 'مدیر میرای' })
   assert.equal((await admin.send('/me')).user.name, 'مدیر میرای')

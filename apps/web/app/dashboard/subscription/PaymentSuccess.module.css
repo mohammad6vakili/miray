@@ -1,0 +1,85 @@
+.summary {
+  text-align: center;
+  text-wrap: balance;
+  padding-block-end: 20px;
+}
+.mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(210px, 100%);
+  aspect-ratio: 210 / 116;
+  margin: 0 auto 12px;
+}
+.player {
+  position: absolute;
+  inset: 0;
+}
+.fallback {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0b8461;
+  color: white;
+  box-shadow:
+    0 0 0 9px #d9f7ec,
+    0 0 0 18px #f1fbf7;
+}
+.player:not(:empty) + .fallback {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fallback {
+    animation: reveal 0.15s 0.25s backwards;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+dialog .summary h3 {
+  font-size: clamp(17px, 4.5vw, 20px);
+  line-height: 1.65;
+}
+.summary p {
+  padding-block-start: 5px;
+  font-size: 14px;
+}
+.summary time {
+  display: inline-block;
+}
+dialog dl.receipt {
+  margin-block-end: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+  font-size: 14px;
+}
+.receipt > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.receipt > div + div {
+  margin-block-start: 10px;
+}
+.receipt dt {
+  color: var(--muted);
+}
+.receipt dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reference {
+  border-block-start: 1px dashed #d9d5db;
+  padding-block-start: 10px;
+}
+.reference bdi {
+  user-select: all;
+}

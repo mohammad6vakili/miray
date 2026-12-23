@@ -1,0 +1,137 @@
+'use client'
+
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { CircleAlert, CircleMinus, LoaderCircle, RefreshCw } from 'lucide-react'
+import { api, ApiError, persianDigits, type SubscriptionPaid, type SubscriptionVerification } from '@/lib/api'
+import { Dialog, handleFailure } from '../shared'
+import s from '../dashboard.module.css'
+import b from './Subscription.module.css'
+
+const messages = {
+  checking: ['در حال بررسی پرداخت', 'لطفاً چند لحظه صبر کنید تا پاسخ زرین‌پال را دریافت کنیم.'],
+  cancelled: [
+    'پرداخت لغو شد',
+    'اشتراک سالن تغییری نکرد. هر زمان خواستید می‌توانید دوباره پلن را انتخاب کنید.',
+  ],
+  failed: ['پرداخت تأیید نشد', 'زرین‌پال این پرداخت را تأیید نکرد. اشتراک سالن تغییری نکرده است.'],
+  invalid: [
+    'اطلاعات پرداخت معتبر نیست',
+    'این لینک با درخواست پرداخت سالن مطابقت ندارد. برای پیگیری با تیم میرای تماس بگیرید.',
+  ],
+  retry: [
+    'نتیجهٔ پرداخت هنوز مشخص نیست',
+    'لطفاً دوباره پرداخت نکنید. با بررسی مجدد، وضعیت همین تراکنش را از زرین‌پال می‌گیریم.',
+  ],
+  review: [
+    'پرداخت نیاز به بررسی دارد',
+    'پرداخت تأیید شد، اما در این فاصله اشتراک سالن تغییر کرده است. شماره پیگیری را برای تیم میرای بفرستید.',
+  ],
+}
+
+export function PaymentReturn({
+  salonId,
+  success,
+}: {
+  salonId: string
+  success: (payment: SubscriptionPaid) => void
+}) {
+  const query = useSearchParams()
+  const checkoutId = query.get('checkoutId')
+  const ownerSalon = query.get('salonId')
+  const authority = query.get('Authority')
+  const status = query.get('Status')
+  const [state, setState] = useState<keyof typeof messages>('checking')
+  const [refId, setRefId] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [minimized, setMinimized] = useState(false)
+  const confirmed = useEffectEvent(success)
+  const busy = state === 'checking'
+  const [title, description] = messages[state]
+
+  useEffect(() => {
+    if (!checkoutId || ownerSalon !== salonId || !authority || (status !== 'OK' && status !== 'NOK')) {
+      setState('invalid')
+      return
+    }
+    const controller = new AbortController()
+    api<SubscriptionVerification>(
+      '/salons/' + salonId + '/subscription/verify',
+      'POST',
+      { checkoutId, authority, status },
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return
+        if (result.status === 'paid') return confirmed(result)
+        if (result.status === 'review') setRefId(result.refId)
+        setState(result.status)
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        handleFailure(err)
+        setState(err instanceof ApiError && [400, 403, 404, 409].includes(err.status) ? 'invalid' : 'retry')
+      })
+    return () => controller.abort()
+  }, [checkoutId, salonId, ownerSalon, authority, status, attempt])
+
+  function retry() {
+    setMinimized(false)
+    setState('checking')
+    setAttempt((n) => n + 1)
+  }
+
+  function close() {
+    // Keep the original return URL available for retry even after dismissing the sheet.
+    if (state === 'retry') return setMinimized(true)
+    if (!busy) window.history.replaceState(null, '', '/dashboard/subscription')
+  }
+  if (minimized)
+    return (
+      <div className={b.retry} role="status">
+        <p>{description}</p>
+        <button type="button" className={s.textAction} onClick={retry}>
+          <RefreshCw size={16} /> بررسی دوبارهٔ پرداخت
+        </button>
+      </div>
+    )
+  return (
+    <Dialog title={title} busy={busy} close={close}>
+      <div className={b.result} role="status">
+        <span className={s.icon + ' ' + s.rose} aria-hidden>
+          {busy ? (
+            <LoaderCircle className={s.spin} />
+          ) : state === 'cancelled' ? (
+            <CircleMinus />
+          ) : (
+            <CircleAlert />
+          )}
+        </span>
+        <p>{description}</p>
+        {refId && (
+          <strong>
+            شماره پیگیری <bdi>{persianDigits(refId)}</bdi>
+          </strong>
+        )}
+      </div>
+      {!busy && (
+        <div className={s.actions}>
+          {state === 'retry' ? (
+            <button type="button" className={s.primary + ' ' + s.grow} onClick={retry}>
+              <RefreshCw size={16} /> بررسی دوبارهٔ پرداخت
+            </button>
+          ) : state === 'review' || state === 'invalid' ? (
+            <Link className={s.primary + ' ' + s.grow} href="/contact">
+              تماس با تیم میرای
+            </Link>
+          ) : (
+            <button type="button" className={s.primary + ' ' + s.grow} onClick={close}>
+              بازگشت به اشتراک
+            </button>
+          )}
+        </div>
+      )}
+    </Dialog>
+  )
+}

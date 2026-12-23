@@ -58,6 +58,9 @@ export class Database implements OnModuleInit, OnModuleDestroy {
         await exec(
           'GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, otp_requests, salons, branches, payments, subscription_quotes, tickets, demos TO miray_app',
         )
+        await exec(
+          'GRANT SELECT, INSERT, UPDATE (state,ref_id,updated_at) ON subscription_checkouts TO miray_app',
+        )
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
         await exec('GRANT UPDATE (status) ON sms_usage TO miray_app')
       }

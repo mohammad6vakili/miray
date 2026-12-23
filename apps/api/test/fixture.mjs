@@ -17,18 +17,22 @@ export async function boot(t) {
   block.close()
   const base = 'http://127.0.0.1:' + port + '/api'
   const dir = await mkdtemp(join(tmpdir(), 'miray-api-'))
-  const server = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
-    cwd: new URL('../', import.meta.url),
-    env: {
-      ...process.env,
-      TSX_TSCONFIG_PATH: 'tsconfig.json',
-      NODE_ENV: 'test',
-      API_PORT: String(port),
-      DATABASE_URL: '',
-      MIRAY_DATA_DIR: dir,
-      MIRAY_ADMIN_PHONE: adminPhone,
+  const server = spawn(
+    process.execPath,
+    ['--import', 'tsx', '--import', './test/zarinpal.mjs', 'src/main.ts'],
+    {
+      cwd: new URL('../', import.meta.url),
+      env: {
+        ...process.env,
+        TSX_TSCONFIG_PATH: 'tsconfig.json',
+        NODE_ENV: 'test',
+        API_PORT: String(port),
+        DATABASE_URL: '',
+        MIRAY_DATA_DIR: dir,
+        MIRAY_ADMIN_PHONE: adminPhone,
+      },
     },
-  })
+  )
   let log = ''
   for (const stream of [server.stdout, server.stderr])
     stream.on('data', (chunk) => {
@@ -50,6 +54,14 @@ export async function boot(t) {
     if (status === 401) return base
   }
   assert.fail('API failed to start\n' + log)
+}
+
+export function callback(checkout, status = 'OK') {
+  assert.equal(checkout.status, 'redirect')
+  const url = new URL(checkout.url)
+  assert.equal(url.origin, 'https://sandbox.zarinpal.com')
+  assert.match(url.pathname, /^\/pg\/StartPay\/S\d{35}$/)
+  return { checkoutId: checkout.checkoutId, authority: url.pathname.split('/').at(-1), status }
 }
 
 export function client(base, host = 'localhost') {

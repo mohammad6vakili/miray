@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { callback } from './fixture.mjs'
+import './zarinpal.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -54,9 +56,18 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   const sibling = { ownerId, salonId: second }
   const owner = db.scoped(scope)
   const subscriptions = new Subscriptions(db)
-  const change = async (plan, months) => {
-    const { id } = await subscriptions.quote(salonId, ownerId, { plan, months })
-    return subscriptions.subscribe(salonId, ownerId, { plan, months, requestId: id, quoteId: id }, 'test')
+  const change = async (plan, months, salon = salonId) => {
+    const { id } = await subscriptions.quote(salon, ownerId, { plan, months })
+    const checkout = await subscriptions.checkout(
+      salon,
+      ownerId,
+      { plan, months, requestId: id, quoteId: id },
+      'http://localhost:3000',
+    )
+    const result =
+      checkout.status === 'paid' ? checkout : await subscriptions.verify(salon, ownerId, callback(checkout))
+    assert.equal(result.status, 'paid')
+    return result.salon
   }
   let calls = 0
   const sms = new SmsService(db, {
@@ -192,13 +203,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   await t.test(
     'multi-month purchases reset unused and spent free units at the Tehran anniversary',
     async () => {
-      const { id } = await subscriptions.quote(second, ownerId, { plan: 'base', months: 3 })
-      await subscriptions.subscribe(
-        second,
-        ownerId,
-        { plan: 'base', months: 3, quoteId: id, requestId: id },
-        'test',
-      )
+      await change('base', 3, second)
       await sms.topUp(sibling, purchase(25))
       // Represent the second month of a term that started at midnight in Tehran.
       const [{ cutoff, reset }] = await q(

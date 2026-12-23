@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import sharp from 'sharp'
-import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerPhone } from './fixture.mjs'
 
 test('migration keeps existing contacts and restricts branches to the selected salon and owner', async (t) => {
   const db = new PGlite()
@@ -295,11 +295,12 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     assert.equal(pro.branches.find((b) => b.id === fourth.id).enabled, true)
     const downgrade = { plan: 'base', months: 1 }
     const quote = await owner.send(path + '/subscription/quote', 'POST', downgrade)
-    const pending = await owner.send(path + '/subscribe', 'POST', {
+    const checkout = await owner.send(path + '/subscribe', 'POST', {
       ...downgrade,
       quoteId: quote.id,
       requestId: randomUUID(),
     })
+    const { salon: pending } = await owner.send(path + '/subscription/verify', 'POST', callback(checkout))
     assert.deepEqual(activeIds(await read()), activeIds(pro))
     await owner.send(path + '/subscription/cancel', 'POST', { paymentId: pending.scheduled.paymentId })
     await grant('base')

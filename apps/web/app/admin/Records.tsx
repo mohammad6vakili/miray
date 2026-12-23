@@ -267,7 +267,15 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
             </span>,
             <span key="value">
               {number(p.amount)}
-              <small>{cancelled ? 'برگشت به اعتبار' : 'بدون برداشت وجه'}</small>
+              <small>
+                {cancelled
+                  ? 'برگشت به اعتبار'
+                  : !sms && p.refId
+                    ? 'زرین‌پال'
+                    : !sms && p.creditUsed
+                      ? 'از اعتبار اشتراک'
+                      : 'بدون برداشت وجه'}
+              </small>
             </span>,
             date(p.createdAt),
           ],
