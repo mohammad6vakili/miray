@@ -35,6 +35,8 @@ export function Modal({ className, titleId, descriptionId, role, busy, onClose, 
       aria-describedby={descriptionId}
       aria-busy={busy}
       onCancel={(event) => {
+        // A portalled confirmation can bubble its cancel event to the underlying dialog.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         if (!busy) onClose()
       }}

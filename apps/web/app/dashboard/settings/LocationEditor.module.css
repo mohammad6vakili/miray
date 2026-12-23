@@ -1,5 +1,112 @@
+@media (min-width: 801px) {
+  dialog[open]:has(> .editor) {
+    width: min(660px, 94vw);
+  }
+}
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.editor > p {
+  font-size: 13px;
+}
 .viewport {
   position: relative;
+  isolation: isolate;
+}
+.map {
+  height: clamp(210px, 90dvh - 234px, 440px);
+  border-radius: 16px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  z-index: 0;
+}
+.map:global(.leaflet-container) {
+  cursor: crosshair;
+}
+.map:focus-visible::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 650;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px white;
+  pointer-events: none;
+}
+.map:global(.leaflet-container) :global(.leaflet-control-attribution) {
+  font:
+    11px/1.6 system-ui,
+    sans-serif;
+}
+.map:global(.leaflet-container) :global(.leaflet-control-attribution) a {
+  color: #044a77;
+}
+.map :global(.leaflet-control-zoom.leaflet-bar) {
+  border: 0;
+  box-shadow: 0 2px 10px #21132026;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.map :global(.leaflet-control-zoom.leaflet-bar) a {
+  color: var(--ink);
+  width: 42px;
+  height: 42px;
+  line-height: 42px;
+  border-color: var(--line);
+}
+.map :global(.leaflet-control-zoom.leaflet-bar) a:focus-visible {
+  outline-offset: -3px;
+}
+.map :global(.leaflet-control-zoom.leaflet-bar) a:global(.leaflet-disabled) {
+  color: #a4a0a6;
+}
+.map .pin {
+  cursor: grab;
+  filter: drop-shadow(0 3px 4px #39122349);
+}
+.map .pin:active {
+  cursor: grabbing;
+}
+.pin::before,
+.pin::after {
+  content: '';
+  position: absolute;
+  background: white;
+}
+.pin::before {
+  width: 32px;
+  height: 32px;
+  top: 5px;
+  left: 6px;
+  background: var(--brand);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+.pin::after {
+  width: 10px;
+  height: 10px;
+  top: 16px;
+  left: 17px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pin::before,
+  .pin::after {
+    animation: drop 180ms ease-out;
+  }
+  @keyframes drop {
+    from {
+      translate: 0 -10px;
+      opacity: 0;
+    }
+  }
 }
 .loading {
   position: absolute;
@@ -13,32 +120,39 @@
   pointer-events: none;
   box-shadow: 0 2px 8px #19122f0d;
 }
-.map {
-  width: 100%;
-  height: clamp(205px, 37dvh, 330px);
-  border-radius: 15px;
+.offline {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
   background: var(--fill);
-  isolation: isolate;
-  z-index: 0;
-  border: 1px solid var(--line);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
 }
-.map:global(.leaflet-container) :global(.leaflet-control-attribution) {
-  font:
-    11px/1.6 system-ui,
-    sans-serif;
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
-.map:global(.leaflet-container) :global(.leaflet-control-attribution) a {
-  color: #044a77;
+.tools button {
+  font-size: 13px;
+  min-height: 44px;
 }
-.map :global(.leaflet-bar) {
-  border: 0;
-  box-shadow: 0 2px 8px #21132022;
-  overflow: hidden;
-  border-radius: 10px;
+.actions button {
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
 }
-.map :global(.leaflet-bar) a {
-  color: var(--ink);
-  width: 34px;
-  height: 34px;
-  line-height: 34px;
+.actions button:disabled {
+  cursor: default;
+}
+@media (max-width: 800px) {
+  .map {
+    height: clamp(200px, 100dvh - 310px - env(safe-area-inset-bottom), 55dvh);
+  }
+  .editor {
+    gap: 8px;
+  }
 }

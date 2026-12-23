@@ -1,87 +1,75 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Crosshair, MapPin, Trash2 } from 'lucide-react'
-import type { CircleMarker, Map as LeafletMap } from 'leaflet'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { Crosshair, LocateFixed, MapPin, RefreshCw, Trash2 } from 'lucide-react'
+import type { LatLng, Map as LeafletMap, Marker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { FieldError } from '@/components/Controls'
-import { AddressInput } from '@/components/Inputs'
-import { englishDigits, isBranchLocation, type Branch, type BranchLocation } from '@/lib/api'
+import type { Branch, BranchLocation } from '@/lib/api'
 import { Dialog } from '../shared'
 import s from '../dashboard.module.css'
 import c from './LocationEditor.module.css'
 
-function coordinates(text: string) {
-  const pair = englishDigits(text)
-    .replaceAll('٫', '.')
-    .trim()
-    .split(/\s*[,،]\s*|\s+/)
-  if (pair.length !== 2 || pair.some((x) => !/^[-+]?\d+(?:\.\d+)?$/.test(x))) return null
-  const location = { lat: Number(pair[0]), lng: Number(pair[1]) }
-  return isBranchLocation(location) ? location : null
-}
-const formatPoint = ({ lat, lng }: BranchLocation) => Number(lat.toFixed(6)) + ', ' + Number(lng.toFixed(6))
+const streetZoom = 17
 
-function BranchMap({ point, choose }: { point: BranchLocation | null; choose: (value: string) => void }) {
+function useBranchMap(point: BranchLocation | null, choose: (location: BranchLocation) => void) {
   const host = useRef<HTMLDivElement>(null)
-  const map = useRef<LeafletMap>(null)
-  const pin = useRef<CircleMarker>(null)
-  const [initial] = useState(point)
+  const map = useRef<{ view: LeafletMap; pin: Marker }>(null)
   const [tiles, setTiles] = useState<'loading' | 'ready' | 'unavailable'>('loading')
-  const [ready, setReady] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const currentPoint = useEffectEvent(() => point)
+  const select = useEffectEvent((position: LatLng) => {
+    const { lat, lng } = position.wrap()
+    choose({ lat, lng })
+    map.current?.view.panInside(position, { paddingTopLeft: [24, 48], paddingBottomRight: [24, 26] })
+  })
+
   useEffect(() => {
     const target = host.current!
     let active = true
-    const observer = new ResizeObserver(() => map.current?.invalidateSize())
+    let view: LeafletMap | undefined
+    const observer = new ResizeObserver(() => view?.invalidateSize())
     observer.observe(target)
     import('leaflet')
       .then((L) => {
         if (!active) return
-        const view = L.map(target, {
-          scrollWheelZoom: false,
+        const initial = currentPoint()
+        view = L.map(target, {
+          minZoom: 3,
+          worldCopyJump: true,
           doubleClickZoom: false,
           zoomControl: false,
-        }).setView(initial ?? [32.4, 53.6], initial ? 16 : 5)
-        map.current = view
+        }).setView(initial ?? [32.4, 53.6], initial ? streetZoom : 5)
         view.attributionControl.setPrefix(false)
         L.control.zoom({ zoomInTitle: 'بزرگ‌نمایی', zoomOutTitle: 'کوچک‌نمایی' }).addTo(view)
-        let loaded = false
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
           maxZoom: 19,
           referrerPolicy: 'strict-origin-when-cross-origin',
         })
-          .on('loading', () => {
-            loaded = false
-            if (active) setTiles('loading')
-          })
           .on('tileload', () => {
-            loaded = true
             if (active) setTiles('ready')
           })
           .on('load', () => {
-            if (active)
-              setTiles(loaded || target.querySelector('img.leaflet-tile-loaded') ? 'ready' : 'unavailable')
+            if (active && !target.querySelector('img.leaflet-tile-loaded')) setTiles('unavailable')
           })
           .addTo(view)
-        pin.current = L.circleMarker([0, 0], {
-          radius: 9,
-          color: 'white',
-          weight: 3,
-          fillColor: '#9c0041',
-          fillOpacity: 1,
-          interactive: false,
+
+        const pin = L.marker(initial ?? [0, 0], {
+          icon: L.divIcon({ className: c.pin, iconSize: [44, 52], iconAnchor: [22, 44] }),
+          title: 'برای جابه‌جایی، نشانگر را بکشید',
+          draggable: true,
+          autoPan: true,
+          keyboard: false,
         })
-        view.on('click', ({ latlng }) => {
-          // Zoom in gradually instead of dropping a street-level pin on a country-scale view.
-          const chosen = latlng.wrap()
-          if (view.getZoom() < 13) {
-            view.setView(chosen, Math.min(14, view.getZoom() + 5))
-            return
-          }
-          choose(formatPoint(chosen))
+        pin.on('dragend', () => select(pin.getLatLng()))
+        view.on('click', ({ latlng }) => select(latlng))
+        view.on('keydown', ({ originalEvent }) => {
+          if (!view || originalEvent.target !== target || originalEvent.key !== 'Enter') return
+          originalEvent.preventDefault()
+          select(view.getCenter())
         })
-        setReady(true)
+        if (initial) pin.addTo(view)
+        map.current = { view, pin }
       })
       .catch(() => {
         if (active) setTiles('unavailable')
@@ -89,46 +77,24 @@ function BranchMap({ point, choose }: { point: BranchLocation | null; choose: (v
     return () => {
       active = false
       observer.disconnect()
-      map.current?.remove()
+      view?.remove()
       map.current = null
-      pin.current = null
     }
-  }, [initial, choose])
+  }, [attempt])
 
-  const lat = point?.lat,
-    lng = point?.lng
   useEffect(() => {
-    const view = map.current
-    if (!ready || !view || !pin.current) return
-    if (lat == null || lng == null) {
-      pin.current.remove()
-      return
-    }
-    pin.current.setLatLng([lat, lng]).addTo(view)
-    // Editing coordinates should not request map tiles for every keystroke.
-    const timer = window.setTimeout(
-      () => view.setView([lat, lng], Math.max(16, view.getZoom()), { animate: false }),
-      350,
-    )
-    return () => window.clearTimeout(timer)
-  }, [ready, lat, lng])
-  return (
-    <div>
-      <div className={c.viewport}>
-        <div className={c.map} dir="ltr" ref={host} aria-label="نقشهٔ انتخاب موقعیت شعبه" />
-        {tiles === 'loading' && (
-          <span role="status" className={c.loading}>
-            در حال دریافت نقشه…
-          </span>
-        )}
-      </div>
-      {tiles === 'unavailable' && (
-        <p role="status" className={s.subtle}>
-          نقشه در دسترس نیست. مختصات را وارد کنید یا از موقعیت فعلی استفاده کنید.
-        </p>
-      )}
-    </div>
-  )
+    if (map.current && point) map.current.pin.setLatLng(point).addTo(map.current.view)
+  }, [point])
+
+  function focusOn(location: BranchLocation) {
+    const view = map.current?.view
+    if (view) view.setView(location, Math.max(streetZoom, view.getZoom()))
+  }
+  function retry() {
+    setTiles('loading')
+    setAttempt((n) => n + 1)
+  }
+  return { host, tiles, focusOn, retry }
 }
 
 type Props = {
@@ -138,92 +104,109 @@ type Props = {
   save: (location: BranchLocation | null) => void
 }
 export function LocationEditor({ branch, busy, close, save }: Props) {
-  const [value, setValue] = useState(branch.location ? formatPoint(branch.location) : '')
+  const [point, setPoint] = useState(branch.location)
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
-  const [checked, setChecked] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const issue = useId()
-  const point = coordinates(value)
-  const invalid = checked && !point
   const locating = useRef(0)
+  const hint = useId()
+  const { host, tiles, focusOn, retry } = useBranchMap(point, choose)
+
   useEffect(
     () => () => {
       locating.current++
     },
     [],
   )
+
+  function choose({ lat, lng }: BranchLocation) {
+    // A late device location must never replace a point the user has picked.
+    locating.current++
+    setWaiting(false)
+    setError('')
+    setPoint({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) })
+  }
+
   function locate() {
     const attempt = ++locating.current
     setError('')
     function unavailable() {
       if (attempt !== locating.current) return
       setWaiting(false)
-      setError('موقعیت دریافت نشد. دسترسی مکان را بررسی کنید یا نقطه را روی نقشه بزنید.')
+      setError('موقعیت دریافت نشد. دسترسی مکان را بررسی کنید یا محل شعبه را روی نقشه بزنید.')
     }
     if (!navigator.geolocation) return unavailable()
     setWaiting(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (attempt !== locating.current) return
-        setValue(formatPoint({ lat: coords.latitude, lng: coords.longitude }))
-        setWaiting(false)
+        const location = { lat: coords.latitude, lng: coords.longitude }
+        choose(location)
+        focusOn(location)
       },
       unavailable,
       { enableHighAccuracy: true, timeout: 10000 },
     )
   }
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (busy || waiting) return
-    if (!point) {
-      setChecked(true)
-      input.current?.focus()
-      return
-    }
-    save(point)
-  }
+
   return (
     <Dialog title={'موقعیت ' + branch.name} close={close} busy={busy}>
-      <form onSubmit={submit} className={s.stack} noValidate>
-        <div>
-          <p>برای نزدیک‌تر شدن روی نقشه بزنید، سپس محل دقیق شعبه را انتخاب کنید.</p>
-          <button className={s.textAction} type="button" disabled={waiting || busy} onClick={locate}>
-            <Crosshair size={17} />
-            {waiting ? 'در حال دریافت موقعیت…' : 'استفاده از موقعیت فعلی من'}
-          </button>
-          {error && (
-            <span className={s.subtle} role="status">
-              {error}
+      <div className={c.editor} inert={busy}>
+        <p role="status">
+          {point ? 'نشانگر را بکشید یا روی نقطهٔ دیگری بزنید.' : 'نقشه را بزرگ کنید و روی محل شعبه بزنید.'}
+        </p>
+        <div className={c.viewport}>
+          <div
+            className={c.map}
+            dir="ltr"
+            ref={host}
+            role="region"
+            aria-label="نقشهٔ انتخاب موقعیت شعبه"
+            aria-describedby={hint}
+            inert={tiles === 'unavailable'}
+          />
+          <span hidden id={hint}>
+            با کلیدهای جهت‌نما نقشه را حرکت دهید و با کلید Enter مرکز نقشه را انتخاب کنید.
+          </span>
+          {tiles === 'loading' && (
+            <span role="status" className={c.loading}>
+              در حال دریافت نقشه…
             </span>
           )}
+          {tiles === 'unavailable' && (
+            <div className={c.offline}>
+              <span role="status">نقشه در دسترس نیست.</span>
+              <button className={s.secondary} type="button" onClick={retry}>
+                <RefreshCw size={16} />
+                تلاش دوباره
+              </button>
+            </div>
+          )}
         </div>
-        <div inert={busy || waiting}>
-          <BranchMap point={point} choose={setValue} />
+        <div className={c.tools}>
+          <button className={s.textAction} type="button" disabled={waiting} onClick={locate}>
+            <Crosshair size={18} />
+            {waiting ? 'در حال دریافت…' : 'موقعیت من'}
+          </button>
+          {point && tiles === 'ready' && (
+            <button className={s.textAction} type="button" onClick={() => focusOn(point)}>
+              <LocateFixed size={18} />
+              نمایش نشانگر
+            </button>
+          )}
         </div>
-        <label className={s.field}>
-          مختصات شعبه
-          <AddressInput
-            ref={input}
-            value={value}
-            autoComplete="off"
-            dir="ltr"
-            disabled={busy || waiting}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder="35.7000, 51.4000"
-            aria-invalid={invalid}
-            aria-describedby={invalid ? issue : undefined}
-          />
-          <FieldError
-            id={issue}
-            message={
-              invalid ? 'یک نقطه روی نقشه انتخاب کنید یا عرض و طول جغرافیایی را با ویرگول بنویسید.' : ''
-            }
-          />
-        </label>
-        <div className={s.actions}>
-          <button className={s.primary + ' ' + s.grow} disabled={waiting || busy}>
+        {error && (
+          <span className={s.subtle} role="status">
+            {error}
+          </span>
+        )}
+        <div className={s.actions + ' ' + c.actions}>
+          <button
+            type="button"
+            className={s.primary + ' ' + s.grow}
+            disabled={!point || waiting || busy}
+            onClick={() => point && save(point)}
+          >
             <MapPin size={16} />
             ذخیره موقعیت
           </button>
@@ -239,7 +222,7 @@ export function LocationEditor({ branch, busy, close, save }: Props) {
             </button>
           )}
         </div>
-      </form>
+      </div>
       {removing && (
         <ConfirmDialog
           title="موقعیت شعبه حذف شود؟"
