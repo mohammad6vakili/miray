@@ -18,19 +18,27 @@ import s from '../dashboard.module.css'
 import c from './Exceptions.module.css'
 
 type Props = {
-  branch: Branch
+  branch: Pick<Branch, 'name' | 'hours' | 'exceptions'>
+  staff?: boolean
   busy: boolean
   save: (exceptions: BranchException[]) => void
   close: () => void
 }
 type Shifts = BranchException['shifts']
 
-function shiftLabel(shifts: Shifts) {
-  if (!shifts.length) return 'تعطیل'
+function shiftLabel(shifts: Shifts, staff: boolean) {
+  if (!shifts.length) return staff ? 'مرخصی' : 'تعطیل'
   return shifts.map(({ start, end }) => persianDigits(start + ' تا ' + end)).join(' و ')
 }
 
-function Editor({ branch, busy, save, close, editing }: Props & { editing?: BranchException }) {
+function Editor({
+  branch,
+  staff = false,
+  busy,
+  save,
+  close,
+  editing,
+}: Props & { editing?: BranchException }) {
   const form = useRef<HTMLFormElement>(null)
   useLayoutEffect(() => {
     // Editing an entry at the bottom of a long list should start at its date.
@@ -58,7 +66,13 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
   const normalized = specialHours
     ? shifts.map(({ start, end }) => ({ start: time(start), end: time(end) }))
     : []
-  const submitLabel = editing ? 'ذخیره تغییرات' : specialHours ? 'ثبت ساعت ویژه' : 'ثبت تعطیلی'
+  const absenceLabel = staff ? 'ثبت مرخصی' : 'ثبت تعطیلی'
+  const submitLabel = editing ? 'ذخیره تغییرات' : specialHours ? 'ثبت ساعت ویژه' : absenceLabel
+  const confirmTitle = editing
+    ? 'تغییر برنامهٔ ' + (staff ? 'همکار' : 'شعبه')
+    : staff
+      ? absenceLabel
+      : 'ثبت تعطیلی شعبه'
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -85,14 +99,14 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
   return (
     <form className={c.form} ref={form} onSubmit={submit} noValidate>
       <ExceptionCalendar value={range} onChange={setRange} error={dateError} reserved={other} busy={busy} />
-      <div role="group" aria-label="وضعیت شعبه" className={c.kind}>
+      <div role="group" aria-label={staff ? 'نوع برنامه' : 'وضعیت شعبه'} className={c.kind}>
         <button
           type="button"
           disabled={busy}
           aria-pressed={!specialHours}
           onClick={() => setSpecialHours(false)}
         >
-          <CalendarDays size={16} /> تعطیل
+          <CalendarDays size={16} /> {staff ? 'مرخصی' : 'تعطیل'}
         </button>
         <button
           type="button"
@@ -116,7 +130,11 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
               change={setCustom}
             />
           ))}
-          <p className={c.help}>این ساعت‌ها جایگزین برنامهٔ هفتگی روزهای انتخاب‌شده می‌شوند.</p>
+          <p className={c.help}>
+            {staff
+              ? 'ساعت ویژه در محدودهٔ ساعت کاری هر شعبه جایگزین شیفت‌های هفتگی می‌شود.'
+              : 'این ساعت‌ها جایگزین برنامهٔ هفتگی روزهای انتخاب‌شده می‌شوند.'}
+          </p>
         </div>
       )}
       <label className={s.field}>
@@ -125,7 +143,9 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
           disabled={busy}
           value={title}
           maxLength={60}
-          placeholder={specialHours ? 'مثلاً ساعت کاری تابستان' : 'مثلاً تعطیلات نوروز'}
+          placeholder={
+            specialHours ? 'مثلاً ساعت کاری تابستان' : staff ? 'مثلاً مرخصی سالانه' : 'مثلاً تعطیلات نوروز'
+          }
           onChange={(event) => setTitle(event.target.value)}
           name="title"
           aria-invalid={!!titleError}
@@ -143,10 +163,16 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
       </div>
       {pending && range && (
         <ConfirmDialog
-          title={editing ? 'تغییر برنامهٔ شعبه' : 'ثبت تعطیلی شعبه'}
+          title={confirmTitle}
           icon={specialHours ? Clock3 : CalendarDays}
-          description={'برنامهٔ «' + branch.name + '» برای ' + dateRange(range) + ' به این صورت ثبت شود؟'}
-          preview={shiftLabel(normalized)}
+          description={
+            'برنامهٔ «' +
+            branch.name +
+            '» برای ' +
+            dateRange(range) +
+            (staff ? ' در همهٔ شعبه‌های محل کار ثبت شود؟' : ' به این صورت ثبت شود؟')
+          }
+          preview={shiftLabel(normalized, staff)}
           confirmLabel={submitLabel}
           busy={busy}
           onCancel={() => setPending(undefined)}
@@ -157,7 +183,7 @@ function Editor({ branch, busy, save, close, editing }: Props & { editing?: Bran
   )
 }
 
-export function BranchExceptions({ branch, busy, save, close }: Props) {
+export function BranchExceptions({ branch, staff = false, busy, save, close }: Props) {
   const [editing, setEditing] = useState<'new' | BranchException | null>(
     branch.exceptions.length ? null : 'new',
   )
@@ -166,6 +192,7 @@ export function BranchExceptions({ branch, busy, save, close }: Props) {
     return (
       <Editor
         branch={branch}
+        staff={staff}
         busy={busy}
         save={save}
         editing={editing === 'new' ? undefined : editing}
@@ -184,7 +211,7 @@ export function BranchExceptions({ branch, busy, save, close }: Props) {
         <div className={s.grow}>
           <strong>{dates}</strong>
           {item.title && <p>{item.title}</p>}
-          <span data-closed={!item.shifts.length}>{shiftLabel(item.shifts)}</span>
+          <span data-closed={!item.shifts.length}>{shiftLabel(item.shifts, staff)}</span>
         </div>
         <button type="button" disabled={busy} aria-label={'ویرایش ' + dates} onClick={() => setEditing(item)}>
           <PencilLine size={17} />
@@ -210,13 +237,13 @@ export function BranchExceptions({ branch, busy, save, close }: Props) {
           className={s.primary + ' ' + s.full}
           onClick={() => setEditing('new')}
         >
-          <Plus size={17} /> افزودن تاریخ
+          <Plus size={17} /> {staff ? 'افزودن مرخصی یا ساعت ویژه' : 'افزودن تاریخ'}
         </button>
       )}
       {upcoming.length ? (
         <div>{upcoming.map(row)}</div>
       ) : (
-        <p>تعطیلی یا ساعت ویژه‌ای برای امروز و روزهای آینده ثبت نشده است.</p>
+        <p>{staff ? 'مرخصی' : 'تعطیلی'} یا ساعت ویژه‌ای برای امروز و روزهای آینده ثبت نشده است.</p>
       )}
       {!!past.length && (
         <details>
@@ -226,11 +253,11 @@ export function BranchExceptions({ branch, busy, save, close }: Props) {
       )}
       {removing && (
         <ConfirmDialog
-          title="حذف برنامهٔ ویژه"
+          title={staff && !removing.shifts.length ? 'حذف مرخصی' : 'حذف برنامهٔ ویژه'}
           icon={Trash2}
           description={'برنامهٔ «' + branch.name + '» برای این تاریخ به ساعت کاری هفتگی برمی‌گردد.'}
           preview={dateRange(removing)}
-          confirmLabel="حذف برنامه"
+          confirmLabel={staff && !removing.shifts.length ? 'حذف مرخصی' : 'حذف برنامه'}
           danger
           busy={busy}
           onCancel={() => setRemoving(undefined)}

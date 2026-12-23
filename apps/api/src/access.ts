@@ -9,16 +9,15 @@ import type { Request } from 'express'
 import { createHash } from 'node:crypto'
 import { plans, liveFeature, type Session, type User, type Salon } from '../../../packages/contracts/index.js'
 import { Database } from './database.js'
+import { currentPlan, scheduled, termColumns } from './salon-state.js'
+import { staffSalons } from './staff-access.js'
 import { id, platformDomains } from './validation.js'
 
-const currentPlan = 'miray_current_plan(plan,expires_at,next_plan)'
-const scheduled = 'next_plan IS NOT NULL AND expires_at > statement_timestamp()'
 const domainPlans = plans.filter((p) => liveFeature(p.id, 'domain')).map((p) => p.id)
 export const domainEligible = `NOT suspended AND ${currentPlan} IN (${domainPlans.map((t) => "'" + t + "'").join(',') || 'NULL'})
   AND coalesce(next_expires_at,expires_at)>statement_timestamp()`
 
-export const salonColumns = `id, name, slug, city, address, phone, ${currentPlan} AS plan,
-  CASE WHEN ${scheduled} THEN expires_at ELSE coalesce(next_expires_at,expires_at) END AS "expiresAt",
+export const salonColumns = `id, name, slug, city, address, phone, ${termColumns},
   billing_version::text AS "billingRevision", billing_credit::float8 AS credit,
   CASE WHEN ${scheduled} THEN json_build_object('plan', next_plan,'startsAt',expires_at,
     'expiresAt',next_expires_at,'paymentId',next_payment_id,'amount',next_amount) END AS scheduled,
@@ -61,21 +60,28 @@ export class Access {
     return salon.id
   }
 
-  async session(req: Request, { includePhotos = false } = {}): Promise<Session> {
+  private async identity(req: Request, includePhotos = false) {
+    const token = sessionHash(req)
     const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
       `SELECT u.id,u.name,u.phone${includePhotos ? ',u.avatar' : ''}
        FROM users u JOIN sessions s ON s.user_id=u.id
        WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()`,
-      [sessionHash(req), hostOf(req)],
+      [token, hostOf(req)],
     )
     if (!account) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
-    return this.describe(account, await this.tenant(req), includePhotos)
+    return { user: asUser(account), tenantId: await this.tenant(req), token }
+  }
+
+  async session(req: Request, { includePhotos = false } = {}): Promise<Session> {
+    const { user, tenantId, token } = await this.identity(req, includePhotos)
+    return this.describe(user, tenantId, includePhotos, token)
   }
 
   async describe(
     account: Omit<User, 'isAdmin'>,
     tenantId: string | null,
     includePhotos = false,
+    token?: string,
   ): Promise<Session> {
     const user = asUser(account)
     if (user.isAdmin) {
@@ -88,26 +94,34 @@ export class Access {
        FROM salons WHERE owner_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY created_at DESC`,
       [account.id, tenantId],
     )
+    if (!tenantId || !salons.length) {
+      salons.push(...(await staffSalons(this.db, user.id, tenantId, includePhotos, token)))
+    }
     if (tenantId && !salons.length) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
     return { user, salons, tenantId }
   }
 
-  async ownerSession(req: Request) {
-    const session = await this.session(req)
+  // Authenticating a non-admin is not authorization for a salon.
+  // Owner-only routes never infer ownership from the combined workspace list.
+  async salonAccount(req: Request) {
+    const session = await this.identity(req)
     if (session.user.isAdmin) throw adminOnly()
     return session
   }
 
   async own(req: Request, salonId: string) {
-    const session = await this.ownerSession(req)
-    const salon = session.salons.find((item) => item.id === id(salonId))
+    const { user, tenantId } = await this.salonAccount(req)
+    const [salon] = await this.db.scoped({ ownerId: user.id, salonId: tenantId })<Salon>(
+      `SELECT ${salonColumns} FROM salons WHERE id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR id=$3)`,
+      [id(salonId), user.id, tenantId],
+    )
     if (!salon) throw new NotFoundException('سالن پیدا نشد.')
-    return { salon, user: session.user }
+    return { salon, user }
   }
 
   async admin(req: Request) {
-    const { user } = await this.session(req)
-    if (!user.isAdmin) throw new ForbiddenException('اجازهٔ مدیریت پلتفرم را ندارید.')
+    const { user, tenantId } = await this.identity(req)
+    if (tenantId || !user.isAdmin) throw new ForbiddenException('اجازهٔ مدیریت پلتفرم را ندارید.')
     return user
   }
 }

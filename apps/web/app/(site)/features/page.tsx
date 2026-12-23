@@ -13,8 +13,8 @@ export default function Page() {
       <Workspace />
       <section className="wide">
         <div className="heading">
-          <span className="eyebrow">در حال ساخت</span>
-          <h2>ابزارهای آیندهٔ سالن شما</h2>
+          <span className="eyebrow">امکانات میرای</span>
+          <h2>ابزارهای سالن شما</h2>
           <p>هر ابزار را انتخاب کنید تا کاربردش را در یک روز کاری ببینید.</p>
         </div>
         <div className="featureGrid" data-cards>

@@ -29,7 +29,7 @@ export class SalonsController {
   ) {}
 
   private async creationUser(req: Request) {
-    const { user, tenantId } = await this.access.ownerSession(req)
+    const { user, tenantId } = await this.access.salonAccount(req)
     if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
     return user
   }

@@ -11,9 +11,9 @@ export function FeaturePreview() {
     <section className="roadmap" id="capabilities">
       <div className="wide">
         <div className="heading">
-          <span className="eyebrow">در راه میرای</span>
+          <span className="eyebrow">امکانات میرای</span>
           <h2>برای هر بخش از کار سالن</h2>
-          <p>با ابزارهایی آشنا شوید که به‌تدریج به پنل شما اضافه می‌شوند.</p>
+          <p>با مدیریت کارکنان شروع کنید و ببینید چه ابزارهایی در راه‌اند.</p>
         </div>
         <div className="segments" style={{ '--tab': tab } as React.CSSProperties}>
           {products.map(({ title: name }, i) => (

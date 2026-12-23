@@ -12,7 +12,7 @@ export const products = [
     title: 'مدیریت سالن',
     items: [
       product('booking', 'تقویم و رزرو آنلاین'),
-      product('staff', 'شیفت‌ها و وظایف تیم'),
+      product('staff', 'شیفت‌ها و دسترسی تیم'),
       product('finance', 'درآمد، هزینه و دستمزد'),
       product('inventory', 'موجودی و مصرف مواد'),
     ],

@@ -9,6 +9,7 @@ export type Query = <Row>(sql: string, values?: unknown[]) => Promise<Row[]>
 type Execute = (sql: string) => Promise<unknown>
 type Scope =
   | { ownerId: string; salonId?: string | null }
+  | { staffUserId: string; salonId: string | null }
   | { admin: true }
   | { slug: string }
   | { domain: string; domainPlans: string }
@@ -61,6 +62,8 @@ export class Database implements OnModuleInit, OnModuleDestroy {
         await exec(
           'GRANT SELECT, INSERT, UPDATE (state,ref_id,updated_at) ON subscription_checkouts TO miray_app',
         )
+        await exec('GRANT SELECT, INSERT, UPDATE ON staff TO miray_app')
+        await exec('GRANT SELECT, INSERT, DELETE ON staff_branches TO miray_app')
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
         await exec('GRANT UPDATE (status) ON sms_usage TO miray_app')
       }

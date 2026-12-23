@@ -70,7 +70,7 @@ export const featureCatalog = [
     available: true,
   },
   { id: 'booking', title: 'نوبت‌دهی آنلاین', group: 'کارهای روزانه', minimum: 'base', available: false },
-  { id: 'staff', title: 'مدیریت کارکنان', group: 'کارهای روزانه', minimum: 'base', available: false },
+  { id: 'staff', title: 'مدیریت کارکنان', group: 'کارهای روزانه', minimum: 'base', available: true },
   { id: 'crm', title: 'پروندهٔ مشتریان', group: 'کارهای روزانه', minimum: 'base', available: false },
   {
     id: 'notifications',
@@ -126,6 +126,7 @@ export const avatarMaxLength = 30_000 // Keep the encoded image and its JSON env
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
 export type Salon = {
+  staff?: { id: string; name: string; role: StaffRole }
   id: string
   name: string
   logo?: string | null
@@ -245,6 +246,63 @@ export function branchScheduleOn(branch: Pick<Branch, 'hours' | 'exceptions'>, d
   const special = branch.exceptions.find(({ start, end }) => start <= day && day <= end)
   const index = (new Date(day).getUTCDay() + 1) % 7
   return { shifts: special?.shifts ?? branch.hours?.[index] ?? null, special }
+}
+
+export const staffRoleLabels = {
+  member: 'عضو تیم',
+  reception: 'پذیرش',
+  manager: 'مدیر شعبه',
+} as const
+export const staffKindLabels = { provider: 'خدمت‌دهنده', employee: 'کارمند' } as const
+export type StaffRole = keyof typeof staffRoleLabels
+export type StaffKind = keyof typeof staffKindLabels
+export type StaffMember = {
+  id: string
+  name: string
+  phone: string
+  kind: StaffKind
+  role: StaffRole
+  specialty: string
+  avatar: string | null
+  branchIds: string[]
+  hours: BranchHours | null
+  exceptions: BranchException[]
+  enabled: boolean
+  active: boolean
+  invited: boolean
+  joined: boolean
+  version: number
+  canSchedule: boolean
+}
+export type StaffRoster = {
+  members: StaffMember[]
+  branches: Branch[]
+  providerLimit: number | null
+}
+
+// null inherits the other calendar. An explicit day off ([]) always takes precedence.
+export function intersectHours(personal: BranchHours[number] | null, branch: BranchHours[number] | null) {
+  if (!personal) return branch
+  if (!branch) return personal
+  const shifts: BranchHours[number] = []
+  for (const shift of personal) {
+    for (const open of branch) {
+      const start = shift.start > open.start ? shift.start : open.start
+      const end = shift.end < open.end ? shift.end : open.end
+      if (start < end) shifts.push({ start, end })
+    }
+  }
+  return shifts
+}
+
+export function staffScheduleOn(member: StaffMember, branch: Branch, day: string) {
+  const personal = branchScheduleOn(member, day)
+  const opening = branchScheduleOn(branch, day)
+  const shifts =
+    member.active && branch.active && member.branchIds.includes(branch.id)
+      ? intersectHours(personal.shifts, opening.shifts)
+      : []
+  return { shifts, personal: personal.special, branch: opening.special }
 }
 
 export type SalonPreferences = {

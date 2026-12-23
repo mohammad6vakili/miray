@@ -132,7 +132,7 @@ function PeriodPicker({
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
-  const capacity = plans.find((p) => p.id === target)?.branches
+  const tier = plans.find((p) => p.id === target)
   const removed = live.filter(
     (f) => salon.plan && includesFeature(salon.plan, f.id) && !includesFeature(target, f.id),
   )
@@ -144,8 +144,11 @@ function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
           می‌شود.{' '}
         </>
       )}
-      {capacity != null && (
-        <>ظرفیت به {fa(capacity)} شعبهٔ فعال می‌رسد. شعبهٔ اصلی در اولویت است و اطلاعات بقیه حفظ می‌شود.</>
+      {tier?.branches != null && (
+        <>
+          ظرفیت پلن جدید {fa(tier.branches)} شعبه و {fa(tier.providers)} خدمت‌دهنده است. شعبهٔ اصلی در اولویت
+          است. خدمت‌دهنده‌ها به ترتیب ثبت فعال می‌مانند و اطلاعات بقیه حفظ می‌شود.
+        </>
       )}
       {salon.domain && !includesFeature(target, 'domain') && (
         <>
@@ -640,7 +643,7 @@ function PlanCard({
           })}
         </ul>
         <div className={b.limits}>
-          ظرفیت پس از عرضهٔ ابزارهای سالن
+          ظرفیت هر سالن
           <div>{plan.providers === null ? 'خدمت‌دهندهٔ نامحدود' : fa(plan.providers) + ' خدمت‌دهنده'}</div>
         </div>
       </div>

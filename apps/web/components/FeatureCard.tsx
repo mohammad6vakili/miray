@@ -23,7 +23,8 @@ export function FeatureCard({ feature, heading: Heading }: Props) {
       <Heading>{feature.title}</Heading>
       <p>{feature.text}</p>
       <span className="more">
-        جزئیات <ArrowLeft size={17} aria-hidden />
+        {feature.id === 'staff' ? 'فعال در همهٔ پلن‌ها' : 'در راه'} · جزئیات{' '}
+        <ArrowLeft size={17} aria-hidden />
       </span>
     </Link>
   )

@@ -105,6 +105,7 @@ export class ExcelReport {
     private readonly salonName: string,
     private readonly created: Date,
     title: string,
+    private readonly caption = 'مبالغ به تومان   •   زمان‌ها به وقت تهران',
   ) {
     this.book.creator = 'میرای'
     this.book.created = created
@@ -159,7 +160,7 @@ export class ExcelReport {
       right: true,
       size: 10,
     })
-    band(sheet, 3, half + 1, end, 'مبالغ به تومان   •   زمان‌ها به وقت تهران', {
+    band(sheet, 3, half + 1, end, this.caption, {
       color: colors.muted,
       size: 10,
     })

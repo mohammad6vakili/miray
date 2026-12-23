@@ -52,12 +52,21 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
     // A second tab may have switched salons while the customer was at the gateway.
     const url = new URL(window.location.href)
+    const subscription = url.pathname === '/dashboard/subscription'
     const returning =
-      url.pathname === '/dashboard/subscription' && url.searchParams.has('checkoutId')
-        ? url.searchParams.get('salonId')
-        : null
-    const paidSalon = next.salons.find((s) => s.id === returning)?.id
-    setSalonId((previous) => next.tenantId || paidSalon || previous || restored)
+      subscription && url.searchParams.has('checkoutId') ? url.searchParams.get('salonId') : null
+    const paidSalon = next.salons.find((s) => !s.staff && s.id === returning)
+    // An owner can also work in another salon. A pricing link should open
+    // an owned workspace even when the last visit was as a team member.
+    const selectingPlan = subscription && url.searchParams.has('plan')
+    setSalonId((previous) => {
+      if (next.tenantId) return next.tenantId
+      if (paidSalon) return paidSalon.id
+      const selected = previous || restored
+      if (selectingPlan && !next.salons.some((s) => s.id === selected && !s.staff))
+        return next.salons.find((s) => !s.staff)?.id ?? selected
+      return selected
+    })
     setError('')
     setSession(next)
   }, [])
@@ -88,14 +97,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const adminRedirect = admin && path !== '/dashboard/account'
   const needsSetup =
     !!session && !admin && !salon && path !== '/dashboard/new' && path !== '/dashboard/account'
+  const restricted =
+    !!salon?.staff &&
+    path !== '/dashboard' &&
+    path !== '/dashboard/account' &&
+    path !== '/dashboard/new' &&
+    !(path === '/dashboard/staff' && salon.staff.role !== 'member')
   const onTenantNew = !!session?.tenantId && path === '/dashboard/new'
   useEffect(() => {
     if (adminRedirect) router.replace('/admin')
     else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
-    else if (onTenantNew) router.replace('/dashboard')
-  }, [adminRedirect, needsSetup, onTenantNew, router])
+    else if (onTenantNew || restricted) router.replace('/dashboard')
+  }, [adminRedirect, needsSetup, onTenantNew, restricted, router])
 
-  if (!session || adminRedirect || needsSetup || onTenantNew) {
+  if (!session || adminRedirect || needsSetup || onTenantNew || restricted) {
     if (!error) return <PanelLoading />
 
     return (
@@ -106,6 +121,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <button className={s.secondary} onClick={() => window.location.reload()}>
               تلاش دوباره
             </button>
+            <a className={s.textAction} href="/login">
+              بازگشت به ورود
+            </a>
           </div>
         </div>
       </main>
@@ -142,7 +160,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <Dashboard.Provider value={{ ...session, salon, saveSalon, saveName, refresh }}>
-      <SmsProvider key={salon?.id ?? session.user.id} salon={salon}>
+      <SmsProvider
+        key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
+        salon={salon?.staff ? null : salon}
+      >
         <MobileSheets.Provider value={true}>
           <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
         </MobileSheets.Provider>

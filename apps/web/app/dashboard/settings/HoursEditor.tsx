@@ -9,6 +9,7 @@ import h from './HoursEditor.module.css'
 
 type Props = {
   hours: BranchHours | null
+  staff?: { branchHours: BranchHours | null }
   busy: boolean
   save: (hours: BranchHours | null) => void
   close: () => void
@@ -101,14 +102,14 @@ export function ShiftFields({ day, shifts, index, busy, error, change }: ShiftPr
   )
 }
 
-export function HoursEditor({ hours, busy, save, close }: Props) {
+export function HoursEditor({ hours, staff, busy, save, close }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const [removing, setRemoving] = useState(false)
   const [checked, setChecked] = useState<number | 'all' | null>(null)
   const [beforeCopy, setBeforeCopy] = useState<Day[] | null>(null)
   const [week, setWeek] = useState<Day[]>(() =>
     days.map((_, i) => {
-      const shifts = hours?.[i] ?? (i === 6 ? [] : suggested)
+      const shifts = hours?.[i] ?? staff?.branchHours?.[i] ?? (i === 6 ? [] : suggested)
       return { open: shifts.length > 0, shifts: shifts.length ? shifts : suggested }
     }),
   )
@@ -152,7 +153,8 @@ export function HoursEditor({ hours, busy, save, close }: Props) {
   return (
     <form ref={form} noValidate onSubmit={submit} className={h.form}>
       <p className={s.subtle}>
-        {!hours && 'ساعت‌ها پیشنهادی‌اند. '}
+        {!hours && (staff?.branchHours ? 'ساعت‌های شعبه نمایش داده شده‌اند. ' : 'ساعت‌ها پیشنهادی‌اند. ')}
+        {staff && 'شیفت‌ها در محدودهٔ ساعت کاری هر شعبه اعمال می‌شوند. '}
         برای شیفت دوم + را بزنید.
       </p>
       {week.filter((day) => day.open).length > 1 && (
@@ -195,7 +197,7 @@ export function HoursEditor({ hours, busy, save, close }: Props) {
               ))}
             </div>
           ) : (
-            <span className={h.closed}>تعطیل</span>
+            <span className={h.closed}>{staff ? 'بدون شیفت' : 'تعطیل'}</span>
           )}
         </div>
       ))}
@@ -208,17 +210,21 @@ export function HoursEditor({ hours, busy, save, close }: Props) {
         </button>
         {hours && (
           <button type="button" className={h.clear} disabled={busy} onClick={() => setRemoving(true)}>
-            <Trash2 size={16} /> پاک کردن
+            {staff ? <Undo2 size={16} /> : <Trash2 size={16} />} {staff ? 'طبق شعبه' : 'پاک کردن'}
           </button>
         )}
       </div>
       {removing && (
         <ConfirmDialog
-          title="پاک کردن ساعت کاری"
-          description="ساعت کاری همهٔ روزهای این شعبه پاک شود؟"
-          confirmLabel="پاک کردن"
+          title={staff ? 'بازگشت به ساعت کاری شعبه' : 'پاک کردن ساعت کاری'}
+          description={
+            staff
+              ? 'شیفت‌های هفتگی این همکار پاک می‌شوند و ساعت کاری هر شعبه جایگزین آن‌ها می‌شود. مرخصی‌ها و ساعت‌های ویژه باقی می‌مانند.'
+              : 'ساعت کاری همهٔ روزهای این شعبه پاک شود؟'
+          }
+          confirmLabel={staff ? 'بازگشت به برنامهٔ شعبه' : 'پاک کردن'}
           danger
-          icon={Trash2}
+          icon={staff ? Undo2 : Trash2}
           busy={busy}
           onCancel={() => setRemoving(false)}
           onConfirm={() => save(null)}

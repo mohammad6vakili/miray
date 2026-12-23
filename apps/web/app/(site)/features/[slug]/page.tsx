@@ -45,7 +45,16 @@ export default async function Page({ params }: Props) {
         </aside>
       </div>
       <div className="rowHeading">
-        <p>این قابلیت در برنامهٔ توسعهٔ میرای قرار دارد.</p>
+        {f.id === 'staff' ? (
+          <p>
+            مدیریت کارکنان در هر سه پلن فعال است.{' '}
+            <Link className="more" href="/docs#staff">
+              راهنمای دعوت همکار
+            </Link>
+          </p>
+        ) : (
+          <p>این قابلیت در برنامهٔ توسعهٔ میرای قرار دارد.</p>
+        )}
         <Link className="more" href={'/features/' + next.id}>
           آشنایی با {next.title}
           <ArrowLeft size={17} />

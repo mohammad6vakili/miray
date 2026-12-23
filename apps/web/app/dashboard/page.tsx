@@ -1,5 +1,6 @@
 'use client'
 
+import { StaffHome } from './staff/StaffHome'
 import { ContactEditor } from './ContactEditor'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -191,6 +192,7 @@ export default function Overview() {
   const { salon, user } = useDashboard()
   const [editing, setEditing] = useState(false)
   if (!salon) return null
+  if (salon.staff) return <StaffHome salon={salon} membership={salon.staff} />
   const name = user.name?.trim().split(/\s+/)[0]
   const now = new Date()
   return (

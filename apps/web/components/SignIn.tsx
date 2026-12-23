@@ -36,7 +36,7 @@ function destination(session: Session, register: boolean) {
   const plan = plans.find((p) => p.id === query.get('plan'))
   if (plan) {
     const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
-    const page = session.salons.length ? '/dashboard/subscription' : '/dashboard/new'
+    const page = session.salons.some((salon) => !salon.staff) ? '/dashboard/subscription' : '/dashboard/new'
     return page + '?plan=' + plan.id + '&months=' + months
   }
   if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
@@ -48,9 +48,11 @@ const blank = ['', '', '', '']
 
 export function SignIn({
   register = false,
+  invite = false,
   hasSessionCookie,
 }: {
   register?: boolean
+  invite?: boolean
   hasSessionCookie: boolean
 }) {
   const mobile = useRef<HTMLInputElement>(null)
@@ -198,7 +200,15 @@ export function SignIn({
         <Link href="/" aria-label="میرای" className={s.brand}>
           <Brand />
         </Link>
-        <h1>{verify ? 'کد تأیید را وارد کنید' : register ? 'ساخت حساب میرای' : 'ورود به میرای'}</h1>
+        <h1>
+          {verify
+            ? 'کد تأیید را وارد کنید'
+            : invite
+              ? 'ورود به پنل همکاران'
+              : register
+                ? 'ساخت حساب میرای'
+                : 'ورود به میرای'}
+        </h1>
         {verify ? (
           <div className={s.number}>
             <bdi dir="ltr">{persianDigits(phone)}</bdi>
@@ -218,9 +228,11 @@ export function SignIn({
           </div>
         ) : (
           <p>
-            {register
-              ? 'با شماره موبایل خودتان حساب سالن را بسازید.'
-              : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
+            {invite
+              ? 'شماره موبایلی را وارد کنید که سالن برای دعوت شما ثبت کرده است.'
+              : register
+                ? 'با شماره موبایل خودتان حساب سالن را بسازید.'
+                : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
           </p>
         )}
         <form onSubmit={submit} noValidate aria-busy={busy}>

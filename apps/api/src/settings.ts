@@ -31,6 +31,7 @@ import {
 } from '../../../packages/contracts/index.js'
 import { Access, salonColumns } from './access.js'
 import { Database, type Query } from './database.js'
+import { loadBranches } from './salon-state.js'
 import { thumbnail } from './thumbnail.js'
 import { digits, field, flag, id, phone, unique, type Fields } from './validation.js'
 
@@ -123,21 +124,10 @@ async function snapshot(q: Query, salonId: string): Promise<Snapshot> {
   )
   const { at, description, instagram, telegram, whatsapp, preferences, gallery, logo, ...salon } = record
   const capacity = branchCapacity(salon, at.getTime())
-  const rows = await q<Omit<Branch, 'active'>>(
-    `SELECT id, name, phone, city, address, hours, location, exceptions,
-            exceptions_version AS "exceptionsVersion", is_primary AS "primary", enabled
-     FROM branches WHERE salon_id=$1 ORDER BY is_primary DESC, created_at, id`,
-    [salonId],
-  )
-  const limit = capacity ?? Infinity
-  let enabled = 0
-  const branches = rows.map((row) => {
-    if (row.enabled) enabled++
-    return { ...row, active: row.enabled && enabled <= limit }
-  })
+  const branches = await loadBranches(q, salon, at)
   return {
     settings: { salon, description, instagram, telegram, whatsapp, preferences, gallery, logo, branches },
-    full: enabled >= limit,
+    full: capacity !== null && branches.filter((b) => b.enabled).length >= capacity,
   }
 }
 
@@ -317,6 +307,11 @@ export class SalonSettingsController {
   remove(@Req() req: Request, @Param('id') salonId: string, @Param('branchId') branchId: string) {
     return this.withSalon(req, salonId, async (q, { settings }) => {
       if (findBranch(settings, branchId).primary) throw protectedBranch()
+      const [assigned] = await q('SELECT 1 FROM staff_branches WHERE salon_id=$1 AND branch_id=$2 LIMIT 1', [
+        salonId,
+        branchId,
+      ])
+      if (assigned) throw new ConflictException('ابتدا کارکنان این شعبه را به شعبهٔ دیگری منتقل کنید.')
       await q('DELETE FROM branches WHERE salon_id=$1 AND id=$2 AND NOT is_primary', [salonId, branchId])
     })
   }

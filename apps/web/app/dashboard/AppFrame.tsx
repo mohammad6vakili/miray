@@ -21,13 +21,14 @@ import {
   Settings2,
   Shield,
   Store,
+  UsersRound,
   X,
   type LucideIcon,
 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
-import { persianDigits, type Salon } from '@/lib/api'
+import { persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
 import { Avatar } from './account/Avatar'
 import { useSmsBalance } from './sms/Balance'
 import { Dialog, fa, isActive, Notice, planName, useDashboard } from './shared'
@@ -35,6 +36,8 @@ import s from './dashboard.module.css'
 import f from './AppFrame.module.css'
 
 const home = { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' }
+const staff = { href: '/dashboard/staff', Icon: UsersRound, title: 'کارکنان', short: 'کارکنان' }
+const program = { ...home, title: 'برنامهٔ من', short: 'برنامه من' }
 const settings = { href: '/dashboard/settings', Icon: Settings2, title: 'سالن و شعبه‌ها' }
 const subscription = {
   href: '/dashboard/subscription',
@@ -44,11 +47,8 @@ const subscription = {
 }
 const sms = { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' }
 const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' }
-const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری' }
+const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری', short: 'حساب' }
 const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'افزودن سالن' }
-
-// Adding a sidebar page shouldn't change the four shortcuts alongside More.
-const mobileTabs = [home, subscription, sms, domain]
 
 type SidebarItem = { href: string; title: string; Icon: LucideIcon }
 
@@ -116,20 +116,35 @@ function SidebarGroup({ id, title, links }: { id: string; title: string; links: 
 
 function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
-  const { tenantId } = useDashboard()
+  const { tenantId, salon } = useDashboard()
+  const member = salon?.staff
+  const teamLinks = member?.role === 'member' ? [] : [staff]
+  const mobileTabs = member ? [program, ...teamLinks, account] : [home, staff, subscription, sms]
   return (
     <aside className={f.sidebar}>
       <Link href={tenantId ? '/dashboard' : '/'} className={f.brand} aria-label="میرای">
         <Brand />
       </Link>
       <nav className={f.nav} aria-label="پنل سالن">
-        <SidebarLink {...home} />
+        <SidebarLink {...(member ? program : home)} />
         <div className={f.groups}>
-          <SidebarGroup id="salon" title="مدیریت سالن" links={[settings, subscription, sms, domain]} />
+          {member ? (
+            teamLinks.map((item) => <SidebarLink key={item.href} {...item} />)
+          ) : (
+            <SidebarGroup
+              id="salon"
+              title="مدیریت سالن"
+              links={[settings, staff, subscription, sms, domain]}
+            />
+          )}
           <SidebarGroup id="account" title="حساب من" links={tenantId ? [account] : [account, addSalon]} />
         </div>
       </nav>
-      <nav className={f.mobileNav} aria-label="پنل سالن">
+      <nav
+        className={f.mobileNav}
+        aria-label="پنل سالن"
+        style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}
+      >
         {mobileTabs.map(({ href, short, Icon }) => (
           <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
             <Icon size={22} strokeWidth={1.8} /> {short}
@@ -149,6 +164,7 @@ function Navigation({ more }: { more: () => void }) {
 }
 
 function membership(salon: Salon) {
+  if (salon.staff) return staffRoleLabels[salon.staff.role]
   if (salon.suspended) return 'سالن تعلیق شده'
   if (isActive(salon)) return 'پلن ' + planName(salon.plan)
   return salon.plan ? 'اشتراک منقضی' : 'بدون اشتراک'
@@ -165,7 +181,7 @@ function SalonIcon({ salon }: { salon: Salon }) {
 function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: () => void }) {
   const { salon, user } = useDashboard()
   const { account, error } = useSmsBalance()
-  const displayName = user.name || persianDigits(user.phone)
+  const displayName = user.name || salon?.staff?.name || persianDigits(user.phone)
   const count = account && !error ? fa(account.total) : error ? '—' : '…'
   return (
     <header className={f.toolbar}>
@@ -179,7 +195,7 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
                 <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
               </small>
               <small className={f.compact}>
-                <Crown size={14} />
+                {salon.staff ? <UsersRound size={14} /> : <Crown size={14} />}
                 {membership(salon)}
               </small>
             </span>
@@ -190,7 +206,7 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
             <Brand />
           </Link>
         )}
-        {salon && (
+        {salon && !salon.staff && (
           <>
             <Link href="/dashboard/subscription" className={f.plan}>
               <Crown size={18} />
@@ -214,12 +230,20 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
           aria-haspopup="dialog"
           aria-label={'منوی کاربر، ' + displayName}
         >
-          <Avatar user={user} size={38} />
+          <Avatar user={{ ...user, name: displayName }} size={38} />
           <span className={f.identity}>
             <strong>
               <bdi>{displayName}</bdi>
             </strong>
-            <small>{user.isAdmin ? 'مدیر میرای' : salon ? 'مدیر سالن' : 'حساب من'}</small>
+            <small>
+              {user.isAdmin
+                ? 'مدیر میرای'
+                : salon?.staff
+                  ? staffRoleLabels[salon.staff.role]
+                  : salon
+                    ? 'مالک سالن'
+                    : 'حساب من'}
+            </small>
           </span>
           <ChevronDown size={16} />
         </button>
@@ -233,9 +257,9 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
   return (
     <Modal titleId="profile-menu-title" busy={false} className={f.profileMenu} onClose={close}>
       <div className={f.userInfo}>
-        <Avatar user={user} size={46} />
+        <Avatar user={{ ...user, name: user.name || salon?.staff?.name || '' }} size={46} />
         <span className={f.identity}>
-          <strong id="profile-menu-title">{user.name || 'حساب من'}</strong>
+          <strong id="profile-menu-title">{user.name || salon?.staff?.name || 'حساب من'}</strong>
           <small>
             <bdi dir="ltr">{persianDigits(user.phone)}</bdi>
           </small>
@@ -245,13 +269,15 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
         </button>
       </div>
       <div className={f.options}>
-        {salon && (
-          <Link href={settings.href} onClick={close}>
-            <Settings2 size={19} />
-            {settings.title}
-            <ChevronLeft size={16} />
-          </Link>
-        )}
+        {salon &&
+          !salon.staff &&
+          [settings, domain].map(({ href, Icon, title }) => (
+            <Link key={href} href={href} onClick={close}>
+              <Icon size={19} />
+              {title}
+              <ChevronLeft size={16} />
+            </Link>
+          ))}
         <Link href="/dashboard/account" onClick={close}>
           <CircleUserRound size={19} />
           حساب کاربری
