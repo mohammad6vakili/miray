@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Crosshair, LocateFixed, MapPin, RefreshCw, Trash2 } from 'lucide-react'
-import type { LatLng, Map as LeafletMap, Marker } from 'leaflet'
+import type { DomEvent, Handler, LatLng, Map as LeafletMap, Marker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import type { Branch, BranchLocation } from '@/lib/api'
@@ -9,6 +9,28 @@ import s from '../dashboard.module.css'
 import c from './LocationEditor.module.css'
 
 const streetZoom = 17
+
+// Leaflet 1.9.4 leaves some gesture callbacks queued after remove() deletes the map pane.
+// Cancel only this editor's work, including a pinch still tracked on the document.
+function cancelMapGestures(view: LeafletMap, pin: Marker, events: typeof DomEvent) {
+  const wheel = view.scrollWheelZoom as Handler & { _timer?: number }
+  const drag = pin.dragging as (Handler & { _panRequest?: number }) | undefined
+  const touch = view.touchZoom as Handler & {
+    _animRequest?: number
+    _onTouchMove?: DomEvent.EventHandlerFn
+    _onTouchEnd?: DomEvent.EventHandlerFn
+  }
+  if ('_animatingZoom' in view) view._animatingZoom = false
+  window.clearTimeout(wheel._timer)
+  if (drag?._panRequest != null) cancelAnimationFrame(drag._panRequest)
+  if (touch._animRequest != null) cancelAnimationFrame(touch._animRequest)
+
+  // Leaflet registers these on document, though its typings only accept HTMLElement.
+  if (!touch._onTouchMove || !touch._onTouchEnd) return
+  const target = document as unknown as HTMLElement
+  events.off(target, 'touchmove', touch._onTouchMove, touch)
+  events.off(target, 'touchend touchcancel', touch._onTouchEnd, touch)
+}
 
 function useBranchMap(point: BranchLocation | null, choose: (location: BranchLocation) => void) {
   const host = useRef<HTMLDivElement>(null)
@@ -34,6 +56,8 @@ function useBranchMap(point: BranchLocation | null, choose: (location: BranchLoc
         const initial = currentPoint()
         view = L.map(target, {
           minZoom: 3,
+          // A fling otherwise schedules panBy on the next frame, even after the dialog closes.
+          inertia: false,
           worldCopyJump: true,
           doubleClickZoom: false,
           zoomControl: false,
@@ -61,6 +85,7 @@ function useBranchMap(point: BranchLocation | null, choose: (location: BranchLoc
           autoPan: true,
           keyboard: false,
         })
+        view.once('unload', cancelMapGestures.bind(null, view, pin, L.DomEvent))
         pin.on('dragend', () => select(pin.getLatLng()))
         view.on('click', ({ latlng }) => select(latlng))
         view.on('keydown', ({ originalEvent }) => {
