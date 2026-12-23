@@ -236,6 +236,34 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await custom.send('/me', 'GET', undefined, 404)
   assert.equal((await a.send(path + '/payments'))[0].amount, 0)
   assert.equal((await a.send(path + '/domain', 'DELETE')).domain, null)
+  const exportPath = '/salons/' + sibling.id + '/payments/export'
+  await a.send(path + '/payments/export', 'GET', undefined, 403)
+  await admin.send('/admin/salons/' + sibling.id, 'PATCH', {
+    billingRevision: sibling.billingRevision,
+    plan: 'infinite',
+    months: 1,
+    requestId: randomUUID(),
+  })
+  await client(base).send(exportPath, 'GET', undefined, 401)
+  await b.send(exportPath, 'GET', undefined, 404)
+  await tenant.send(exportPath, 'GET', undefined, 404)
+  const report = await a.raw(exportPath)
+  assert.equal(report.status, 200)
+  assert.equal(
+    report.headers.get('content-type'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  assert.match(
+    report.headers.get('content-disposition'),
+    /^attachment; filename="miray-subscriptions-\d{4}-\d{2}-\d{2}\.xlsx"$/,
+  )
+  assert.match(report.headers.get('cache-control'), /no-store/)
+  assert.equal(
+    Buffer.from(await report.arrayBuffer())
+      .subarray(0, 4)
+      .toString('hex'),
+    '504b0304',
+  )
   await a.send('/auth/logout', 'POST')
   await a.send('/me', 'GET', undefined, 401)
 })

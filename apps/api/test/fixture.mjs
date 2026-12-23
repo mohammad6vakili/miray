@@ -66,7 +66,7 @@ export function callback(checkout, status = 'OK') {
 
 export function client(base, host = 'localhost') {
   const cookies = new Map()
-  async function request(path, method, data, overrideHost = host) {
+  async function raw(path, method = 'GET', data, overrideHost = host) {
     const response = await fetch(base + path, {
       method,
       headers: {
@@ -82,6 +82,10 @@ export function client(base, host = 'localhost') {
       const [k, v] = header.split(';')[0].split('=')
       cookies.set(k, v)
     }
+    return response
+  }
+  async function request(path, method, data, overrideHost) {
+    const response = await raw(path, method, data, overrideHost)
     return { status: response.status, result: await response.json() }
   }
   async function send(path, method = 'GET', data, expected, overrideHost) {
@@ -98,5 +102,5 @@ export function client(base, host = 'localhost') {
     await send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
     return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
   }
-  return { send, login, request }
+  return { send, login, request, raw }
 }

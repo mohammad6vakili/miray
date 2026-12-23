@@ -30,6 +30,7 @@ import {
 } from './billing.js'
 import { Database, type Query } from './database.js'
 import { paymentUrl, requestPayment, verifyPayment } from './payment-gateway.js'
+import { subscriptionReport } from './reports/subscriptions.js'
 import { production } from './env.js'
 import { field, id, type Fields } from './validation.js'
 
@@ -437,51 +438,20 @@ export class Subscriptions {
   }
 
   async exportHistory(salonId: string, actorId: string) {
-    return this.db.transaction(
+    const { salon, payments } = await this.db.transaction(
       async (q) => {
         const salon = await lockedSalon(q, salonId, actorId)
         if (!hasFeature(salon, 'billingExport', salon.at.getTime()))
-          throw new ForbiddenException('خروجی سوابق با اشتراک فعال بی‌نهایت در دسترس است.')
-        const payments = await q<Payment>(paymentsQuery + ' WHERE salon_id=$1 ORDER BY created_at DESC', [
-          salonId,
-        ])
-        const labels = {
-          purchase: 'خرید',
-          renew: 'تمدید',
-          upgrade: 'ارتقا',
-          downgrade: 'کاهش پلن',
-          grant: 'هدیهٔ میرای',
-        }
-        const iso = (date: string | null) => (date ? new Date(date).toISOString() : '')
-        const rows = payments.map((p) => [
-          p.id,
-          iso(p.createdAt),
-          plans.find((t) => t.id === p.plan)!.name,
-          p.action ? labels[p.action] : 'اشتراک',
-          p.months || '',
-          iso(p.startsAt),
-          iso(p.expiresAt),
-          p.amount,
-          p.creditUsed,
-          iso(p.cancelledAt),
-          p.refId ?? '',
-        ])
-        const header = [
-          'شناسه',
-          'زمان ثبت (UTC)',
-          'پلن',
-          'نوع',
-          'ماه',
-          'شروع (UTC)',
-          'پایان (UTC)',
-          'ارزش (تومان)',
-          'اعتبار مصرفی (تومان)',
-          'لغو (UTC)',
-          'شماره پیگیری',
-        ]
-        return { csv: '\uFEFF' + [header, ...rows].map((row) => row.join(',')).join('\r\n') }
+          throw new ForbiddenException('خروجی اکسل سوابق با اشتراک فعال بی‌نهایت در دسترس است.')
+        const payments = await q<Payment>(
+          paymentsQuery + ' WHERE salon_id=$1 ORDER BY created_at DESC, id DESC',
+          [salonId],
+        )
+        return { salon, payments }
       },
       { ownerId: actorId, salonId },
     )
+    // Release the salon lock before formatting and compressing the workbook.
+    return subscriptionReport(salon, payments, salon.at)
   }
 }

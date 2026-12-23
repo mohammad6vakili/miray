@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { buffer } from 'node:stream/consumers'
+import ExcelJS from 'exceljs'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -236,9 +238,19 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const second = await review('infinite', 0)
   assert.ok(Math.abs(second.amount - 8_000_000) < 10)
   await commit(second)
-  const { csv } = await service.exportHistory(s, a.id)
-  assert.equal(csv.split('\r\n').length, 5)
-  assert.ok(csv.includes('ارتقا'))
+  const file = await service.exportHistory(s, a.id)
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(await buffer(file.getStream()))
+  const detail = workbook.getWorksheet('تراکنش‌ها')
+  assert.equal(detail.rowCount, 8)
+  assert.equal(detail.getCell('C5').value, 'ارتقا')
+  assert.equal(detail.getCell('D5').value, 'بی‌نهایت')
+  assert.equal(detail.getCell('F5').value, second.amount)
+  assert.equal(detail.getCell('K8').value, confirmed.receipt.refId)
+  assert.equal(
+    workbook.getWorksheet('خلاصه').getCell('F13').value,
+    first.amount + renewal.amount + upgrade.amount + second.amount,
+  )
   await assert.rejects(service.exportHistory(s, b.id), status(404))
 
   const downgrade = await review('base', 6)

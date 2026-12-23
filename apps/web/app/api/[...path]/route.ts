@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { excelContentType, excelFilename } from '@/lib/excel'
 
 async function forward(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const host = request.headers.get('host')?.toLowerCase()
@@ -33,10 +34,12 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
         signal: AbortSignal.timeout(18000),
       },
     )
+    const workbook = method === 'GET' && upstream.ok && excelFilename(upstream.headers)
     const respHeaders = new Headers({
-      'Content-Type': 'application/json',
+      'Content-Type': workbook ? excelContentType : 'application/json',
       'Cache-Control': 'private, no-store',
     })
+    if (workbook) respHeaders.set('Content-Disposition', `attachment; filename="${workbook}"`)
     for (const cookie of upstream.headers.getSetCookie()) respHeaders.append('set-cookie', cookie)
     return new Response(upstream.body, { status: upstream.status, headers: respHeaders })
   } catch {

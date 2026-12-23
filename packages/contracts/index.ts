@@ -37,6 +37,8 @@ export type SmsAccount = {
   payments: SmsPayment[]
 }
 
+export const excelContentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 export const periods = [1, 3, 6, 12] as const
 export type Period = (typeof periods)[number]
 export function isPeriod(n: unknown): n is Period {
@@ -61,7 +63,7 @@ export const featureCatalog = [
   { id: 'domain', title: 'اتصال دامنهٔ شخصی', group: 'مدیریت سالن', minimum: 'pro', available: true },
   {
     id: 'billingExport',
-    title: 'خروجی CSV سوابق اشتراک',
+    title: 'خروجی اکسل سوابق اشتراک',
     group: 'مدیریت سالن',
     minimum: 'infinite',
     available: true,

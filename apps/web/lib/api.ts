@@ -1,3 +1,5 @@
+import { excelFilename } from './excel'
+
 export * from '../../../packages/contracts'
 export { englishDigits, formatNumber, persianDigits } from './numbers'
 
@@ -20,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) {
   let response: Response
   const timeout = AbortSignal.timeout(20000)
   try {
@@ -38,9 +40,10 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     toast(error.message)
     throw error
   }
-  const result = await response.json().catch(() => null)
   signal?.throwIfAborted()
   if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    signal?.throwIfAborted()
     const error = new ApiError(
       response.status,
       typeof result?.message === 'string' && /[\u0600-\u06ff]/.test(result.message)
@@ -51,5 +54,35 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     if (!(checkingSession && error.status === 401)) toast(error.message)
     throw error
   }
+  return response
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await request(path, method, body, signal)
+  const result = await response.json().catch(() => null)
+  signal?.throwIfAborted()
   return result as T
+}
+
+export async function downloadExcel(path: string) {
+  const response = await request(path)
+  const filename = excelFilename(response.headers)
+  const file = filename ? await response.blob().catch(() => null) : null
+  if (!filename || !file?.size) {
+    const error = new ApiError(0, 'دریافت فایل اکسل انجام نشد. دوباره تلاش کنید.')
+    toast(error.message)
+    throw error
+  }
+
+  const anchor = document.createElement('a')
+  const url = URL.createObjectURL(file)
+  try {
+    anchor.href = url
+    anchor.download = filename
+    document.body.append(anchor)
+    anchor.click()
+  } finally {
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 }

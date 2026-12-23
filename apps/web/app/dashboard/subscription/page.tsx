@@ -10,8 +10,9 @@ import {
   ChevronDown,
   ChevronLeft,
   Crown,
-  Download,
+  FileSpreadsheet,
   Info,
+  LoaderCircle,
   MessageSquareText,
   Minus,
   ReceiptText,
@@ -21,6 +22,7 @@ import {
 import {
   api,
   ApiError,
+  downloadExcel,
   featureCatalog,
   hasFeature,
   includesFeature,
@@ -360,13 +362,7 @@ function History({ salon }: { salon: Salon }) {
   async function download() {
     setDownloading(true)
     try {
-      const { csv } = await api<{ csv: string }>(path + '/export')
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = 'miray-subscriptions.csv'
-      anchor.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      await downloadExcel(path + '/export')
     } catch (err) {
       handleFailure(err)
     } finally {
@@ -384,8 +380,19 @@ function History({ salon }: { salon: Salon }) {
           <h2>سوابق اشتراک</h2>
         </div>
         {hasFeature(salon, 'billingExport') && (
-          <button className={s.textAction} disabled={downloading} onClick={download}>
-            <Download size={16} /> دریافت فایل CSV
+          <button
+            type="button"
+            className={s.textAction}
+            disabled={downloading}
+            aria-busy={downloading}
+            onClick={download}
+          >
+            {downloading ? (
+              <LoaderCircle className={s.spin} size={16} aria-hidden />
+            ) : (
+              <FileSpreadsheet size={16} aria-hidden />
+            )}
+            {downloading ? 'در حال دریافت…' : 'دریافت اکسل'}
           </button>
         )}
       </div>
