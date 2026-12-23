@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Inject,
   Patch,
@@ -21,6 +22,8 @@ import { digits, field, phone, type Fields } from './validation.js'
 
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' }
 const challengeCookie = 'miray_otp'
+const challengeHash = (req: Request, token: string = req.cookies[challengeCookie] || '') =>
+  hash(hostOf(req) + '\n' + token)
 
 function requireTestLogin() {
   if (production) throw new ServiceUnavailableException('ورود پیامکی هنوز فعال نشده است.')
@@ -40,11 +43,11 @@ export class AuthController {
     const mobile = phone(data.phone)
     const token = randomBytes(32).toString('base64url')
     await this.db.query('DELETE FROM otp_requests WHERE expires_at<=now() OR token_hash=$1', [
-      hash(req.cookies[challengeCookie] || ''),
+      challengeHash(req),
     ])
     await this.db.query(
       `INSERT INTO otp_requests(token_hash,phone,expires_at) VALUES ($1,$2,now()+interval '5 minutes')`,
-      [hash(token), mobile],
+      [challengeHash(req, token), mobile],
     )
     res.cookie(challengeCookie, token, { ...cookie, maxAge: 5 * 60_000 })
     return { ok: true }
@@ -59,14 +62,18 @@ export class AuthController {
       throw new BadRequestException('کد تأیید درست نیست.')
     const [challenge] = await this.db.query(
       'DELETE FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND expires_at>now() RETURNING phone',
-      [hash(req.cookies[challengeCookie] || ''), mobile],
+      [challengeHash(req), mobile],
     )
     if (!challenge) throw new BadRequestException('کد منقضی شده است. دوباره کد بگیرید.')
 
+    // Tenant logins are for existing members. A denied login must not register a new platform account.
     const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
-      'INSERT INTO users(phone) VALUES ($1) ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,name,avatar',
+      tenantId
+        ? 'SELECT id,phone,name,avatar FROM users WHERE phone=$1'
+        : 'INSERT INTO users(phone) VALUES ($1) ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,name,avatar',
       [mobile],
     )
+    if (!account) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
     const session = await this.access.describe(account, tenantId, true)
     const token = randomBytes(32).toString('base64url')
     await this.db.query('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])

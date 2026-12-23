@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { startTransition, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api, type Session, type Salon } from '@/lib/api'
+import { api, ApiError, onSessionChange, type Session, type Salon } from '@/lib/api'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { AppFrame } from './AppFrame'
@@ -30,7 +30,19 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const current = ++pending.current
-    const next = await api<Session>('/me')
+    let next: Session
+    try {
+      next = await api<Session>('/me')
+    } catch (err) {
+      if (pending.current !== current) return
+      if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
+        setSession(null)
+        setSalonId('')
+        // An explicit refresh (for example the domain status button) can also lose tenant access.
+        if (err.status !== 401) setError(err.message)
+      }
+      throw err
+    }
     if (pending.current !== current) return
     let restored = ''
     try {
@@ -55,9 +67,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       refresh().catch((err) => setError(errorMessage(err)))
     }
     update()
+    const unsubscribe = onSessionChange(() => {
+      setSession(null)
+      setSalonId('')
+      update()
+    })
     window.addEventListener('focus', update)
     return () => {
       pending.current++
+      unsubscribe()
       window.removeEventListener('focus', update)
     }
   }, [refresh, path])
@@ -124,7 +142,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <Dashboard.Provider value={{ ...session, salon, saveSalon, saveName, refresh }}>
-      <SmsProvider key={salon?.id} salon={salon}>
+      <SmsProvider key={salon?.id ?? session.user.id} salon={salon}>
         <MobileSheets.Provider value={true}>
           <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
         </MobileSheets.Provider>

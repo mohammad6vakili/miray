@@ -319,6 +319,29 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     }
   }
 
+  if (type === 'paymentReview') {
+    const payment = data.paymentReviews.find((p) => p.id === id)
+    if (payment)
+      return show(
+        'پرداخت نیازمند بررسی',
+        <>
+          <p className={styles.hint}>
+            زرین‌پال پرداخت را تأیید کرده است. وضعیت اشتراک هنگام بازگشت از درگاه تغییر کرده و این پرداخت روی
+            اشتراک اعمال نشده است.
+          </p>
+          <Details
+            rows={[
+              ['سالن', showSalon(payment.salonId)],
+              ['پلن درخواستی', planName(payment.plan)],
+              ['مبلغ پرداختی', number(payment.amount) + ' تومان'],
+              ['کد پیگیری', persianDigits(payment.refId)],
+              ['زمان تأیید', dateTime(payment.createdAt)],
+            ]}
+          />
+        </>,
+      )
+  }
+
   if (type === 'smsPayment') {
     const p = data.smsPayments.find((payment) => payment.id === id)
     if (p) {

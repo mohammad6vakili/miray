@@ -105,7 +105,11 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
     setAttempted(true)
     const first = Object.keys(errors).find((key) => errors[key as keyof typeof errors])
     if (first) {
-      event.currentTarget.querySelector<HTMLElement>('#' + first)?.focus()
+      const field = event.currentTarget.querySelector<HTMLElement>('#' + first)
+      field?.focus({ preventScroll: true })
+      // Error messages change the form height. Scroll after layout so the first
+      // invalid field and its message stay together below the sticky header.
+      requestAnimationFrame(() => field?.scrollIntoView({ block: 'center' }))
       return
     }
     setBusy(true)

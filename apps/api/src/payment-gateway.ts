@@ -1,4 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common'
+import { minimumGatewayToman } from '../../../packages/contracts/index.js'
 import { production } from './env.js'
 
 /** Use the server-calculated total. Only the outgoing gateway request uses rials. */
@@ -19,6 +20,8 @@ type Reply = {
   errors?: { code?: number }
 }
 
+const declined = (reply: Reply) => reply.errors?.code === -51 || reply.data?.code === -51
+
 async function post(
   method: 'request' | 'verify',
   amountToman: number,
@@ -37,7 +40,12 @@ async function post(
         signal: AbortSignal.timeout(10000),
       })
       const reply = (await response.json()) as Reply
-      if (!response.ok || !reply || typeof reply !== 'object') throw unavailable()
+      if (!reply || typeof reply !== 'object') throw unavailable()
+      // A validation response may carry a definitive non-payment. Never
+      // accept a success code from a failed HTTP request.
+      if (!response.ok && !(method === 'verify' && [400, 422].includes(response.status) && declined(reply))) {
+        throw unavailable()
+      }
       return reply
     } catch {
       throw unavailable()
@@ -46,7 +54,10 @@ async function post(
 }
 
 export async function requestPayment(due: number, callbackUrl: string, description: string) {
-  if (due < 100) throw new ServiceUnavailableException('حداقل مبلغ پرداخت با زرین‌پال ۱۰۰ تومان است.')
+  if (due < minimumGatewayToman)
+    throw new ServiceUnavailableException(
+      `حداقل مبلغ پرداخت با زرین‌پال ${minimumGatewayToman.toLocaleString('fa-IR')} تومان است.`,
+    )
   const { data, errors } = await post('request', due, {
     currency: 'IRR',
     callback_url: callbackUrl,
@@ -65,8 +76,9 @@ export async function requestPayment(due: number, callbackUrl: string, descripti
 export const paymentUrl = (authority: string) => gateway + 'StartPay/' + authority
 
 export async function verifyPayment(due: number, authority: string): Promise<string | null> {
-  const { data, errors } = await post('verify', due, { authority })
-  if (errors?.code === -51 || data?.code === -51) return null
+  const reply = await post('verify', due, { authority })
+  if (declined(reply)) return null
+  const { data, errors } = reply
   if (errors?.code || (data?.code !== 100 && data?.code !== 101)) throw unavailable()
   const ref = data.ref_id
   if ((typeof ref !== 'string' && !Number.isSafeInteger(ref)) || !/^[1-9]\d{0,19}$/.test(String(ref)))

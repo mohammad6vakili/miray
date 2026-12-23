@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/Inputs'
-import { branchCapacity, persianDigits, plans, type Branch, type Salon, type SalonSettings } from '@/lib/api'
+import { branchCapacity, persianDigits, plans, type Branch, type SalonSettings } from '@/lib/api'
 import { date, Dialog, fa, Notice, planName } from '../shared'
 import { branchText } from '../ContactEditor'
 import s from '../dashboard.module.css'
@@ -210,16 +210,18 @@ export function BranchOptions({
   )
 }
 
-export function CapacityDialog({ salon, close }: { salon: Salon; close: () => void }) {
-  const limit = branchCapacity(salon)
-  const upgrade = plans.find((p) => p.branches === null || p.branches > (limit ?? 0))
+export function CapacityDialog({ settings, close }: { settings: SalonSettings; close: () => void }) {
+  const limit = branchCapacity(settings.salon)
+  // Enabled branches waiting after a downgrade take the next available slots.
+  const enabled = settings.branches.filter((b) => b.enabled).length
+  const upgrade = plans.find((p) => p.branches === null || p.branches > enabled)
+  const toDisable = enabled - (limit ?? enabled) + 1
   return (
     <Dialog title="ظرفیت شعبه‌ها تکمیل است" close={close}>
       <div className={s.stack}>
         <p>
-          {limit === 1
-            ? 'در حال حاضر فقط شعبهٔ اصلی فعال است. برای داشتن شعبهٔ بیشتر،'
-            : 'برای داشتن شعبهٔ بیشتر، یکی از شعبه‌های فرعی را غیرفعال کنید یا'}{' '}
+          برای فعال کردن یک شعبهٔ دیگر،{' '}
+          {limit !== 1 && <>ابتدا {fa(toDisable)} شعبهٔ فرعی را غیرفعال کنید یا </>}
           پلن {upgrade?.name} را انتخاب کنید.
         </p>
         <Link className={s.primary} href={'/dashboard/subscription?plan=' + upgrade?.id}>
@@ -254,12 +256,14 @@ const confirmation = {
 }
 export function BranchConfirm({
   branch,
+  replacement,
   action,
   close,
   busy,
   submit,
 }: {
   branch: Branch
+  replacement?: Branch
   action: Operation
   close: () => void
   busy: boolean
@@ -269,7 +273,11 @@ export function BranchConfirm({
   return (
     <ConfirmDialog
       title={label}
-      description={description}
+      description={
+        replacement
+          ? description + ' با آزاد شدن ظرفیت، «' + replacement.name + '» خودکار فعال می‌شود.'
+          : description
+      }
       icon={icon}
       preview={branch.name}
       danger={action === 'delete' || action === 'disable'}

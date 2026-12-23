@@ -135,7 +135,7 @@ async function apply(
       refId,
     ],
   )
-  const schedule = invoice.action === 'downgrade'
+  const schedule = invoice.action === 'downgrade' && Date.parse(invoice.startsAt) > salon.at.getTime()
   // Materialize any already-started successor and preserve all domain data.
   const [updated] = await q<Salon>(
     `UPDATE salons SET plan=$2,expires_at=$3,billing_version=billing_version+1,billing_credit=billing_credit-$4,
@@ -378,17 +378,28 @@ export class Subscriptions {
             await update('failed')
             return { status: 'failed' }
           }
-          // A verified late callback is still worth money. Record its reference
-          // for reconciliation instead of overwriting a newer subscription.
+          // Crossing the exact paid-through boundary while at the bank is not a
+          // competing plan change. A full new term is still owed; a prorated
+          // upgrade for time that has expired needs manual reconciliation.
+          const endedDuringPayment =
+            (invoice.action === 'renew' || invoice.action === 'downgrade') &&
+            salon.plan === invoice.previousPlan &&
+            salon.expiresAt &&
+            new Date(salon.expiresAt).getTime() === Date.parse(invoice.startsAt) &&
+            Date.parse(invoice.startsAt) <= salon.at.getTime()
           if (
             salon.suspended ||
             salon.scheduled ||
             salon.billingRevision !== String(order.revision) ||
             salon.credit < invoice.creditUsed ||
-            activePlan(salon, salon.at.getTime()) !== invoice.previousPlan
+            (!endedDuringPayment && activePlan(salon, salon.at.getTime()) !== invoice.previousPlan)
           ) {
             await update('review')
             return { status: 'review', refId }
+          }
+          if (endedDuringPayment) {
+            invoice.startsAt = salon.at.toISOString()
+            invoice.expiresAt = await periodEnd(q, invoice.startsAt, invoice.months)
           }
           await apply(q, salon, actorId, order.request_id, invoice, refId)
           await update('paid')

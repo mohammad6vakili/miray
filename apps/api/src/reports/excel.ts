@@ -3,6 +3,7 @@ import { StreamableFile } from '@nestjs/common'
 import { excelContentType } from '../../../../packages/contracts/index.js'
 
 const zone = 'Asia/Tehran'
+const bannerColumns = 8
 const day = new Intl.DateTimeFormat('sv-SE', {
   timeZone: zone,
   year: 'numeric',
@@ -133,7 +134,7 @@ export class ExcelReport {
       headerFooter: { oddFooter: '&Rمیرای&C&P / &N&L&A' },
     })
     sheet.columns = widths.map((width) => ({ width }))
-    const end = Math.min(8, Math.max(4, widths.length))
+    const end = Math.min(bannerColumns, Math.max(4, widths.length))
     for (let i = widths.length + 1; i <= end; i++) sheet.getColumn(i).width = 24
     sheet.getRow(1).height = 40
     band(sheet, 1, 1, 2, 'میرای', { bold: true, size: 16, color: colors.paper, fill: colors.brand })
@@ -194,7 +195,7 @@ export class ExcelReport {
       })
     })
     if (!records.length)
-      band(sheet, labels + 1, 1, columns.length, 'هنوز موردی ثبت نشده است.', {
+      band(sheet, labels + 1, 1, Math.min(columns.length, bannerColumns), 'هنوز موردی ثبت نشده است.', {
         fill: colors.stripe,
         color: colors.muted,
       })

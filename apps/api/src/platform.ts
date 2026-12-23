@@ -79,6 +79,13 @@ export class AdminController {
           users,
           salons: salons.map(({ ownerId, ...salon }) => ({ ...salon, owner: owners.get(ownerId)! })),
           payments: await query(paymentsQuery + ' ORDER BY created_at DESC'),
+          // Verified receipts that did not grant access must stay separate from posted sales.
+          paymentReviews: await query(
+            `SELECT id, salon_id AS "salonId", updated_at AS "createdAt", ref_id AS "refId",
+                    details->>'plan' AS plan, details->>'action' AS action,
+                    (details->>'due')::float8 AS amount
+             FROM subscription_checkouts WHERE state='review' ORDER BY updated_at DESC`,
+          ),
           smsPayments: await query<SmsPayment>(smsPaymentsQuery + ' ORDER BY created_at DESC'),
           tickets: await query(
             `SELECT id,salon_id AS "salonId",name,phone,message,reply,created_at AS "createdAt"
@@ -103,7 +110,7 @@ export class AdminController {
     if ('suspended' in data) {
       return found(
         await this.db.scoped({ admin: true })<Salon>(
-          'UPDATE salons SET suspended=$1,billing_version=billing_version+1 WHERE id=$2 RETURNING ' +
+          'UPDATE salons SET suspended=$1,billing_version=billing_version+CASE WHEN suspended IS DISTINCT FROM $1 THEN 1 ELSE 0 END WHERE id=$2 RETURNING ' +
             salonColumns,
           [flag(data.suspended), id(salonId)],
         ),
@@ -114,7 +121,7 @@ export class AdminController {
       throw new BadRequestException('وضعیت دامنه را انتخاب کنید.')
     const note = field(data.domainNote, 'توضیح دامنه', 500, status === 'active' ? 0 : 1)
     const [updated] = await this.db.scoped({ admin: true })<Salon>(
-      `UPDATE salons SET domain_status=$1,domain_note=$2,billing_version=billing_version+1 WHERE id=$3 AND domain=$4 AND domain_status='pending'
+      `UPDATE salons SET domain_status=$1,domain_note=$2 WHERE id=$3 AND domain=$4 AND domain_status='pending'
        AND ${domainEligible} RETURNING ${salonColumns}`,
       [status, note, id(salonId), domain(data.domain)],
     )
@@ -136,11 +143,15 @@ export class AdminController {
   @Patch('tickets/:id')
   async saveContactNote(@Req() req: Request, @Param('id') ticketId: string, @Body() data: Fields) {
     await this.access.admin(req)
-    return found(
-      await this.db.scoped({ admin: true })(
-        'UPDATE tickets SET reply=$1 WHERE id=$2 AND salon_id IS NULL RETURNING id, reply',
-        [field(data.reply, 'یادداشت پیگیری', 3000), id(ticketId)],
-      ),
+    const reply = field(data.reply, 'یادداشت پیگیری', 3000)
+    const ticket = id(ticketId)
+    const q = this.db.scoped({ admin: true })
+    const [saved] = await q(
+      'UPDATE tickets SET reply=$1 WHERE id=$2 AND salon_id IS NULL AND (reply IS NULL OR reply=$1) RETURNING id, reply',
+      [reply, ticket],
     )
+    if (saved) return saved
+    found(await q('SELECT id FROM tickets WHERE id=$1 AND salon_id IS NULL', [ticket]))
+    throw new ConflictException('برای این پیام قبلاً یادداشت ثبت شده است.')
   }
 }

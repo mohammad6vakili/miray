@@ -3,7 +3,7 @@
 import { type AnimationItem } from 'lottie-web'
 import { Check } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { persianDigits, type SubscriptionReceipt } from '@/lib/api'
+import { persianDigits, type Salon, type SubscriptionReceipt } from '@/lib/api'
 import { date, dateTime, Dialog, fa, planName } from '../shared'
 import s from '../dashboard.module.css'
 import styles from './PaymentSuccess.module.css'
@@ -49,16 +49,38 @@ function SuccessMark() {
   )
 }
 
-export function PaymentSuccess({ receipt, close }: { receipt: SubscriptionReceipt; close: () => void }) {
+export function PaymentSuccess({
+  receipt,
+  salon,
+  close,
+}: {
+  receipt: SubscriptionReceipt
+  salon: Salon
+  close: () => void
+}) {
   const { plan, action, salonName, paid, creditUsed, refId, startsAt, expiresAt } = receipt
   const name = planName(plan)
   const title = paid > 0 ? 'پرداخت موفق' : creditUsed > 0 ? 'تسویه با اعتبار' : 'ثبت موفق اشتراک'
-  const heading = {
-    purchase: `پلن ${name} برای شما فعال شد`,
-    upgrade: `پلن ${name} برای شما فعال شد`,
-    renew: `اشتراک پلن ${name} تمدید شد`,
-    downgrade: `تغییر به پلن ${name} ثبت شد`,
-  }[action]
+  const upcoming =
+    action === 'downgrade' &&
+    salon.scheduled?.plan === plan &&
+    Date.parse(salon.scheduled.startsAt) === Date.parse(startsAt)
+  const historical =
+    !upcoming &&
+    (salon.suspended ||
+      salon.plan !== plan ||
+      !salon.expiresAt ||
+      Date.parse(salon.expiresAt) !== Date.parse(expiresAt) ||
+      Date.parse(expiresAt) <= Date.now() ||
+      (action === 'downgrade' && Date.parse(startsAt) > Date.now()))
+  const heading = historical
+    ? `رسید پلن ${name}`
+    : {
+        purchase: `پلن ${name} برای شما فعال شد`,
+        upgrade: `پلن ${name} برای شما فعال شد`,
+        renew: `اشتراک پلن ${name} تمدید شد`,
+        downgrade: upcoming ? `تغییر به پلن ${name} ثبت شد` : `پلن ${name} برای شما فعال شد`,
+      }[action]
 
   return (
     <Dialog title={title} close={close}>
@@ -66,7 +88,11 @@ export function PaymentSuccess({ receipt, close }: { receipt: SubscriptionReceip
         <SuccessMark />
         <h3>{heading}</h3>
         <p>
-          {action === 'downgrade' ? (
+          {historical ? (
+            <>
+              این رسید مربوط به سوابق اشتراک «<bdi>{salonName}</bdi>» است.
+            </>
+          ) : upcoming ? (
             <>
               پلن جدید «<bdi>{salonName}</bdi>» از <time dateTime={startsAt}>{dateTime(startsAt)}</time> فعال
               می‌شود.

@@ -26,6 +26,7 @@ import {
   featureCatalog,
   hasFeature,
   includesFeature,
+  minimumGatewayToman,
   periods,
   plans,
   planTotal,
@@ -86,6 +87,22 @@ const explanations: Record<SubscriptionAction, string> = {
     'پلن جدید پس از تسویه فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
   downgrade:
     'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار اشتراک همین سالن برمی‌گردد.',
+}
+
+function quoteNote(quote: SubscriptionQuote, credit: number) {
+  if (quote.due > 0 && quote.due < minimumGatewayToman)
+    return 'مبلغ ارتقا کمتر از حداقل پرداخت زرین‌پال است. پس از پایان این دوره، پلن جدید را انتخاب کنید.'
+  if (!quote.available) return 'درگاه پرداخت هنوز فعال نیست. برای ثبت اشتراک با تیم میرای تماس بگیرید.'
+  const until = 'مبلغ تا ' + dateTime(quote.validUntil) + ' معتبر است. '
+  if (!quote.due) return until + 'نیازی به پرداخت بانکی نیست.'
+  if (quote.due === minimumGatewayToman && credit > quote.creditUsed)
+    return (
+      until +
+      'حداقل پرداخت زرین‌پال ' +
+      money(minimumGatewayToman) +
+      ' است. اعتبار باقی‌مانده برای خرید بعدی حفظ می‌شود.'
+    )
+  return until + 'پس از پرداخت در زرین‌پال، به همین صفحه برمی‌گردید.'
 }
 
 function PeriodPicker({
@@ -307,16 +324,7 @@ function Checkout({
                 <strong>{money(quote.due)}</strong>
               </div>
             </div>
-            <p className={s.subtle}>
-              {quote.available
-                ? 'مبلغ تا ' +
-                  dateTime(quote.validUntil) +
-                  ' معتبر است. ' +
-                  (quote.due
-                    ? 'پس از پرداخت در زرین‌پال، به همین صفحه برمی‌گردید.'
-                    : 'نیازی به پرداخت بانکی نیست.')
-                : 'درگاه پرداخت هنوز فعال نیست. برای ثبت اشتراک با تیم میرای تماس بگیرید.'}
-            </p>
+            <p className={s.subtle}>{quoteNote(quote, salon.credit)}</p>
           </div>
         )}
         <div className={s.actions + ' ' + b.checkoutActions}>
@@ -330,13 +338,15 @@ function Checkout({
               className={s.primary + ' ' + s.grow}
               disabled={busy || !quote?.available || quote.months !== months}
             >
-              {quote?.due
-                ? busy
-                  ? 'در حال انتقال…'
-                  : 'پرداخت با زرین‌پال'
-                : busy
-                  ? 'در حال ثبت…'
-                  : confirmations[action]}
+              {!quote || quote.months !== months
+                ? 'در حال محاسبه…'
+                : quote.due
+                  ? busy
+                    ? 'در حال انتقال…'
+                    : 'پرداخت با زرین‌پال'
+                  : busy
+                    ? 'در حال ثبت…'
+                    : confirmations[action]}
             </button>
           ) : null}
           <button type="button" className={s.secondary} onClick={close} disabled={busy}>
@@ -674,6 +684,7 @@ export default function Subscription() {
   const selected = !message && plans.find((p) => p.id === query.get('plan'))?.id
   const highlighted = selected || (isActive(salon) ? salon.plan : null)
   const scheduled = salon.scheduled
+  const checkingPayment = !receipt && query.has('checkoutId')
 
   function paid(payment: SubscriptionPaid) {
     saveSalon(payment.salon)
@@ -719,15 +730,13 @@ export default function Subscription() {
       </PageTitle>
       <div className={s.stack}>
         {receipt ? (
-          <PaymentSuccess receipt={receipt} close={() => setReceipt(undefined)} />
+          <PaymentSuccess receipt={receipt} salon={salon} close={() => setReceipt(undefined)} />
         ) : (
-          query.has('checkoutId') && (
-            <PaymentReturn key={query.toString()} salonId={salon.id} success={paid} />
-          )
+          checkingPayment && <PaymentReturn key={query.toString()} salonId={salon.id} success={paid} />
         )}
         {message && <Notice kind="success">{message}</Notice>}
         {salon.plan && <CurrentPlan salon={salon} cancel={() => setCancelId(scheduled?.paymentId)} />}
-        {!salon.suspended && !scheduled && (
+        {!checkingPayment && !salon.suspended && !scheduled && (
           <section className={b.options}>
             <div className={b.toolbar}>
               <h2>مدت اشتراک</h2>
@@ -765,10 +774,7 @@ export default function Subscription() {
           </span>
           <ChevronLeft size={17} />
         </Link>
-        <History
-          key={[salon.id, salon.plan, salon.expiresAt, salon.credit, scheduled?.paymentId].join(':')}
-          salon={salon}
-        />
+        <History key={[salon.id, salon.billingRevision, scheduled?.paymentId].join(':')} salon={salon} />
       </div>
       {checkout && !salon.suspended && !scheduled && (
         <Checkout

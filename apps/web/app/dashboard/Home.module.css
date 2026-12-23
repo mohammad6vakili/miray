@@ -21,6 +21,12 @@
   gap: 14px;
   flex-wrap: wrap;
 }
+.greeting h1 {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .greeting span {
   color: var(--muted);
   gap: 8px;
@@ -224,7 +230,14 @@
   color: var(--brand);
 }
 .address bdi {
+  text-align: left;
   user-select: all;
+}
+.customAddress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
 }
 @container (max-width: 875px) {
   .cards {
@@ -326,6 +339,9 @@
     justify-self: end;
     text-align: end;
     margin: 0;
+  }
+  .customAddress {
+    justify-content: flex-end;
   }
   .address > [role='status'] {
     grid-column: 1/-1;

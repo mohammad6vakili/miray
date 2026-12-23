@@ -1,11 +1,20 @@
 'use client'
 
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { FieldError } from '@/components/Controls'
 import { AddressInput } from '@/components/Inputs'
 import Link from 'next/link'
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpLeft, Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
-import { api, ApiError, englishDigits, hasFeature, includesFeature, type Salon } from '@/lib/api'
+import {
+  api,
+  ApiError,
+  dismissToast,
+  englishDigits,
+  hasFeature,
+  includesFeature,
+  type Salon,
+} from '@/lib/api'
 import {
   dateTime,
   domainLabel,
@@ -16,25 +25,17 @@ import {
   useDashboard,
 } from '../shared'
 import s from '../dashboard.module.css'
+import c from './Domain.module.css'
+import { useCopyAddress } from './useCopyAddress'
 
 function CopyAddress({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  const [fallback, setFallback] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText('https://' + value)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2500)
-    } catch {
-      input.current?.select()
-      setFallback(true)
-    }
-  }
+  const { text, copied, fallback, copy } = useCopyAddress(value)
   return (
     <>
       <div className={s.copy}>
-        <AddressInput aria-label="آدرس سالن" ref={input} value={value} readOnly />
+        <bdi className={c.address} dir="ltr" ref={text}>
+          {value}
+        </bdi>
         <button type="button" className={s.secondary} onClick={copy} aria-live="polite">
           {copied ? (
             <>
@@ -92,11 +93,18 @@ export default function Domain() {
   const [action, setAction] = useState<DomainAction>()
   const [busy, setBusy] = useState(false)
   const fields = useValidation({ domain: checkDomain })
+  const domainField = fields.input('domain')
+  const domainInput = useRef<HTMLInputElement>(null)
+  const domainErrorId = useId()
+  const [domainError, setDomainError] = useState('')
   const [success, setSuccess] = useState('')
   if (!salon) return null
   const allowed = hasFeature(salon, 'domain')
   const connected = salon.domainStatus === 'active' && allowed
   const path = '/salons/' + salon.id + '/domain'
+  const mirayAddress = salon.slug + '.getmiray.ir'
+  const removingCurrentHost =
+    action?.kind === 'remove' && window.location.hostname.replace(/\.$/, '') === action.domain
   const pending = (action?.kind === 'remove' ? action.domainStatus : salon.domainStatus) === 'pending'
   const removeLabel = pending ? 'لغو درخواست' : 'حذف دامنه'
 
@@ -105,6 +113,7 @@ export default function Domain() {
     setSuccess('')
     try {
       await refresh()
+      setSuccess('وضعیت دامنه به‌روز شد.')
     } catch (err) {
       handleFailure(err)
     } finally {
@@ -114,7 +123,7 @@ export default function Domain() {
 
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!busy && fields.validate(event.currentTarget))
+    if (!busy && !domainError && fields.validate(event.currentTarget))
       setAction({ kind: 'request', domain: domainName(domain) })
   }
 
@@ -126,6 +135,11 @@ export default function Domain() {
     setBusy(true)
     try {
       const next = await api<Salon>(path, removing ? 'DELETE' : 'POST', details)
+      // The current domain can no longer resolve this tenant after removal.
+      if (removingCurrentHost) {
+        window.location.replace('https://' + mirayAddress + '/login')
+        return
+      }
       saveSalon(next)
       setDomain('')
       setSuccess(
@@ -138,9 +152,14 @@ export default function Domain() {
       setAction(undefined)
     } catch (err) {
       handleFailure(err)
-      if (removing && err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && [400, 403, 409].includes(err.status)) {
         setAction(undefined)
-        await checkStatus()
+        if (!removing && err.status !== 403) {
+          setDomainError(err.message)
+          requestAnimationFrame(() => domainInput.current?.focus())
+        } else {
+          await refresh().catch(handleFailure)
+        }
       }
     } finally {
       setBusy(false)
@@ -162,7 +181,7 @@ export default function Domain() {
             </span>
             <h2>آدرس رایگان میرای</h2>
           </div>
-          <CopyAddress value={salon.slug + '.getmiray.ir'} />
+          <CopyAddress value={mirayAddress} />
         </section>
         <section className={s.panel + ' ' + s.stack + ' ' + s.customDomain}>
           <div className={s.row}>
@@ -204,7 +223,8 @@ export default function Domain() {
                       : 'تیم میرای دامنه را بررسی می‌کند. تا دریافت راهنمای اتصال، تنظیمات دامنه را تغییر ندهید.'}
                   </p>
                   <button className={s.textAction} disabled={refreshing} onClick={checkStatus}>
-                    <RefreshCw size={16} /> بررسی وضعیت
+                    <RefreshCw className={refreshing ? s.spin : undefined} size={16} />{' '}
+                    {refreshing ? 'در حال بررسی…' : 'بررسی وضعیت'}
                   </button>
                 </div>
               )}
@@ -231,17 +251,27 @@ export default function Domain() {
               <label className={s.field}>
                 آدرس دامنه
                 <AddressInput
-                  {...fields.input('domain')}
+                  {...domainField}
+                  ref={domainInput}
+                  aria-invalid={!!domainError || domainField['aria-invalid']}
+                  aria-describedby={domainError ? domainErrorId : domainField['aria-describedby']}
                   required
                   placeholder="دامنه به انگلیسی"
                   autoCapitalize="none"
                   spellCheck={false}
-                  maxLength={253}
+                  maxLength={270}
                   value={domain}
                   disabled={busy}
-                  onChange={(event) => setDomain(englishDigits(event.target.value))}
+                  onChange={(event) => {
+                    if (domainError) {
+                      setDomainError('')
+                      dismissToast()
+                    }
+                    setDomain(englishDigits(event.target.value))
+                  }}
                 />
                 {fields.message('domain')}
+                <FieldError id={domainErrorId} message={domainError} />
               </label>
               <span className={s.subtle}>
                 دامنه‌ای را که خریده‌اید وارد کنید. بعد از بررسی، تیم میرای راهنمای تنظیم نام‌سرورها (NS) را
@@ -296,7 +326,13 @@ export default function Domain() {
           description={
             <>
               {pending ? 'بررسی درخواست اتصال این دامنه متوقف می‌شود.' : 'این دامنه از سالن شما حذف می‌شود.'}{' '}
-              آدرس رایگان میرای همچنان در دسترس است.
+              {removingCurrentHost ? (
+                <>
+                  برای ادامه، در آدرس <bdi dir="ltr">{mirayAddress}</bdi> دوباره وارد حساب شوید.
+                </>
+              ) : (
+                'آدرس رایگان میرای همچنان در دسترس است.'
+              )}
             </>
           }
           preview={<bdi dir="ltr">{action.domain}</bdi>}

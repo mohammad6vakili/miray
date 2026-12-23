@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowUp, PhoneCall, Mail } from 'lucide-react'
 import { Brand } from './Brand'
 import { Strands } from './Strands'
-import { SalonActions } from './SiteSession'
+import { SalonActions, SiteEntry } from './SiteSession'
+import { SectionLink } from './Reveal'
 import { features } from '@/lib/content'
 import { resources, teamContact } from '@/lib/navigation'
 import s from './Footer.module.css'
@@ -43,7 +44,7 @@ function featureLink(id: string) {
   return ['/features/' + id, features.find((feature) => feature.id === id)!.title]
 }
 
-export function Footer({ signedIn }: { signedIn: boolean }) {
+export function Footer() {
   return (
     <footer className={s.footer}>
       <div className={s.outro} data-reveal="custom">
@@ -53,21 +54,10 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
             وقت بیشتری برای <em>زیبایی</em>
           </h2>
           <SalonActions adminFallback={<p>سالن‌ها و اشتراک‌ها را در پنل مدیریت میرای ببینید.</p>}>
-            <p>با یک شماره موبایل، پنل سالن‌تان را بسازید.</p>
+            <p>اطلاعات سالن، شعبه‌ها و اشتراک‌تان را یک‌جا مدیریت کنید.</p>
           </SalonActions>
           <div className={s.buttons}>
-            <SalonActions
-              adminFallback={
-                <Link className="btn" href="/admin">
-                  مدیریت میرای <ArrowLeft size={18} />
-                </Link>
-              }
-            >
-              <Link className="btn" href={signedIn ? '/dashboard' : '/register'}>
-                {signedIn ? 'ورود به پنل' : 'شروع رایگان'}
-                <ArrowLeft size={18} />
-              </Link>
-            </SalonActions>
+            <SiteEntry />
             <Link className="btn" href="/consultation">
               <PhoneCall size={17} />
               درخواست مشاوره
@@ -92,18 +82,18 @@ export function Footer({ signedIn }: { signedIn: boolean }) {
             <div className={s.column} key={title}>
               <strong>{title}</strong>
               {links.map(([href, label]) => (
-                <Link key={href} href={href}>
+                <SectionLink key={href} href={href}>
                   {label}
-                </Link>
+                </SectionLink>
               ))}
             </div>
           ))}
         </div>
         <div className={s.foot}>
           <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
-          <Link href="#top" replace>
+          <a href="#top">
             بازگشت به بالا <ArrowUp size={16} />
-          </Link>
+          </a>
         </div>
       </div>
     </footer>

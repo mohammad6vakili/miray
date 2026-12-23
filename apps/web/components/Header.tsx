@@ -16,6 +16,7 @@ import { Brand } from './Brand'
 import { Modal } from './Modal'
 import { PhotoThumb } from '@/components/PhotoThumb'
 import { products, resources } from '@/lib/navigation'
+import { SectionLink } from './Reveal'
 import { useSiteRole } from './SiteSession'
 import s from './Header.module.css'
 
@@ -65,13 +66,18 @@ function MenuGroups({ id }: { id: MenuKey }) {
         <div className={s.group} key={group.title}>
           <strong>{group.title}</strong>
           {group.items.map(({ href, title, photo, note }) => (
-            <Link key={href} href={href} className={s.item} aria-current={path === href ? 'page' : undefined}>
+            <SectionLink
+              key={href}
+              href={href}
+              className={s.item}
+              aria-current={path === href ? 'page' : undefined}
+            >
               <PhotoThumb name={photo} className={s.thumb} />
               <span>
                 {title}
                 <small>{note}</small>
               </span>
-            </Link>
+            </SectionLink>
           ))}
         </div>
       ))}
@@ -122,10 +128,10 @@ function AccountLinks() {
     )
   return (
     <>
-      {role === 'admin' && <Link href="/admin">مدیریت میرای</Link>}
-      <Link className="btn small" href={role === 'admin' ? '/dashboard/account' : '/dashboard'}>
-        <CircleUserRound size={18} />
-        حساب کاربری
+      {role === 'admin' && <Link href="/dashboard/account">حساب کاربری</Link>}
+      <Link className="btn small" href={role === 'admin' ? '/admin' : '/dashboard'}>
+        <CircleUserRound size={18} aria-hidden />
+        {role === 'admin' ? 'مدیریت میرای' : 'پنل سالن'}
       </Link>
     </>
   )

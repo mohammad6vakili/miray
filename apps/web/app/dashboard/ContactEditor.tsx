@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Input, Textarea } from '@/components/Inputs'
 import { validation } from '@/components/Controls'
 import { englishDigits, type Branch, type Salon } from '@/lib/api'
@@ -25,7 +25,9 @@ type Props = {
 }
 
 export function ContactEditor({ salon, branch, branches, busy, close, save }: Props) {
-  const current = salon ?? branch
+  // Compare an uncontrolled form with the values that populated it. A dashboard
+  // refresh while editing must not turn untouched fields into updates.
+  const [current] = useState(salon ?? branch)
   const title = salon ? 'ویرایش اطلاعات سالن' : branch ? 'ویرایش شعبه' : 'افزودن شعبه'
   const label = salon ? 'نام سالن' : 'نام شعبه'
   const edit = useValidation({

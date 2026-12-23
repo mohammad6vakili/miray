@@ -1,0 +1,7 @@
+.address {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  user-select: all;
+}

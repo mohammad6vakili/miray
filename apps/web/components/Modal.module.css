@@ -17,6 +17,13 @@
     padding-top: 0;
     animation: slideUp 0.32s cubic-bezier(0.2, 0.84, 0.32, 1);
   }
+  .sheet h2[id] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
   .sheet[role='alertdialog'] {
     padding-bottom: env(safe-area-inset-bottom);
   }

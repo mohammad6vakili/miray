@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { randomUUID } from 'node:crypto'
 import {
   isPeriod,
+  minimumGatewayToman,
   plans,
   planTotal,
   subscriptionAction,
@@ -101,7 +102,11 @@ export async function calculateQuote(
   const expiresAt =
     action === 'upgrade' ? new Date(salon.expiresAt!).toISOString() : await periodEnd(q, startsAt, months)
   const amount = action === 'upgrade' ? await upgradeAmount(q, salon, plan) : planTotal(plan, months)
-  const creditUsed = Math.min(salon.credit, amount)
+  // A partial credit must not strand an otherwise payable purchase below the
+  // gateway minimum. Anything not used stays in the salon's balance.
+  const remaining = Math.max(0, amount - salon.credit)
+  const due =
+    remaining > 0 && amount >= minimumGatewayToman ? Math.max(remaining, minimumGatewayToman) : remaining
   const validUntil = new Date(
     Math.min(now + 600_000, previousPlan ? new Date(salon.expiresAt!).getTime() : Infinity),
   ).toISOString()
@@ -116,8 +121,8 @@ export async function calculateQuote(
     validUntil,
     monthlyRate: rate(plan),
     amount,
-    creditUsed,
-    due: amount - creditUsed,
-    available: !production,
+    creditUsed: amount - due,
+    due,
+    available: !production && (due === 0 || due >= minimumGatewayToman),
   }
 }

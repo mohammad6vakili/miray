@@ -19,7 +19,7 @@ export const validation = {
   required(value: string, label: string, min = 1) {
     const text = value.trim()
     if (!text) return label + ' را وارد کنید.'
-    return text.length < min ? label + ' را کامل وارد کنید.' : ''
+    return Array.from(text).length < min ? label + ' را کامل وارد کنید.' : ''
   },
 }
 

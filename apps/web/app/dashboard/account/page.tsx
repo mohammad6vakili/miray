@@ -14,10 +14,12 @@ import s from '../dashboard.module.css'
 
 export default function Account() {
   const { user, salon, saveName, tenantId } = useDashboard()
-  const [name, setName] = useState(user.name || '')
+  // Follow profile updates from another tab until the user starts editing.
+  const [draft, setDraft] = useState<string>()
+  const name = draft ?? user.name ?? ''
   const fields = useValidation({ name: (value) => validation.required(value, 'نام و نام خانوادگی', 2) })
   const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useState<string>()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -27,7 +29,8 @@ export default function Account() {
     try {
       await api('/me', 'PATCH', { name: next })
       saveName(next)
-      setSaved(true)
+      setSaved(next)
+      setDraft(undefined)
     } catch (err) {
       handleFailure(err)
     } finally {
@@ -56,8 +59,8 @@ export default function Account() {
               disabled={busy}
               value={name}
               onChange={(event) => {
-                setName(event.target.value)
-                setSaved(false)
+                setDraft(event.target.value)
+                setSaved(undefined)
               }}
             />
             {fields.message('name')}
@@ -70,7 +73,7 @@ export default function Account() {
             </span>
             <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
           </label>
-          {saved && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
+          {saved && saved === user.name && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
           <div className={s.actions + ' ' + a.save}>
             <button className={s.primary} type="submit" disabled={busy}>
               {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}

@@ -45,7 +45,7 @@ function SettingsDialog({
         />
       )
     case 'limit':
-      return <CapacityDialog salon={salon} close={close} />
+      return <CapacityDialog settings={settings} close={close} />
     case 'options': {
       const capacity = branchCapacity(salon)
       return (
@@ -107,6 +107,11 @@ function SettingsDialog({
         <BranchConfirm
           action={type}
           branch={action.branch}
+          replacement={
+            (type === 'delete' || type === 'disable') && action.branch.active
+              ? branches.find((b) => b.enabled && !b.active)
+              : undefined
+          }
           busy={busy}
           close={close}
           submit={() => submit({ path, method: type === 'delete' ? 'DELETE' : 'PATCH', ...changes[type] })}
@@ -249,7 +254,7 @@ function Settings({ salon }: { salon: Salon }) {
                 </button>
               )}
             </section>
-            <Branches settings={settings} show={show} />
+            <Branches key={settings.branches.length} settings={settings} show={show} />
           </div>
           {action && !readOnly && (
             <SettingsDialog

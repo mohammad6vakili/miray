@@ -11,7 +11,7 @@ import { Toolkit } from '@/components/Toolkit'
 import { Pricing } from '@/components/Pricing'
 import { Workspace } from '@/components/Workspace'
 import { FeaturePreview } from '@/components/FeaturePreview'
-import { SalonActions } from '@/components/SiteSession'
+import { SiteEntry } from '@/components/SiteSession'
 
 export default async function Home() {
   const host = (await headers()).get('host')?.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
@@ -54,12 +54,7 @@ export default async function Home() {
           </h1>
           <p>میرای، همراه شما برای مدیریت نوبت‌ها، تیم سالن و ارتباط با مشتریان</p>
           <div className="heroActions">
-            <SalonActions>
-              <Link href="/register" className="btn">
-                شروع رایگان
-                <ArrowLeft size={19} />
-              </Link>
-            </SalonActions>
+            <SiteEntry />
             <Link href="/consultation" className="btn outline">
               <PhoneCall size={20} />
               درخواست مشاوره

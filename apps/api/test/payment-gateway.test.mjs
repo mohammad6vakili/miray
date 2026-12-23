@@ -90,6 +90,11 @@ test('repeat verification keeps the original reference and only -51 signals non-
     fetch.mock.mockImplementation(async () => Response.json(reply))
     assert.equal(await verify(), null)
   }
+  for (const status of [400, 422]) {
+    fetch.mock.mockImplementation(async () => Response.json({ errors: { code: -51 }, data: [] }, { status }))
+    assert.equal(await verify(), null)
+    await assert.rejects(request(), { status: 503 })
+  }
   for (const code of [-9, -50, -54]) {
     fetch.mock.mockImplementation(async () => Response.json({ errors: { code }, data: [] }))
     await assert.rejects(verify(), { status: 503 })
@@ -111,6 +116,8 @@ test('transport failures, bad HTTP statuses and malformed replies leave payments
       throw new TypeError('Network unavailable')
     },
     async () => Response.json({ data: { code: 100, authority, ref_id: 12345 } }, { status: 502 }),
+    async () => Response.json({ data: { code: 100, authority, ref_id: 12345 } }, { status: 400 }),
+    async () => Response.json({ errors: { code: -51 }, data: [] }, { status: 502 }),
     async () => new Response('invalid JSON'),
     async () => Response.json(null),
   ]) {

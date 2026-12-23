@@ -16,6 +16,7 @@ import {
   Copy,
 } from 'lucide-react'
 import { api, persianDigits, type Salon } from '@/lib/api'
+import { useCopyAddress } from './domain/useCopyAddress'
 import { useSmsBalance } from './sms/Balance'
 import {
   date,
@@ -134,18 +135,8 @@ function SmsCard({ salon }: { salon: Salon }) {
 }
 
 function AddressCard({ salon }: { salon: Salon }) {
-  const [copied, setCopied] = useState(false)
-  const [fallback, setFallback] = useState(false)
   const address = salon.slug + '.getmiray.ir'
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText('https://' + address)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2200)
-    } catch {
-      setFallback(true)
-    }
-  }
+  const { text, copied, fallback, copy } = useCopyAddress(address)
   return (
     <section className={h.card + ' ' + h.domain}>
       <h2>
@@ -162,7 +153,9 @@ function AddressCard({ salon }: { salon: Salon }) {
           aria-label={copied ? 'کپی شد' : 'کپی آدرس سالن'}
           aria-live="polite"
         >
-          <bdi dir="ltr">{address}</bdi>
+          <bdi dir="ltr" ref={text}>
+            {address}
+          </bdi>
           {copied ? <Check size={16} /> : <Copy size={15} />}
         </button>
         {fallback && (
@@ -171,10 +164,11 @@ function AddressCard({ salon }: { salon: Salon }) {
           </span>
         )}
         <span className={s.subtle}>دامنه اختصاصی</span>
-        <div>
+        <div className={h.customAddress}>
           {salon.domain ? (
             <>
-              <bdi dir="ltr">{salon.domain}</bdi> · {domainLabel(salon)}
+              <bdi dir="ltr">{salon.domain}</bdi>
+              <span className={s.subtle}>{domainLabel(salon)}</span>
             </>
           ) : (
             'متصل نشده'

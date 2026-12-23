@@ -15,6 +15,7 @@ import {
   type Plan,
 } from '@/lib/api'
 import { PlanGuide } from './PlanGuide'
+import { SectionLink } from './Reveal'
 import { SalonActions } from './SiteSession'
 import s from './Pricing.module.css'
 
@@ -260,10 +261,10 @@ export function Pricing({
         اشتراک است و تاریخ انقضا ندارد.
       </p>
       <div className={s.links}>
-        <Link href={compact ? '/pricing?months=' + months + '#compare' : '#compare'} className="more">
+        <SectionLink href={compact ? '/pricing?months=' + months + '#compare' : '#compare'} className="more">
           مقایسهٔ همهٔ امکانات
           {compact ? <ArrowLeft size={17} aria-hidden /> : <ArrowDown size={17} aria-hidden />}
-        </Link>
+        </SectionLink>
       </div>
       <PlanGuide months={months} />
       {!compact && <Comparison months={months} />}

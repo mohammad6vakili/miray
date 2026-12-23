@@ -211,6 +211,13 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const half = await calculateQuote(q, { ...paid, at }, { plan: 'pro', months: 0 })
   assert.equal(half.amount, 1_000_000)
   assert.equal(half.expiresAt, paid.expiresAt.toISOString())
+  // An upgrade only seconds before expiry can cost less than the gateway minimum.
+  const closing = { ...paid, at: new Date(end.getTime() - 30_000) }
+  const tiny = await calculateQuote(q, closing, { plan: 'pro', months: 0 })
+  assert.ok(tiny.due > 0 && tiny.due < 100)
+  assert.equal(tiny.available, false)
+  const covered = await calculateQuote(q, { ...closing, credit: tiny.amount }, { plan: 'pro', months: 0 })
+  assert.deepEqual([covered.due, covered.available], [0, true])
   await assert.rejects(
     service.subscribe(
       s,
@@ -311,5 +318,64 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   assert.equal(
     (await db.scoped({ ownerId: a.id, salonId: s })('SELECT * FROM subscription_quotes')).length,
     0,
+  )
+
+  await t.test('partial credit never produces an unpayable balance or changes the price', async () => {
+    const [{ id }] = await q(
+      "INSERT INTO salons(owner_id,name,slug,billing_credit) VALUES ($1,'Credit','credit',1989980) RETURNING id",
+      [b.id],
+    )
+    const quote = await service.quote(id, b.id, { plan: 'base', months: 1 })
+    assert.deepEqual([quote.amount, quote.creditUsed, quote.due], [1990000, 1989900, 100])
+    const start = await service.checkout(id, b.id, purchase(quote), origin)
+    const returned = callback(start)
+    assert.equal(orders.get(returned.authority).amount, 1000)
+    const result = await service.verify(id, b.id, returned)
+    assert.equal(result.status, 'paid')
+    assert.equal(result.salon.credit, 80)
+    assert.equal(result.receipt.paid + result.receipt.creditUsed, quote.amount)
+  })
+
+  await t.test(
+    'natural expiry during payment preserves a full purchased term but never a stale upgrade',
+    async () => {
+      for (const plan of ['pro', 'base', 'infinite']) {
+        const [{ id }] = await q(
+          `INSERT INTO salons(owner_id,name,slug,plan,expires_at)
+        VALUES ($1,'Ending',$2,'pro',now()+interval '1 day') RETURNING id`,
+          [b.id, 'ending-' + plan],
+        )
+        const quote = await service.quote(id, b.id, { plan, months: plan === 'infinite' ? 0 : 1 })
+        const start = await service.checkout(id, b.id, purchase(quote), origin)
+        const returned = callback(start)
+        // Advance the server clock past the prepaid boundary without a real timer.
+        const settlement = new Date(
+          Date.parse(plan === 'infinite' ? quote.expiresAt : quote.startsAt) + 60_000,
+        )
+        const delayed = new Subscriptions({
+          transaction: (work, scope) =>
+            db.transaction(
+              (query) =>
+                work(async (sql, params) => {
+                  const rows = await query(sql, params)
+                  if (rows[0]?.at instanceof Date) rows[0].at = settlement
+                  return rows
+                }),
+              scope,
+            ),
+        })
+        const paid = await delayed.verify(id, b.id, returned)
+        if (plan === 'infinite') {
+          assert.equal(paid.status, 'review')
+          continue
+        }
+        assert.equal(paid.status, 'paid')
+        assert.equal(paid.salon.plan, plan)
+        assert.equal(paid.salon.scheduled, null)
+        assert.equal(paid.receipt.startsAt, settlement.toISOString())
+        assert.equal(paid.receipt.expiresAt, await periodEnd(q, settlement.toISOString(), 1))
+        assert.deepEqual((await delayed.verify(id, b.id, returned)).receipt, paid.receipt)
+      }
+    },
   )
 })

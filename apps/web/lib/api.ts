@@ -3,6 +3,23 @@ import { excelFilename } from './excel'
 export * from '../../../packages/contracts'
 export { englishDigits, formatNumber, persianDigits } from './numbers'
 
+// Never put session credentials in storage. Only signal that other tabs need a fresh session.
+const sessionEvent = 'miray:session-changed'
+export function onSessionChange(refresh: () => void) {
+  const storage = (event: StorageEvent) => {
+    if (event.key === sessionEvent) refresh()
+  }
+  const restore = (event: PageTransitionEvent) => {
+    if (event.persisted) refresh()
+  }
+  window.addEventListener('storage', storage)
+  window.addEventListener('pageshow', restore)
+  return () => {
+    window.removeEventListener('storage', storage)
+    window.removeEventListener('pageshow', restore)
+  }
+}
+
 export const toastEvent = 'miray:toast'
 export function toast(message: string) {
   if (typeof window !== 'undefined' && message.trim()) {
@@ -61,6 +78,18 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
   const response = await request(path, method, body, signal)
   const result = await response.json().catch(() => null)
   signal?.throwIfAborted()
+  if (result == null) {
+    const error = new ApiError(0, 'پاسخ کامل دریافت نشد. دوباره تلاش کنید.')
+    toast(error.message)
+    throw error
+  }
+  if (method === 'POST' && (path === '/auth/verify' || path === '/auth/logout')) {
+    try {
+      localStorage.setItem(sessionEvent, String(Date.now()))
+    } catch {
+      // The current tab still navigates normally when browser storage is unavailable.
+    }
+  }
   return result as T
 }
 

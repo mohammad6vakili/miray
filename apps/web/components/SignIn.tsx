@@ -61,6 +61,7 @@ export function SignIn({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [redirecting, setRedirecting] = useState(hasSessionCookie)
+  const resendAt = useRef(0)
   const [resendWait, setResendWait] = useState(0)
 
   const enterPanel = useCallback(
@@ -86,11 +87,17 @@ export function SignIn({
     }
   }, [enterPanel, hasSessionCookie])
 
+  const countingDown = resendWait > 0
   useEffect(() => {
-    if (!resendWait) return
-    const timer = window.setTimeout(() => setResendWait((seconds) => seconds - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [resendWait])
+    if (!countingDown) return
+    const tick = () => setResendWait(Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000)))
+    const timer = window.setInterval(tick, 1000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [countingDown])
 
   function focus(index: number) {
     const input = boxes.current[index]
@@ -144,10 +151,9 @@ export function SignIn({
       await api('/auth/request', 'POST', { phone })
       setDigits(blank)
       setVerify(true)
-      if (verify) {
-        setResendWait(30)
-        focus(0)
-      }
+      resendAt.current = Date.now() + 30000
+      setResendWait(30)
+      if (verify) focus(0)
     } catch {
       mobile.current?.focus()
     } finally {
@@ -173,7 +179,12 @@ export function SignIn({
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 400) {
         setDigits(blank)
+        setError(reason.message)
         focus(0)
+      } else if (reason instanceof ApiError && reason.status === 403) {
+        setVerify(false)
+        setDigits(blank)
+        setResendWait(0)
       }
       setBusy(false)
     }

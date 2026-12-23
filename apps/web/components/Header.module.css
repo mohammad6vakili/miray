@@ -372,7 +372,7 @@
   .actions {
     gap: 14px;
   }
-  .actions > a[href='/admin'] {
+  .actions > a[href='/dashboard/account'] {
     display: none;
   }
   .actions :global(.btn.small) {

@@ -25,7 +25,7 @@ import { Badge, Table, Toolbar, date, normalize, number, type Row } from './ui'
 import styles from './admin.module.css'
 
 export type RecordView = 'salons' | 'payments' | 'users' | 'domains' | 'consultations' | 'tickets'
-export type Detail = { type: RecordView | 'smsPayment'; id: string }
+export type Detail = { type: RecordView | 'smsPayment' | 'paymentReview'; id: string }
 type Props = { data: AdminData; open: (detail: Detail) => void }
 type Item = Row & { status: string; terms: string; sms?: SmsPayment }
 type Listing = { headings: string[]; placeholder: string; filters: string[]; items: Item[] }
@@ -240,10 +240,42 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
       }
     }
     case 'payments': {
+      const reviews: Item[] = data.paymentReviews.map((payment) => {
+        const s = salons.get(payment.salonId)
+        return {
+          key: 'review-' + payment.id,
+          status: 'نیازمند بررسی',
+          terms: [
+            s?.name,
+            s?.slug,
+            s?.owner.phone,
+            payment.id,
+            payment.refId,
+            planName(payment.plan),
+            paymentTypes[payment.action],
+          ].join(' '),
+          action: action(payment.id, 'بررسی', 'paymentReview'),
+          cells: [
+            s?.name,
+            <Badge key="review" tone="amber">
+              نیازمند بررسی
+            </Badge>,
+            <span key="plan">
+              {paymentTypes[payment.action]} · {planName(payment.plan)}
+              <small>کد پیگیری {persianDigits(payment.refId)}</small>
+            </span>,
+            <span key="amount">
+              {number(payment.amount)}
+              <small>زرین‌پال</small>
+            </span>,
+            date(payment.createdAt),
+          ],
+        }
+      })
       const transactions = [...data.payments, ...data.smsPayments].sort(
         (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
       )
-      const items = transactions.map((p) => {
+      const posted = transactions.map((p) => {
         const s = salons.get(p.salonId)
         const type = paymentType(p)
         const sms = 'quantity' in p
@@ -253,7 +285,15 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
           key: sms ? 'sms-' + p.id : p.id,
           sms: sms ? p : undefined,
           status: cancelled ? 'لغو شده' : type,
-          terms: [s?.name, s?.slug, p.id, s?.owner.phone, type, sms ? 'sms' : planName(p.plan)].join(' '),
+          terms: [
+            s?.name,
+            s?.slug,
+            p.id,
+            s?.owner.phone,
+            type,
+            sms ? 'sms' : planName(p.plan),
+            !sms ? p.refId : '',
+          ].join(' '),
           action: action(p.id, 'جزئیات', sms ? 'smsPayment' : 'payments'),
           cells: [
             s?.name,
@@ -281,9 +321,10 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
           ],
         }
       })
+      const items = [...reviews, ...posted]
       return {
         headings: ['سالن', 'نوع تراکنش', 'شرح', 'ارزش (تومان)', 'تاریخ ثبت'],
-        placeholder: 'نام سالن یا شناسه تراکنش',
+        placeholder: 'سالن، کد پیگیری یا شناسهٔ تراکنش',
         filters: [...new Set(items.map((item) => item.status))],
         items,
       }

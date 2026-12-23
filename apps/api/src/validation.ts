@@ -84,7 +84,7 @@ export const platformDomains = [
 ].filter((item): item is string => !!item)
 
 export function domain(value: unknown) {
-  const host = field(value, 'دامنه', 270)
+  const host = digits(field(value, 'دامنه', 270))
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/\/$/, '')

@@ -243,6 +243,9 @@
 .confirmed p {
   font-size: 15px;
 }
+.confirmed bdi {
+  white-space: nowrap;
+}
 .confirmed .button {
   width: fit-content;
   margin: 20px auto 0;

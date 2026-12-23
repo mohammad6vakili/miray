@@ -406,7 +406,7 @@
   background: #1d142658;
   backdrop-filter: blur(3px);
 }
-.dialog .between {
+.dialog > .between {
   position: sticky;
   top: calc(-1 * var(--dialog-padding));
   z-index: 1;
@@ -414,7 +414,7 @@
   margin-top: -15px;
   background: white;
 }
-.dialog .between h2 {
+.dialog > .between h2 {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -571,17 +571,6 @@
   border-radius: 12px;
   padding: 8px 12px 8px 8px;
 }
-.copy input {
-  color: var(--ink);
-  border: none;
-  background: none;
-  flex: 1;
-  min-width: 0;
-  font-size: var(--field-font);
-  text-align: right;
-  padding: 0;
-  box-shadow: none;
-}
 .copy:focus-within {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
@@ -677,7 +666,7 @@
     --dialog-padding: 18px;
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
-  .dialog .between {
+  .dialog > .between {
     top: 0;
     padding-block: 10px 16px;
     margin: 0;

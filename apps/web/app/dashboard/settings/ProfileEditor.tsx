@@ -32,7 +32,8 @@ function handle(value: string) {
 type Profile = Partial<{ name: string; description: string; instagram: string; logo: string | null }>
 type Props = { settings: SalonSettings; busy: boolean; save: (profile: Profile) => void; close: () => void }
 
-export function ProfileEditor({ settings, busy, save, close }: Props) {
+export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
+  const [settings] = useState(initial)
   const input = useRef<HTMLInputElement>(null)
   const errorId = useId()
   const [error, setError] = useState('')

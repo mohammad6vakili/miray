@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   ChevronLeft,
@@ -19,7 +19,8 @@ import {
   PhoneCall,
   WalletCards,
 } from 'lucide-react'
-import { api, ApiError, type AdminData } from '@/lib/api'
+import { api, ApiError, onSessionChange, type Session, type AdminData } from '@/lib/api'
+import { MobileSheets } from '@/components/Modal'
 import { Brand } from '@/components/Brand'
 import { PanelLoading } from '@/components/PanelLoading'
 import { date, number, Alert, Dialog } from './ui'
@@ -39,6 +40,14 @@ const views = [
 type View = RecordView | 'home'
 
 export function Admin() {
+  return (
+    <MobileSheets.Provider value={true}>
+      <AdminPanel />
+    </MobileSheets.Provider>
+  )
+}
+
+function AdminPanel() {
   const params = useSearchParams()
   const router = useRouter()
   const tab = params.get('tab')
@@ -52,15 +61,21 @@ export function Admin() {
   const [saving, setSaving] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
+  const sequence = useRef(0)
   const refresh = useCallback(async () => {
+    const request = ++sequence.current
     setBusy(true)
     setIssue('')
     try {
-      setData(await api<AdminData>('/admin'))
+      const next = await api<AdminData>('/admin')
+      if (request !== sequence.current) return
+      setDenied(false)
+      setData(next)
     } catch (error) {
+      if (request !== sequence.current) return
       setData(undefined)
       if (error instanceof ApiError && error.status === 401) {
-        router.replace('/login?next=/admin')
+        router.replace('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search))
         return
       }
       if (error instanceof ApiError && error.status === 403) {
@@ -69,13 +84,50 @@ export function Admin() {
         setIssue('دریافت اطلاعات ممکن نشد. اتصال خود را بررسی کنید.')
       }
     } finally {
-      setBusy(false)
+      if (request === sequence.current) setBusy(false)
     }
   }, [router])
 
   useEffect(() => {
     void refresh()
+    const unsubscribe = onSessionChange(() => {
+      setData(undefined)
+      setDenied(false)
+      setDetail(undefined)
+      setMenuOpen(false)
+      setNotice('')
+      void refresh()
+    })
+    return () => {
+      sequence.current++
+      unsubscribe()
+    }
   }, [refresh])
+  useEffect(() => {
+    // Recheck the role after a long absence without replacing a form the admin is editing.
+    if (!data) return
+    const controller = new AbortController()
+    const checkSession = async () => {
+      const current = sequence.current
+      try {
+        const { user } = await api<Session>('/me', 'GET', undefined, controller.signal)
+        if (user.isAdmin) return
+      } catch (err) {
+        if (!(err instanceof ApiError) || ![401, 403, 404].includes(err.status)) return
+      }
+      if (current !== sequence.current || controller.signal.aborted) return
+      setData(undefined)
+      setDetail(undefined)
+      setMenuOpen(false)
+      void refresh()
+    }
+    window.addEventListener('focus', checkSession)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', checkSession)
+    }
+  }, [data, refresh])
+
   useEffect(() => {
     setDetail(undefined)
     setNotice('')

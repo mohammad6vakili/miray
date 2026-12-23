@@ -13,7 +13,7 @@ export default async function Site({ children }: { children: React.ReactNode }) 
       <SiteSession signedIn={signedIn}>
         <Header />
         <main>{children}</main>
-        <Footer signedIn={signedIn} />
+        <Footer />
       </SiteSession>
       <Reveal />
     </div>

@@ -5,6 +5,7 @@ export const plans = [
   { id: 'infinite', name: 'بی‌نهایت', price: 5990000, providers: null, branches: null, smsPerMonth: 500 },
 ] as const
 export type Plan = (typeof plans)[number]['id']
+export const minimumGatewayToman = 100
 export const smsUnitPrice = 300
 export const smsMaxQuantity = 100_000
 export function isSmsQuantity(quantity: unknown): quantity is number {
@@ -280,10 +281,20 @@ export type Demo = {
   done: boolean
   createdAt: string
 }
+export type PaymentReview = {
+  id: string
+  salonId: string
+  plan: Plan
+  action: SubscriptionAction
+  amount: number
+  refId: string
+  createdAt: string
+}
 export type AdminData = {
   users: User[]
   salons: (Salon & { owner: User })[]
   payments: Payment[]
+  paymentReviews: PaymentReview[]
   smsPayments: SmsPayment[]
   tickets: Ticket[]
   demos: Demo[]

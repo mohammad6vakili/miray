@@ -1,8 +1,17 @@
 'use client'
 
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, type ComponentProps } from 'react'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { enableSiteScroll } from './siteScroll'
+
+// Same-page section links must preserve the pricing period and guide selection.
+export function SectionLink({ href, ...props }: ComponentProps<'a'> & { href: string }) {
+  const page = usePathname()
+  const target = href.startsWith(page + '#') ? href.slice(page.length) : href
+  if (target.startsWith('#')) return <a {...props} href={target} />
+  return <Link {...props} href={href} />
+}
 
 export function Reveal() {
   const page = usePathname()
