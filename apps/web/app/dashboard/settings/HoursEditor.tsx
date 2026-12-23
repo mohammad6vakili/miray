@@ -19,12 +19,12 @@ const days = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چ
 const suggested = [{ start: '09:00', end: '18:00' }]
 
 // Numeric phone keyboards often have no colon. Accept 9, 930 and 09:30.
-function time(text: string) {
+export function time(text: string) {
   const match = /^(\d{1,2})(?::?(\d{2}))?$/.exec(text)
   return match ? match[1].padStart(2, '0') + ':' + (match[2] ?? '00') : text
 }
 
-function issue(shifts: Day['shifts'], index: number) {
+export function issue(shifts: Day['shifts'], index: number) {
   const { start, end } = shifts[index]
   if (!branchTime.test(start) || !branchTime.test(end)) {
     return {
@@ -48,7 +48,7 @@ type ShiftProps = {
   change: (shifts: Day['shifts']) => void
 }
 
-function ShiftFields({ day, shifts, index, busy, error, change }: ShiftProps) {
+export function ShiftFields({ day, shifts, index, busy, error, change }: ShiftProps) {
   const errorId = useId()
   const second = index === 1
   const action = (second ? 'حذف' : 'افزودن') + ' شیفت دوم ' + day

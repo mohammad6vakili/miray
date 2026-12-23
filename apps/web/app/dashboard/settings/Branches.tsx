@@ -1,11 +1,13 @@
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  CalendarDays,
   Check,
   ChevronLeft,
   Clock3,
   Ellipsis,
   MapPin,
+  MapPinned,
   PencilLine,
   Phone,
   Plus,
@@ -16,28 +18,47 @@ import {
 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Input } from '@/components/Inputs'
-import { branchCapacity, persianDigits, plans, type Branch, type SalonSettings } from '@/lib/api'
+import {
+  branchCapacity,
+  branchScheduleOn,
+  persianDigits,
+  plans,
+  type Branch,
+  type SalonSettings,
+} from '@/lib/api'
 import { date, Dialog, fa, Notice, planName } from '../shared'
+import { tehranDay } from './calendar'
 import { branchText } from '../ContactEditor'
 import s from '../dashboard.module.css'
 import c from './Settings.module.css'
 
 type Operation = 'enable' | 'disable' | 'primary' | 'delete'
 export type BranchAction =
-  { type: 'create' | 'limit' } | { type: 'edit' | 'hours' | 'options' | Operation; branch: Branch }
+  | { type: 'create' | 'limit' }
+  | { type: 'edit' | 'hours' | 'exceptions' | 'location' | 'options' | Operation; branch: Branch }
 
-const dayInTehran = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Tehran' })
-function today(branch: Branch) {
-  if (!branch.hours) return 'ساعت کاری ثبت نشده'
-  const i = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'].indexOf(dayInTehran.format(new Date()))
-  const shifts = branch.hours[i]
-  if (!shifts.length) return 'امروز تعطیل'
-  return 'امروز ' + shifts.map(({ start, end }) => persianDigits(start + ' تا ' + end)).join(' و ')
+function today(branch: Branch, day: string) {
+  const { shifts, special } = branchScheduleOn(branch, day)
+  if (!shifts) return 'ساعت کاری ثبت نشده'
+  const hours = shifts.length
+    ? shifts.map(({ start, end }) => persianDigits(start + ' تا ' + end)).join(' و ')
+    : 'تعطیل'
+  return 'امروز ' + hours + (special ? ' · ' + (special.title || 'برنامهٔ ویژه') : '')
 }
 
 type Show = (action: BranchAction) => void
 
-function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; readOnly: boolean }) {
+function BranchCard({
+  branch,
+  show,
+  readOnly,
+  day,
+}: {
+  day: string
+  branch: Branch
+  show: Show
+  readOnly: boolean
+}) {
   const location = [branch.city, branch.address].filter(Boolean).join('، ')
   return (
     <article className={s.panel + ' ' + c.branch}>
@@ -69,7 +90,24 @@ function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; re
       <div className={c.facts}>
         <div>
           <MapPin />
-          {location || 'نشانی ثبت نشده'}
+          <span>
+            {location || 'نشانی ثبت نشده'}
+            {branch.location && (
+              <a
+                className={c.mapLink}
+                href={
+                  'https://www.google.com/maps/dir/?api=1&destination=' +
+                  branch.location.lat +
+                  ',' +
+                  branch.location.lng
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                مسیریابی
+              </a>
+            )}
+          </span>
         </div>
         <div>
           <Phone />
@@ -83,7 +121,7 @@ function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; re
         </div>
         <div>
           <Clock3 />
-          {today(branch)}
+          {today(branch, day)}
         </div>
       </div>
       {!readOnly && (
@@ -96,6 +134,14 @@ function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; re
             <Clock3 size={16} />
             ساعت کاری
           </button>
+          <button type="button" onClick={() => show({ type: 'exceptions', branch })}>
+            <CalendarDays size={16} />
+            تعطیلی و ساعت ویژه
+          </button>
+          <button type="button" onClick={() => show({ type: 'location', branch })}>
+            <MapPinned size={16} />
+            {branch.location ? 'ویرایش موقعیت' : 'ثبت موقعیت'}
+          </button>
         </div>
       )}
     </article>
@@ -104,6 +150,16 @@ function BranchCard({ branch, show, readOnly }: { branch: Branch; show: Show; re
 
 export function Branches({ settings, show }: { settings: SalonSettings; show: Show }) {
   const { salon, branches } = settings
+  const [day, setDay] = useState(() => tehranDay())
+  useEffect(() => {
+    const update = () => setDay(tehranDay())
+    const timer = window.setInterval(update, 60000)
+    window.addEventListener('focus', update)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', update)
+    }
+  }, [])
   const [query, setQuery] = useState('')
   const limit = branchCapacity(salon)
   const count = branches.filter((b) => b.active).length
@@ -161,7 +217,7 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
         </label>
       )}
       {filtered.map((branch) => (
-        <BranchCard key={branch.id} branch={branch} readOnly={salon.suspended} show={show} />
+        <BranchCard day={day} key={branch.id} branch={branch} readOnly={salon.suspended} show={show} />
       ))}
       {!filtered.length && <p role="status">شعبه‌ای با این مشخصات پیدا نشد.</p>}
     </section>

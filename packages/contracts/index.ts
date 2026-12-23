@@ -157,6 +157,9 @@ export type Branch = {
   city: string
   address: string
   hours: BranchHours | null
+  location: BranchLocation | null
+  exceptions: BranchException[]
+  exceptionsVersion: number
   primary: boolean
   enabled: boolean
   active: boolean
@@ -165,6 +168,10 @@ export type SalonSettings = {
   salon: Salon
   description: string
   instagram: string
+  telegram: string
+  whatsapp: string
+  preferences: SalonPreferences
+  gallery: string[]
   logo: string | null
   branches: Branch[]
 }
@@ -191,6 +198,91 @@ export function isBranchHours(value: unknown): value is BranchHours {
     }
   }
   return true
+}
+
+export const telegramPattern = /^[a-zA-Z][a-zA-Z0-9_]{4,31}$/
+export const galleryLimit = 6
+export type BranchLocation = { lat: number; lng: number }
+export function isBranchLocation(value: unknown): value is BranchLocation {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2)
+    return false
+  const { lat, lng } = value as BranchLocation
+  return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
+}
+
+// A range is inclusive in the salon's local calendar. No shifts means closed.
+export type BranchException = { start: string; end: string; title: string; shifts: BranchHours[number] }
+function civilDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false
+  const day = new Date(value)
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value
+}
+export const branchExceptionLimit = 60
+export function isBranchExceptions(value: unknown): value is BranchException[] {
+  if (!Array.isArray(value) || value.length > branchExceptionLimit) return false
+  let previous = ''
+  for (const range of value) {
+    if (!range || typeof range !== 'object' || Object.keys(range).length !== 4) return false
+    const { start, end, title, shifts } = range
+    if (
+      !civilDay(start) ||
+      !civilDay(end) ||
+      start > end ||
+      start <= previous ||
+      typeof title !== 'string' ||
+      title.length > 60 ||
+      title.includes('\0') ||
+      !isBranchHours([shifts, [], [], [], [], [], []])
+    )
+      return false
+    previous = end
+  }
+  return true
+}
+
+export function branchScheduleOn(branch: Pick<Branch, 'hours' | 'exceptions'>, day: string) {
+  if (!civilDay(day)) throw new RangeError('تاریخ معتبر نیست.')
+  const special = branch.exceptions.find(({ start, end }) => start <= day && day <= end)
+  const index = (new Date(day).getUTCDay() + 1) % 7
+  return { shifts: special?.shifts ?? branch.hours?.[index] ?? null, special }
+}
+
+export type SalonPreferences = {
+  bookingWindowDays: number
+  minimumNoticeMinutes: number
+  slotMinutes: number
+  depositToman: number
+  reminderMinutes: number
+  notifyOnBooking: boolean
+}
+export const preferenceChoices = {
+  bookingWindowDays: [7, 14, 30, 60, 90],
+  minimumNoticeMinutes: [0, 30, 60, 120, 240, 720, 1440],
+  slotMinutes: [5, 10, 15, 20, 30, 45, 60],
+  reminderMinutes: [0, 60, 120, 180, 360, 720, 1440, 2880],
+}
+export const maxDepositToman = 999_999_999
+export const defaultSalonPreferences: SalonPreferences = {
+  bookingWindowDays: 30,
+  minimumNoticeMinutes: 60,
+  slotMinutes: 15,
+  depositToman: 0,
+  reminderMinutes: 0,
+  notifyOnBooking: false,
+}
+export function isSalonPreferences(value: unknown): value is SalonPreferences {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const settings = value as SalonPreferences
+  return (
+    Object.keys(value).length === Object.keys(defaultSalonPreferences).length &&
+    Object.entries(preferenceChoices).every(([key, choices]) =>
+      choices.includes(settings[key as keyof typeof preferenceChoices]),
+    ) &&
+    Number.isSafeInteger(settings.depositToman) &&
+    settings.depositToman >= 0 &&
+    settings.depositToman <= maxDepositToman &&
+    typeof settings.notifyOnBooking === 'boolean'
+  )
 }
 
 export function branchCapacity(salon: Subscription, at = Date.now()) {

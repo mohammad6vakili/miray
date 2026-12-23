@@ -4,6 +4,11 @@
   align-items: start;
   gap: 20px;
 }
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
 .saved {
   position: fixed;
   top: calc(var(--header) + 10px);
@@ -57,7 +62,7 @@
   font-size: 18px;
 }
 .identity a,
-.instagram {
+.channels a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -66,12 +71,21 @@
   margin-top: 4px;
   direction: ltr;
 }
-.instagram {
+.channels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 14px;
+}
+.channels a {
   margin: 0;
+  direction: rtl;
   color: var(--brand);
 }
+
 .identity a:hover,
-.instagram:hover,
+.channels a:hover,
 .facts a:hover {
   color: var(--brand);
   text-decoration: underline;
@@ -200,7 +214,15 @@
   height: 16px;
   margin-top: 4px;
 }
+.mapLink {
+  margin-inline-start: 10px;
+  color: var(--brand);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .actions {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
   border-top: 1px solid var(--line);
   padding-block: 5px;
   gap: 6px;
@@ -213,13 +235,23 @@
   color: var(--brand);
   gap: 7px;
 }
-.actions::before {
-  content: '';
-  height: 18px;
-  border-inline-start: 1px solid var(--line);
+@media (max-width: 1210px) and (min-width: 971px), (max-width: 610px) {
+  .actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 4px;
+  }
+  .actions button {
+    justify-content: flex-start;
+    padding-inline: 0;
+  }
 }
-.actions button:first-child {
-  order: -1;
+@media (max-width: 360px) {
+  .actions {
+    grid-template-columns: auto auto;
+  }
+  .actions button svg {
+    display: none;
+  }
 }
 .more:hover,
 .actions button:hover {
@@ -251,6 +283,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 22px;
   }
+  .summary {
+    display: contents;
+  }
+  .summary > section:last-child {
+    order: 2;
+  }
   .layout .profile {
     display: flex;
     flex-wrap: wrap;
@@ -274,8 +312,9 @@
     flex: 1 1 200px;
   }
   .profile p,
-  .instagram {
-    order: 1;
+  .channels {
+    width: 100%;
+    justify-content: start;
   }
   .profile button {
     width: auto;

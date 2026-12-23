@@ -2,17 +2,21 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AtSign, Globe2, PencilLine, RefreshCw } from 'lucide-react'
+import { AtSign, Globe2, PencilLine, RefreshCw, Send, MessageCircle } from 'lucide-react'
 import { api, ApiError, branchCapacity, type Salon, type SalonSettings } from '@/lib/api'
 import { ContactEditor } from '../ContactEditor'
 import { Dialog, handleFailure, Loading, Notice, PageTitle, useDashboard, usePeriodEnd } from '../shared'
 import { BranchConfirm, Branches, BranchOptions, CapacityDialog, type BranchAction } from './Branches'
+import { BranchExceptions } from './Exceptions'
+import { Preferences, PreferenceLinks, type PreferenceGroup } from './Preferences'
+import { LocationEditor } from './LocationEditor'
 import { HoursEditor } from './HoursEditor'
+import { Gallery, GalleryLink } from './Gallery'
 import { Logo, ProfileEditor } from './ProfileEditor'
 import s from '../dashboard.module.css'
 import c from './Settings.module.css'
 
-type Action = BranchAction | { type: 'profile' }
+type Action = BranchAction | { type: 'profile' | 'gallery' | PreferenceGroup }
 type Request = { path: string; method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown; message: string }
 
 function SettingsDialog({
@@ -33,6 +37,22 @@ function SettingsDialog({
   const { salon, branches } = settings
   const path = 'branch' in action ? '/branches/' + action.branch.id : '/branches'
   switch (action.type) {
+    case 'gallery':
+      return (
+        <Gallery
+          photos={settings.gallery}
+          busy={busy}
+          close={close}
+          save={(image, remove) =>
+            submit({
+              path: '/settings/photos',
+              method: remove ? 'DELETE' : 'POST',
+              body: { image },
+              message: remove ? 'عکس سالن حذف شد.' : 'عکس به تصاویر سالن اضافه شد.',
+            })
+          }
+        />
+      )
     case 'profile':
       return (
         <ProfileEditor
@@ -77,6 +97,58 @@ function SettingsDialog({
         />
       )
     }
+    case 'booking':
+    case 'reminders':
+      return (
+        <Preferences
+          group={action.type}
+          value={settings.preferences}
+          busy={busy}
+          close={close}
+          save={(preferences, previousPreferences) =>
+            submit({
+              path: '/settings',
+              method: 'PATCH',
+              body: { preferences, previousPreferences },
+              message: 'تنظیمات نوبت‌ها ذخیره شد.',
+            })
+          }
+        />
+      )
+    case 'exceptions':
+      return (
+        <Dialog title={'تعطیلی و ساعت ویژهٔ ' + action.branch.name} close={close} busy={busy}>
+          <BranchExceptions
+            branch={action.branch}
+            busy={busy}
+            close={close}
+            save={(exceptions) =>
+              submit({
+                path,
+                method: 'PATCH',
+                body: { exceptions, exceptionsVersion: action.branch.exceptionsVersion },
+                message: 'برنامهٔ ویژهٔ شعبه ذخیره شد.',
+              })
+            }
+          />
+        </Dialog>
+      )
+    case 'location':
+      return (
+        <LocationEditor
+          branch={action.branch}
+          busy={busy}
+          close={close}
+          save={(location) =>
+            submit({
+              path,
+              method: 'PATCH',
+              body: { location },
+              message: location ? 'موقعیت شعبه ذخیره شد.' : 'موقعیت شعبه حذف شد.',
+            })
+          }
+        />
+      )
     case 'hours':
       return (
         <Dialog title={'ساعت کاری ' + action.branch.name} close={close} busy={busy}>
@@ -224,36 +296,74 @@ function Settings({ salon }: { salon: Salon }) {
             </div>
           )}
           <div className={c.layout}>
-            <section className={s.panel + ' ' + c.profile} aria-label="مشخصات سالن">
-              <div className={c.identity}>
-                <Logo logo={settings.logo} />
-                <div>
-                  <h2>{settings.salon.name}</h2>
-                  <Link href="/dashboard/domain">
-                    <Globe2 size={15} />
-                    <bdi dir="ltr">{settings.salon.slug}.getmiray.ir</bdi>
-                  </Link>
+            <div className={c.summary}>
+              <section className={s.panel + ' ' + c.profile} aria-label="مشخصات سالن">
+                <div className={c.identity}>
+                  <Logo logo={settings.logo} />
+                  <div>
+                    <h2>{settings.salon.name}</h2>
+                    <Link href="/dashboard/domain">
+                      <Globe2 size={15} />
+                      <bdi dir="ltr">{settings.salon.slug}.getmiray.ir</bdi>
+                    </Link>
+                  </div>
                 </div>
-              </div>
-              {settings.description && <p>{settings.description}</p>}
-              {settings.instagram && (
-                <a
-                  className={c.instagram}
-                  href={'https://www.instagram.com/' + settings.instagram + '/'}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <AtSign size={16} />
-                  <bdi dir="ltr">{settings.instagram}</bdi>
-                </a>
-              )}
-              {!readOnly && (
-                <button className={s.secondary} onClick={() => show({ type: 'profile' })}>
-                  <PencilLine size={16} />
-                  ویرایش مشخصات سالن
-                </button>
-              )}
-            </section>
+                {settings.description && <p>{settings.description}</p>}
+                {(settings.instagram || settings.telegram || settings.whatsapp) && (
+                  <div className={c.channels}>
+                    {settings.instagram && (
+                      <a
+                        href={'https://www.instagram.com/' + settings.instagram + '/'}
+                        title={'@' + settings.instagram}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <AtSign size={15} />
+                        اینستاگرام
+                      </a>
+                    )}
+                    {settings.telegram && (
+                      <a
+                        href={'https://t.me/' + settings.telegram}
+                        title={'@' + settings.telegram}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Send size={15} />
+                        تلگرام
+                      </a>
+                    )}
+                    {settings.whatsapp && (
+                      <a
+                        href={'https://wa.me/98' + settings.whatsapp.slice(1)}
+                        title={settings.whatsapp}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle size={15} />
+                        واتساپ
+                      </a>
+                    )}
+                  </div>
+                )}
+                <GalleryLink
+                  photos={settings.gallery}
+                  readOnly={!!readOnly}
+                  open={() => show({ type: 'gallery' })}
+                />
+                {!readOnly && (
+                  <button className={s.secondary} onClick={() => show({ type: 'profile' })}>
+                    <PencilLine size={16} />
+                    ویرایش مشخصات سالن
+                  </button>
+                )}
+              </section>
+              <PreferenceLinks
+                value={settings.preferences}
+                readOnly={!!readOnly}
+                open={(type) => show({ type })}
+              />
+            </div>
             <Branches key={settings.branches.length} settings={settings} show={show} />
           </div>
           {action && !readOnly && (

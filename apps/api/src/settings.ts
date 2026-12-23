@@ -14,10 +14,17 @@ import {
   Req,
 } from '@nestjs/common'
 import type { Request } from 'express'
+import { isDeepStrictEqual } from 'node:util'
 import {
+  avatarMaxLength,
   branchCapacity,
+  galleryLimit,
   instagramPattern,
+  isBranchExceptions,
   isBranchHours,
+  isBranchLocation,
+  isSalonPreferences,
+  telegramPattern,
   type Branch,
   type Salon,
   type SalonSettings,
@@ -27,7 +34,7 @@ import { Database, type Query } from './database.js'
 import { thumbnail } from './thumbnail.js'
 import { digits, field, flag, id, phone, unique, type Fields } from './validation.js'
 
-type SettingsRow = Salon & Pick<SalonSettings, 'description' | 'instagram' | 'logo'> & { at: Date }
+type SettingsRow = Salon & Omit<SalonSettings, 'salon' | 'branches'> & { at: Date }
 type Snapshot = { settings: SalonSettings; full: boolean }
 type Mutation = (query: Query, snapshot: Snapshot) => Promise<void>
 
@@ -46,11 +53,53 @@ function text(value: unknown, label: string, max: number) {
   return field(value, label, max, 0)
 }
 
+function telegramHandle(value: unknown) {
+  const input = digits(text(value, 'شناسهٔ تلگرام', 256))
+  if (!input) return ''
+  const link = /^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([^/?]+)\/?(?:\?.*)?$/i.exec(input)
+  const handle = link?.[1] ?? input.replace(/^@/, '')
+  if (!telegramPattern.test(handle)) throw new BadRequestException('نام کاربری تلگرام را بررسی کنید.')
+  return handle
+}
+
+function bookingPreferences(data: Fields, current: SalonSettings['preferences']) {
+  if (!('preferences' in data)) return current
+  if (!isSalonPreferences(data.preferences) || !isSalonPreferences(data.previousPreferences)) {
+    throw new BadRequestException('تنظیمات نوبت‌دهی را بررسی کنید.')
+  }
+  if (!isDeepStrictEqual(data.previousPreferences, current)) {
+    throw new ConflictException('تنظیمات نوبت‌دهی تغییر کرده است. اطلاعات تازه را بررسی کنید.')
+  }
+  return data.preferences
+}
+
 function branchValues(data: Fields, current?: Branch) {
-  validateKeys(data, ['name', 'phone', 'city', 'address', 'hours'])
+  const allowed = ['name', 'phone', 'city', 'address', 'hours', 'location', 'exceptions']
+  if (current && 'exceptions' in data) allowed.push('exceptionsVersion')
+  validateKeys(data, allowed)
   const hours = 'hours' in data ? data.hours : (current?.hours ?? null)
   if (hours !== null && !isBranchHours(hours)) {
     throw new BadRequestException('ساعت‌های کاری شعبه را بررسی کنید.')
+  }
+  const location = 'location' in data ? data.location : (current?.location ?? null)
+  if (location !== null && !isBranchLocation(location)) {
+    throw new BadRequestException('موقعیت شعبه روی نقشه را بررسی کنید.')
+  }
+  const exceptions = 'exceptions' in data ? data.exceptions : (current?.exceptions ?? [])
+  if (!isBranchExceptions(exceptions)) {
+    throw new BadRequestException(
+      'تاریخ‌ها و ساعت‌های ویژهٔ شعبه را بررسی کنید. بازه‌ها نباید هم‌پوشانی داشته باشند.',
+    )
+  }
+  // The salon lock makes this comparison and the subsequent version increment atomic.
+  if (current && 'exceptions' in data) {
+    const version = data.exceptionsVersion
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
+      throw new BadRequestException('نسخهٔ برنامهٔ روزهای ویژه معتبر نیست.')
+    }
+    if (version !== current.exceptionsVersion) {
+      throw new ConflictException('برنامهٔ روزهای ویژه تغییر کرده است. اطلاعات تازه را بررسی کنید.')
+    }
   }
   return [
     field('name' in data ? data.name : current?.name, 'نام شعبه', 100, 2),
@@ -58,6 +107,8 @@ function branchValues(data: Fields, current?: Branch) {
     'city' in data ? text(data.city, 'شهر', 80) : (current?.city ?? ''),
     'address' in data ? text(data.address, 'نشانی', 500) : (current?.address ?? ''),
     hours === null ? null : JSON.stringify(hours),
+    location === null ? null : JSON.stringify(location),
+    JSON.stringify(exceptions),
   ]
 }
 
@@ -65,14 +116,16 @@ function branchValues(data: Fields, current?: Branch) {
 // The primary branch gets the first slot, then the oldest enabled branches.
 async function snapshot(q: Query, salonId: string): Promise<Snapshot> {
   const [record] = await q<SettingsRow>(
-    `SELECT ${salonColumns}, description, instagram, logo, statement_timestamp() AS at
+    `SELECT ${salonColumns}, description, instagram, telegram, whatsapp, preferences, gallery, logo,
+            statement_timestamp() AS at
      FROM salons WHERE id=$1`,
     [salonId],
   )
-  const { at, description, instagram, logo, ...salon } = record
+  const { at, description, instagram, telegram, whatsapp, preferences, gallery, logo, ...salon } = record
   const capacity = branchCapacity(salon, at.getTime())
   const rows = await q<Omit<Branch, 'active'>>(
-    `SELECT id, name, phone, city, address, hours, is_primary AS "primary", enabled
+    `SELECT id, name, phone, city, address, hours, location, exceptions,
+            exceptions_version AS "exceptionsVersion", is_primary AS "primary", enabled
      FROM branches WHERE salon_id=$1 ORDER BY is_primary DESC, created_at, id`,
     [salonId],
   )
@@ -82,7 +135,10 @@ async function snapshot(q: Query, salonId: string): Promise<Snapshot> {
     if (row.enabled) enabled++
     return { ...row, active: row.enabled && enabled <= limit }
   })
-  return { settings: { salon, description, instagram, logo, branches }, full: enabled >= limit }
+  return {
+    settings: { salon, description, instagram, telegram, whatsapp, preferences, gallery, logo, branches },
+    full: enabled >= limit,
+  }
 }
 
 function requireCapacity({ full }: Snapshot) {
@@ -134,7 +190,9 @@ export class SalonSettingsController {
   @Patch('settings')
   update(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     return this.withSalon(req, salonId, async (q, { settings }) => {
-      validateKeys(data, ['name', 'description', 'instagram', 'logo'])
+      const allowed = ['name', 'description', 'instagram', 'telegram', 'whatsapp', 'preferences', 'logo']
+      if ('preferences' in data) allowed.push('previousPreferences')
+      validateKeys(data, allowed)
       const name = 'name' in data ? field(data.name, 'نام سالن', 100, 2) : settings.salon.name
       const description =
         'description' in data ? text(data.description, 'معرفی سالن', 600) : settings.description
@@ -143,14 +201,53 @@ export class SalonSettingsController {
       if (instagram && !instagramPattern.test(instagram)) {
         throw new BadRequestException('شناسه اینستاگرام را بدون @ وارد کنید.')
       }
+      const telegram = 'telegram' in data ? telegramHandle(data.telegram) : settings.telegram
+      const whatsapp = 'whatsapp' in data ? text(data.whatsapp, 'شماره واتساپ', 30) : settings.whatsapp
+      const preferences = bookingPreferences(data, settings.preferences)
       const logo = 'logo' in data ? await thumbnail(data.logo, 'لوگوی سالن') : settings.logo
-      await q('UPDATE salons SET name=$2,description=$3,instagram=$4,logo=$5 WHERE id=$1', [
-        salonId,
-        name,
-        description,
-        instagram,
-        logo,
-      ])
+      await q(
+        `UPDATE salons SET name=$2,description=$3,instagram=$4,logo=$5,telegram=$6,whatsapp=$7,preferences=$8
+         WHERE id=$1`,
+        [
+          salonId,
+          name,
+          description,
+          instagram,
+          logo,
+          telegram,
+          whatsapp ? phone(whatsapp) : '',
+          JSON.stringify(preferences),
+        ],
+      )
+    })
+  }
+
+  @Post('settings/photos')
+  addPhoto(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    return this.withSalon(req, salonId, async (q, { settings: { gallery } }) => {
+      validateKeys(data, ['image'])
+      const photo = await thumbnail(data.image, 'عکس سالن')
+      if (!photo) throw new BadRequestException('عکس سالن را انتخاب کنید.')
+      if (gallery.includes(photo)) throw new ConflictException('این عکس قبلاً به گالری اضافه شده است.')
+      if (gallery.length >= galleryLimit) {
+        throw new ConflictException('ظرفیت گالری تکمیل است. برای افزودن عکس جدید، ابتدا یک عکس را حذف کنید.')
+      }
+      await q('UPDATE salons SET gallery=$2 WHERE id=$1', [salonId, JSON.stringify([...gallery, photo])])
+    })
+  }
+
+  @Delete('settings/photos')
+  removePhoto(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    return this.withSalon(req, salonId, async (q, { settings: { gallery } }) => {
+      validateKeys(data, ['image'])
+      const photo = field(data.image, 'عکس سالن', avatarMaxLength)
+      if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(photo)) {
+        throw new BadRequestException('عکس سالن را بررسی کنید.')
+      }
+      // Identify the confirmed photo by its exact contents, never by a stale gallery position.
+      if (!gallery.includes(photo)) throw new ConflictException('این عکس دیگر در گالری نیست.')
+      const next = gallery.filter((item) => item !== photo)
+      await q('UPDATE salons SET gallery=$2 WHERE id=$1', [salonId, JSON.stringify(next)])
     })
   }
 
@@ -160,10 +257,11 @@ export class SalonSettingsController {
       const values = branchValues(data)
       requireCapacity(state)
       await unique(
-        q('INSERT INTO branches(salon_id,name,phone,city,address,hours) VALUES ($1,$2,$3,$4,$5,$6)', [
-          salonId,
-          ...values,
-        ]),
+        q(
+          `INSERT INTO branches(salon_id,name,phone,city,address,hours,location,exceptions)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [salonId, ...values],
+        ),
         duplicate,
       )
     })
@@ -196,11 +294,12 @@ export class SalonSettingsController {
       } else {
         const values = branchValues(data, branch)
         await unique(
-          q('UPDATE branches SET name=$3,phone=$4,city=$5,address=$6,hours=$7 WHERE salon_id=$1 AND id=$2', [
-            salonId,
-            branchId,
-            ...values,
-          ]),
+          q(
+            `UPDATE branches SET name=$3,phone=$4,city=$5,address=$6,hours=$7,location=$8,
+              exceptions=$9,exceptions_version=exceptions_version+$10
+             WHERE salon_id=$1 AND id=$2`,
+            [salonId, branchId, ...values, 'exceptions' in data ? 1 : 0],
+          ),
           duplicate,
         )
         if (!branch.primary) return

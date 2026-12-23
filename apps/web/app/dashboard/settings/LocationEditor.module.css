@@ -1,0 +1,44 @@
+.viewport {
+  position: relative;
+}
+.loading {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 10px;
+  background: white;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  pointer-events: none;
+  box-shadow: 0 2px 8px #19122f0d;
+}
+.map {
+  width: 100%;
+  height: clamp(205px, 37dvh, 330px);
+  border-radius: 15px;
+  background: var(--fill);
+  isolation: isolate;
+  z-index: 0;
+  border: 1px solid var(--line);
+}
+.map:global(.leaflet-container) :global(.leaflet-control-attribution) {
+  font:
+    11px/1.6 system-ui,
+    sans-serif;
+}
+.map:global(.leaflet-container) :global(.leaflet-control-attribution) a {
+  color: #044a77;
+}
+.map :global(.leaflet-bar) {
+  border: 0;
+  box-shadow: 0 2px 8px #21132022;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.map :global(.leaflet-bar) a {
+  color: var(--ink);
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+}

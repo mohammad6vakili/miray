@@ -3,7 +3,7 @@ import { Camera, Store, Trash2 } from 'lucide-react'
 import { FieldError, validation } from '@/components/Controls'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { AddressInput, Input, Textarea } from '@/components/Inputs'
-import { englishDigits, instagramPattern, type SalonSettings } from '@/lib/api'
+import { englishDigits, instagramPattern, telegramPattern, type SalonSettings } from '@/lib/api'
 import { photoAccept, photoError, thumbnail } from '@/lib/thumbnail'
 import { Dialog, useValidation } from '../shared'
 import s from '../dashboard.module.css'
@@ -29,7 +29,15 @@ function handle(value: string) {
     .replace(/\/?(?:\?.*)?$/, '')
 }
 
-type Profile = Partial<{ name: string; description: string; instagram: string; logo: string | null }>
+function telegramHandle(value: string) {
+  const text = englishDigits(value.trim())
+  const link = /^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([^/?]+)\/?(?:\?.*)?$/i.exec(text)
+  return link?.[1] ?? text.replace(/^@/, '')
+}
+
+type Profile = Partial<
+  Pick<SalonSettings, 'description' | 'instagram' | 'telegram' | 'whatsapp' | 'logo'> & { name: string }
+>
 type Props = { settings: SalonSettings; busy: boolean; save: (profile: Profile) => void; close: () => void }
 
 export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
@@ -43,6 +51,11 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
   const disabled = reading || busy
   const form = useValidation({
     name: (value) => validation.required(value, 'نام سالن', 2),
+    telegram: (value) =>
+      !value.trim() || telegramPattern.test(telegramHandle(value))
+        ? ''
+        : 'شناسهٔ تلگرام را با ۵ تا ۳۲ حرف انگلیسی، عدد یا زیرخط بنویسید. با حرف شروع کنید.',
+    whatsapp: (value) => (value.trim() ? validation.phone(value) : ''),
     instagram: (value) =>
       !value.trim() || instagramPattern.test(handle(value))
         ? ''
@@ -70,10 +83,14 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
     const name = String(data.get('name')).trim()
     const description = String(data.get('description')).trim()
     const instagram = handle(String(data.get('instagram')))
+    const telegram = telegramHandle(String(data.get('telegram')))
+    const whatsapp = englishDigits(String(data.get('whatsapp')).trim())
     const changed: Profile = {}
     if (englishDigits(name) !== englishDigits(settings.salon.name)) changed.name = name
     if (englishDigits(description) !== englishDigits(settings.description)) changed.description = description
     if (instagram !== settings.instagram) changed.instagram = instagram
+    if (telegram !== settings.telegram) changed.telegram = telegram
+    if (whatsapp !== settings.whatsapp) changed.whatsapp = whatsapp
     if (logo !== settings.logo) changed.logo = logo
     if (!Object.keys(changed).length) return close()
     save(changed)
@@ -150,6 +167,32 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
             spellCheck={false}
           />
           {form.message('instagram')}
+        </label>
+        <label className={s.field}>
+          تلگرام
+          <AddressInput
+            {...form.input('telegram')}
+            maxLength={256}
+            defaultValue={settings.telegram}
+            disabled={disabled}
+            placeholder="@salon"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          {form.message('telegram')}
+        </label>
+        <label className={s.field}>
+          شماره واتساپ
+          <Input
+            {...form.input('whatsapp')}
+            type="tel"
+            dir="ltr"
+            maxLength={30}
+            defaultValue={settings.whatsapp}
+            disabled={disabled}
+            placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
+          />
+          {form.message('whatsapp')}
         </label>
         <button className={s.primary} disabled={disabled}>
           {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
