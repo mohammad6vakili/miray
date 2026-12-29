@@ -32,7 +32,7 @@ function SettingsDialog({
   busy: boolean
   show: (action: Action) => void
   close: () => void
-  submit: (request: Request) => void
+  submit: (request: Request) => Promise<boolean>
 }) {
   const { salon, branches } = settings
   const path = 'branch' in action ? '/branches/' + action.branch.id : '/branches'
@@ -243,27 +243,33 @@ function Settings({ salon }: { salon: Salon }) {
   }, [message])
 
   async function submit({ path, method, body, message }: Request) {
-    if (writing.current || salon.suspended) return
+    if (writing.current || salon.suspended) return false
     reading.current?.abort()
     const request = new AbortController()
     writing.current = request
     setBusy(true)
     try {
       const next = await api<SalonSettings>(root + path, method, body, request.signal)
-      if (request.signal.aborted) return
+      if (request.signal.aborted) return false
       setSettings(next)
       saveSalon({ ...next.salon, logo: next.logo })
       setAction(null)
       setMessage(message)
       setFailed(false)
+      return true
     } catch (error) {
-      if (request.signal.aborted) return
+      if (request.signal.aborted) return false
       handleFailure(error)
       if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
         writing.current = null
-        if (error.status !== 409 || !['create', 'edit'].includes(action?.type ?? '')) setAction(null)
+        const retry =
+          action?.type === 'create' ||
+          action?.type === 'edit' ||
+          (action?.type === 'gallery' && method === 'POST')
+        if (error.status !== 409 || !retry) setAction(null)
         void load()
       }
+      return false
     } finally {
       writing.current = null
       setBusy(false)

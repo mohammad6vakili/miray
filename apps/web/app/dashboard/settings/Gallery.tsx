@@ -1,9 +1,9 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react'
+import { useId, useState } from 'react'
 import { ImagePlus, Images, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
+import { usePhotoEditor } from '@/components/PhotoEditor'
 import { galleryLimit } from '@/lib/api'
-import { photoAccept, photoError, thumbnail } from '@/lib/thumbnail'
 import { Dialog, fa } from '../shared'
 import s from '../dashboard.module.css'
 import c from './Gallery.module.css'
@@ -38,52 +38,30 @@ type Props = {
   photos: string[]
   busy: boolean
   close: () => void
-  save: (image: string, remove: boolean) => void
+  save: (image: string, remove: boolean) => Promise<boolean>
 }
 export function Gallery({ photos, busy, close, save }: Props) {
   const [index, setIndex] = useState(0)
-  const [preview, setPreview] = useState('')
-  const [reading, setReading] = useState(false)
-  const [error, setError] = useState('')
   const [deleting, setDeleting] = useState<string>()
-  const input = useRef<HTMLInputElement>(null)
   const issue = useId()
-  const current = preview || photos[index]
-  const disabled = reading || busy
-  async function select(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (disabled || !file) return
-    const problem = photoError(file)
-    if (problem) return setError(problem)
-    setError('')
-    setReading(true)
-    const image = await thumbnail(file).catch(() => undefined)
-    if (image) setPreview(image)
-    else setError('عکس باز نشد. عکس دیگری انتخاب کنید.')
-    setReading(false)
-  }
+  const current = photos[index]
+  const photo = usePhotoEditor({ kind: 'gallery', disabled: busy, onApply: (image) => save(image, false) })
 
   return (
-    <Dialog title="تصاویر سالن" close={close} busy={disabled}>
+    <Dialog title="تصاویر سالن" close={close} busy={busy}>
       <div className={s.stack}>
         {current && (
           <div className={c.preview}>
-            <img
-              width={192}
-              height={192}
-              src={current}
-              alt={preview ? 'پیش‌نمایش عکس جدید' : 'عکس ' + fa(index + 1) + ' سالن'}
-            />
+            <img width={192} height={192} src={current} alt={'عکس ' + fa(index + 1) + ' سالن'} />
           </div>
         )}
-        {!preview && photos.length > 1 && (
+        {photos.length > 1 && (
           <div className={c.thumbs}>
             {photos.map((photo, i) => (
               <button
                 type="button"
                 key={i}
-                disabled={disabled}
+                disabled={busy}
                 onClick={() => setIndex(i)}
                 aria-pressed={index === i}
                 aria-label={'نمایش عکس ' + fa(i + 1)}
@@ -93,65 +71,35 @@ export function Gallery({ photos, busy, close, save }: Props) {
             ))}
           </div>
         )}
-        {!preview && (
-          <div className={s.between}>
-            <strong>
-              {fa(photos.length)} از {fa(galleryLimit)} عکس
-            </strong>
-            {current && (
-              <button
-                className={s.danger}
-                type="button"
-                onClick={() => setDeleting(current)}
-                disabled={disabled}
-              >
-                <Trash2 size={16} />
-                حذف عکس
-              </button>
-            )}
-          </div>
-        )}
+        <div className={s.between}>
+          <strong>
+            {fa(photos.length)} از {fa(galleryLimit)} عکس
+          </strong>
+          {current && (
+            <button className={s.danger} type="button" onClick={() => setDeleting(current)} disabled={busy}>
+              <Trash2 size={16} />
+              حذف عکس
+            </button>
+          )}
+        </div>
         {photos.length < galleryLimit && (
           <div>
-            <input type="file" accept={photoAccept} hidden ref={input} onChange={select} />
+            {photo.picker}
             <button
               type="button"
-              disabled={disabled}
+              disabled={busy}
               className={s.secondary + ' ' + s.full + ' ' + c.pick}
-              onClick={() => input.current?.click()}
-              aria-invalid={!!error}
-              aria-describedby={error ? issue : undefined}
+              onClick={photo.choose}
+              aria-invalid={!!photo.error}
+              aria-describedby={photo.error ? issue : undefined}
             >
               <ImagePlus size={17} />
-              {reading ? 'در حال آماده‌سازی…' : preview ? 'انتخاب عکس دیگر' : 'افزودن عکس'}
+              افزودن عکس
             </button>
-            <FieldError id={issue} message={error} />
+            <FieldError id={issue} message={photo.error} />
             <p className={s.subtle}>
               عکس JPG، PNG یا WebP تا ۸ مگابایت را انتخاب کنید. برش مربعی عکس ذخیره می‌شود.
             </p>
-          </div>
-        )}
-        {preview && (
-          <div className={s.actions}>
-            <button
-              type="button"
-              disabled={disabled || !!error}
-              className={s.primary + ' ' + s.grow}
-              onClick={() => save(preview, false)}
-            >
-              ذخیره عکس
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              className={s.secondary}
-              onClick={() => {
-                setPreview('')
-                setError('')
-              }}
-            >
-              انصراف
-            </button>
           </div>
         )}
       </div>
@@ -165,7 +113,9 @@ export function Gallery({ photos, busy, close, save }: Props) {
           busy={busy}
           confirmLabel="حذف عکس"
           onCancel={() => setDeleting(undefined)}
-          onConfirm={() => save(deleting, true)}
+          onConfirm={async () => {
+            await save(deleting, true)
+          }}
         />
       )}
     </Dialog>

@@ -1,48 +1,33 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react'
+import { useId, useState } from 'react'
 import { Camera, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
+import { usePhotoEditor } from '@/components/PhotoEditor'
 import { api } from '@/lib/api'
-import { thumbnail, photoAccept, photoError } from '@/lib/thumbnail'
-import { Dialog, handleFailure, useDashboard } from '../shared'
+import { handleFailure, useDashboard } from '../shared'
 import { Avatar } from './Avatar'
 import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
 export function AvatarEditor({ disabled }: { disabled: boolean }) {
   const { user, refresh } = useDashboard()
-  const input = useRef<HTMLInputElement>(null)
   const errorId = useId()
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [preview, setPreview] = useState('')
   const [removing, setRemoving] = useState(false)
-
-  async function select(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file || busy || disabled) return
-    const problem = photoError(file)
-    if (problem) return setError(problem)
-    setError('')
-    setBusy(true)
-    const photo = await thumbnail(file).catch(() => undefined)
-    if (photo) setPreview(photo)
-    else setError('این عکس خوانده نشد. عکس دیگری انتخاب کنید.')
-    setBusy(false)
-  }
+  const photo = usePhotoEditor({ kind: 'account', disabled: disabled || busy, onApply: save })
 
   async function save(avatar: string | null) {
-    if (busy) return
+    if (busy) return false
     setBusy(true)
     try {
       await api('/me/avatar', 'PATCH', { avatar })
       await refresh()
-      setPreview('')
       setRemoving(false)
-      setError('')
+      photo.clearError()
+      return true
     } catch (err) {
       handleFailure(err)
+      return false
     } finally {
       setBusy(false)
     }
@@ -59,14 +44,14 @@ export function AvatarEditor({ disabled }: { disabled: boolean }) {
           </span>
         </div>
         <div className={a.photoActions}>
-          <input ref={input} type="file" hidden accept={photoAccept} onChange={select} />
+          {photo.picker}
           <button
             type="button"
             className={s.secondary}
             disabled={disabled || busy}
-            onClick={() => input.current?.click()}
-            aria-invalid={!!error}
-            aria-describedby={error ? errorId : undefined}
+            onClick={photo.choose}
+            aria-invalid={!!photo.error}
+            aria-describedby={photo.error ? errorId : undefined}
           >
             <Camera size={17} />
             {user.avatar ? 'تغییر عکس' : 'افزودن عکس'}
@@ -82,25 +67,9 @@ export function AvatarEditor({ disabled }: { disabled: boolean }) {
               <Trash2 size={17} /> حذف
             </button>
           )}
-          <FieldError id={errorId} message={error} />
+          <FieldError id={errorId} message={photo.error} />
         </div>
       </div>
-
-      {preview && (
-        <Dialog title="پیش‌نمایش عکس پروفایل" close={() => setPreview('')} busy={busy}>
-          <div className={a.preview}>
-            <Avatar user={{ name: user.name, avatar: preview }} size={160} />
-          </div>
-          <div className={a.previewActions}>
-            <button className={s.primary} type="button" disabled={busy} onClick={() => save(preview)}>
-              {busy ? 'در حال ذخیره…' : 'ذخیره عکس'}
-            </button>
-            <button className={s.secondary} type="button" disabled={busy} onClick={() => setPreview('')}>
-              انصراف
-            </button>
-          </div>
-        </Dialog>
-      )}
 
       {removing && (
         <ConfirmDialog
@@ -111,7 +80,9 @@ export function AvatarEditor({ disabled }: { disabled: boolean }) {
           icon={Trash2}
           busy={busy}
           onCancel={() => setRemoving(false)}
-          onConfirm={() => save(null)}
+          onConfirm={async () => {
+            await save(null)
+          }}
         />
       )}
     </>

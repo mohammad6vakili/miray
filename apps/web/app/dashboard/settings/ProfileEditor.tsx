@@ -1,10 +1,10 @@
-import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Camera, Store, Trash2 } from 'lucide-react'
 import { FieldError, validation } from '@/components/Controls'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { AddressInput, Input, Textarea } from '@/components/Inputs'
+import { usePhotoEditor } from '@/components/PhotoEditor'
 import { englishDigits, instagramPattern, telegramPattern, type SalonSettings } from '@/lib/api'
-import { photoAccept, photoError, thumbnail } from '@/lib/thumbnail'
 import { Dialog, useValidation } from '../shared'
 import s from '../dashboard.module.css'
 import c from './Settings.module.css'
@@ -42,13 +42,11 @@ type Props = { settings: SalonSettings; busy: boolean; save: (profile: Profile) 
 
 export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
   const [settings] = useState(initial)
-  const input = useRef<HTMLInputElement>(null)
+  const photoButton = useRef<HTMLButtonElement>(null)
   const errorId = useId()
-  const [error, setError] = useState('')
-  const [reading, setReading] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [logo, setLogo] = useState(settings.logo)
-  const disabled = reading || busy
+  const photo = usePhotoEditor({ kind: 'logo', disabled: busy, onApply: setLogo })
   const form = useValidation({
     name: (value) => validation.required(value, 'نام سالن', 2),
     telegram: (value) =>
@@ -62,23 +60,13 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
         : 'نام کاربری اینستاگرام را با حروف انگلیسی، عدد، نقطه یا زیرخط وارد کنید.',
   })
 
-  async function select(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file || disabled) return
-    const problem = photoError(file)
-    if (problem) return setError(problem)
-    setError('')
-    setReading(true)
-    const preview = await thumbnail(file, 'contain').catch(() => undefined)
-    if (preview) setLogo(preview)
-    else setError('این تصویر خوانده نشد. تصویر دیگری انتخاب کنید.')
-    setReading(false)
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || !form.validate(event.currentTarget)) return
+    if (busy || !form.validate(event.currentTarget)) return
+    if (photo.error) {
+      photoButton.current?.focus()
+      return
+    }
     const data = new FormData(event.currentTarget)
     const name = String(data.get('name')).trim()
     const description = String(data.get('description')).trim()
@@ -97,29 +85,30 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
   }
 
   return (
-    <Dialog title="ویرایش مشخصات سالن" close={close} busy={disabled}>
+    <Dialog title="ویرایش مشخصات سالن" close={close} busy={busy}>
       <form className={s.stack} noValidate onSubmit={submit}>
         <div>
           <div className={c.upload}>
             <Logo logo={logo} />
             <div>
-              <input ref={input} type="file" accept={photoAccept} hidden onChange={select} />
+              {photo.picker}
               <div className={s.actions}>
                 <button
                   type="button"
+                  ref={photoButton}
                   className={s.secondary}
-                  disabled={disabled}
-                  aria-invalid={!!error}
-                  aria-describedby={error ? errorId : undefined}
-                  onClick={() => input.current?.click()}
+                  disabled={busy}
+                  aria-invalid={!!photo.error}
+                  aria-describedby={photo.error ? errorId : undefined}
+                  onClick={photo.choose}
                 >
                   <Camera size={17} />
-                  {reading ? 'در حال آماده‌سازی…' : logo ? 'تغییر لوگو' : 'افزودن لوگو'}
+                  {logo ? 'تغییر لوگو' : 'افزودن لوگو'}
                 </button>
                 {logo && (
                   <button
                     type="button"
-                    disabled={disabled}
+                    disabled={busy}
                     className={s.danger}
                     aria-label="حذف لوگو"
                     onClick={() => setRemoving(true)}
@@ -131,13 +120,20 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
               <span className={s.subtle}>JPG، PNG یا WebP تا ۸ مگابایت</span>
             </div>
           </div>
-          <FieldError message={error} id={errorId} />
+          {photo.error && (
+            <div className={s.between}>
+              <FieldError message={photo.error} id={errorId} />
+              <button type="button" className={s.textAction} onClick={photo.clearError}>
+                لغو انتخاب
+              </button>
+            </div>
+          )}
         </div>
         <label className={s.field}>
           نام سالن
           <Input
             required
-            disabled={disabled}
+            disabled={busy}
             defaultValue={settings.salon.name}
             {...form.input('name')}
             maxLength={100}
@@ -152,7 +148,7 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
             maxLength={600}
             defaultValue={settings.description}
             placeholder="دربارهٔ سالن و خدماتتان بنویسید"
-            disabled={disabled}
+            disabled={busy}
           />
         </label>
         <label className={s.field}>
@@ -161,7 +157,7 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
             {...form.input('instagram')}
             maxLength={256}
             defaultValue={settings.instagram}
-            disabled={disabled}
+            disabled={busy}
             placeholder="@salon"
             autoCapitalize="none"
             spellCheck={false}
@@ -174,7 +170,7 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
             {...form.input('telegram')}
             maxLength={256}
             defaultValue={settings.telegram}
-            disabled={disabled}
+            disabled={busy}
             placeholder="@salon"
             autoCapitalize="none"
             spellCheck={false}
@@ -189,12 +185,12 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
             dir="ltr"
             maxLength={30}
             defaultValue={settings.whatsapp}
-            disabled={disabled}
+            disabled={busy}
             placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
           />
           {form.message('whatsapp')}
         </label>
-        <button className={s.primary} disabled={disabled}>
+        <button className={s.primary} disabled={busy}>
           {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
         </button>
       </form>
@@ -209,7 +205,7 @@ export function ProfileEditor({ settings: initial, busy, save, close }: Props) {
           onConfirm={() => {
             setRemoving(false)
             setLogo(null)
-            setError('')
+            photo.clearError()
           }}
         />
       )}

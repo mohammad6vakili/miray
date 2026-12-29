@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { BriefcaseBusiness, Camera, Check, Scissors, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError, Select, validation } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
+import { usePhotoEditor } from '@/components/PhotoEditor'
 import {
   englishDigits,
   persianDigits,
@@ -13,7 +14,6 @@ import {
   type StaffRole,
   type StaffRoster,
 } from '@/lib/api'
-import { photoAccept, photoError, thumbnail } from '@/lib/thumbnail'
 import { Dialog, useDashboard, useValidation } from '../shared'
 import { BranchExceptions } from '../settings/Exceptions'
 import { HoursEditor } from '../settings/HoursEditor'
@@ -79,17 +79,14 @@ function mobile(value: string) {
 
 function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
   const { user } = useDashboard()
-  const fileInput = useRef<HTMLInputElement>(null)
   const photoButton = useRef<HTMLButtonElement>(null)
   const branchGroup = useRef<HTMLDivElement>(null)
   const avatarErrorId = useId()
   const branchErrorId = useId()
   const [avatar, setAvatar] = useState(member?.avatar ?? null)
-  const [reading, setReading] = useState(false)
-  const [photoIssue, setPhotoIssue] = useState('')
+  const photo = usePhotoEditor({ kind: 'staff', disabled: busy, onApply: setAvatar })
   const [removing, setRemoving] = useState(false)
   const [pending, setPending] = useState<Partial<StaffMember>>()
-  const disabled = busy || reading
   const assigned = member?.branchIds ?? []
   const branches = roster.branches.filter((branch) => branch.active || assigned.includes(branch.id))
   const [selection, setSelected] = useState<string[]>(() =>
@@ -121,30 +118,16 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
     },
   })
 
-  async function pickPhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file || disabled) return
-    const issue = photoError(file)
-    if (issue) return setPhotoIssue(issue)
-    setReading(true)
-    setPhotoIssue('')
-    const data = await thumbnail(file).catch(() => undefined)
-    if (data) setAvatar(data)
-    else setPhotoIssue('عکس باز نشد. عکس دیگری انتخاب کنید.')
-    setReading(false)
-  }
-
   function toggle(id: string) {
     setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled) return
+    if (busy) return
     setChecked(true)
     if (!fields.validate(event.currentTarget)) return
-    if (photoIssue) {
+    if (photo.error) {
       photoButton.current?.focus()
       return
     }
@@ -173,7 +156,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
   }
 
   return (
-    <Dialog title={member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'} busy={disabled} close={close}>
+    <Dialog title={member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'} busy={busy} close={close}>
       <form className={c.form} onSubmit={submit} noValidate>
         <div>
           <div className={c.upload}>
@@ -185,26 +168,26 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
               )}
             </span>
             <div className={s.grow}>
-              <input ref={fileInput} hidden type="file" accept={photoAccept} onChange={pickPhoto} />
+              {photo.picker}
               <div className={s.actions}>
                 <button
                   type="button"
                   ref={photoButton}
                   className={s.secondary}
-                  disabled={disabled}
-                  aria-invalid={!!photoIssue}
-                  aria-describedby={photoIssue ? avatarErrorId : undefined}
-                  onClick={() => fileInput.current?.click()}
+                  disabled={busy}
+                  aria-invalid={!!photo.error}
+                  aria-describedby={photo.error ? avatarErrorId : undefined}
+                  onClick={photo.choose}
                 >
                   <Camera size={16} />
-                  {reading ? 'در حال آماده‌سازی…' : avatar ? 'تغییر عکس' : 'افزودن عکس'}
+                  {avatar ? 'تغییر عکس' : 'افزودن عکس'}
                 </button>
                 {avatar && (
                   <button
                     type="button"
                     className={s.danger}
                     aria-label="حذف عکس"
-                    disabled={disabled}
+                    disabled={busy}
                     onClick={() => setRemoving(true)}
                   >
                     <Trash2 size={16} />
@@ -214,10 +197,10 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
               <span className={s.subtle}>JPG، PNG یا WebP تا ۸ مگابایت</span>
             </div>
           </div>
-          {photoIssue && (
+          {photo.error && (
             <div className={s.between}>
-              <FieldError message={photoIssue} id={avatarErrorId} />
-              <button type="button" className={s.textAction} onClick={() => setPhotoIssue('')}>
+              <FieldError message={photo.error} id={avatarErrorId} />
+              <button type="button" className={s.textAction} onClick={photo.clearError}>
                 لغو انتخاب
               </button>
             </div>
@@ -229,7 +212,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
             <Input
               required
               {...fields.input('name')}
-              disabled={disabled}
+              disabled={busy}
               autoComplete="off"
               maxLength={100}
               defaultValue={member?.name}
@@ -245,7 +228,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
               type="tel"
               dir="ltr"
               readOnly={!!member?.invited}
-              disabled={disabled}
+              disabled={busy}
               autoComplete="off"
               maxLength={30}
               defaultValue={member?.phone}
@@ -265,7 +248,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
                 key={value}
                 type="button"
                 aria-pressed={kind === value}
-                disabled={disabled || (providerBlocked && value === 'provider')}
+                disabled={busy || (providerBlocked && value === 'provider')}
                 onClick={() => setKind(value)}
               >
                 <Icon size={16} />
@@ -280,7 +263,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
           <Input
             name="specialty"
             maxLength={100}
-            disabled={disabled}
+            disabled={busy}
             defaultValue={member?.specialty}
             placeholder={kind === 'provider' ? 'مثلاً رنگ مو و کوتاهی' : 'مثلاً مسئول پذیرش'}
           />
@@ -306,7 +289,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
                   key={id}
                   type="button"
                   aria-pressed={selected.includes(id)}
-                  disabled={disabled}
+                  disabled={busy}
                   onClick={() => toggle(id)}
                 >
                   <span>{selected.includes(id) && <Check size={13} strokeWidth={3} />}</span>
@@ -327,7 +310,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
             label="سطح دسترسی"
             value={role}
             options={roles}
-            disabled={disabled}
+            disabled={busy}
             onChange={(value) => setRole(value as StaffRole)}
           />
           <p aria-live="polite" className={s.subtle}>
@@ -336,7 +319,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
           </p>
         </div>
         <div className={c.footer}>
-          <button className={s.primary + ' ' + s.full} disabled={disabled}>
+          <button className={s.primary + ' ' + s.full} disabled={busy}>
             {busy ? 'در حال ذخیره…' : member ? 'ذخیره تغییرات' : 'ثبت همکار'}
           </button>
         </div>
@@ -352,7 +335,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
           onConfirm={() => {
             setRemoving(false)
             setAvatar(null)
-            setPhotoIssue('')
+            photo.clearError()
           }}
         />
       )}

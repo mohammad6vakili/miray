@@ -38,17 +38,14 @@
 .info span {
   margin-top: 3px;
 }
-.photoActions,
-.previewActions {
+.photoActions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 48%;
 }
 .photoActions [role='alert'] {
   flex-basis: 100%;
-}
-.photoActions {
-  max-width: 48%;
 }
 .photoActions button[aria-invalid='true'] {
   border-color: #ce2638;
@@ -68,14 +65,6 @@
 }
 .remove:hover {
   background: #fff0f2;
-}
-.preview {
-  display: grid;
-  place-items: center;
-  padding: 12px 0 28px;
-}
-.previewActions > * {
-  flex: 1;
 }
 .mobile {
   position: relative;

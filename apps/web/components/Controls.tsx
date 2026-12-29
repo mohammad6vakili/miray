@@ -33,8 +33,12 @@ export function FieldError({ message, id }: { message?: string; id?: string }) {
 }
 
 function toastTarget() {
+  // Disabling a submit button can return focus to the body. Nested dialogs
+  // are portalled after their parents, which are inert until the child closes.
   return (
-    document.activeElement?.closest('dialog[open]') || document.querySelector('dialog[open]') || document.body
+    document.activeElement?.closest('dialog[open]') ||
+    Array.from(document.querySelectorAll('dialog[open]')).at(-1) ||
+    document.body
   )
 }
 
