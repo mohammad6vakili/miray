@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   ArrowUpLeft,
   BookOpen,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -24,12 +25,12 @@ import {
   UsersRound,
   Wallet,
   X,
-  type LucideIcon,
 } from 'lucide-react'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
+import { SidebarMenu, type MenuGroup } from '@/components/SidebarMenu'
 import { persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
 import { Avatar } from './account/Avatar'
 import { useSmsBalance } from './sms/Balance'
@@ -39,7 +40,7 @@ import f from './AppFrame.module.css'
 
 const home = { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' }
 const staff = { href: '/dashboard/staff', Icon: UsersRound, title: 'کارکنان', short: 'کارکنان' }
-const program = { ...home, title: 'برنامهٔ من', short: 'برنامه من' }
+const program = { ...home, Icon: CalendarDays, title: 'برنامهٔ من', short: 'برنامه من' }
 const settings = { href: '/dashboard/settings', Icon: Settings2, title: 'سالن و شعبه‌ها' }
 const subscription = {
   href: '/dashboard/subscription',
@@ -53,108 +54,42 @@ const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه س�
 const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری', short: 'حساب' }
 const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'ساخت سالن خودم' }
 
-type SidebarItem = { href: string; title: string; Icon: LucideIcon }
-
-function SidebarLink({ href, title, Icon }: SidebarItem) {
-  const path = usePathname()
-  return (
-    <Link href={href} aria-current={path === href ? 'page' : undefined}>
-      <Icon size={18} strokeWidth={1.8} /> {title}
-    </Link>
-  )
-}
-
-function SidebarGroup({ id, title, links }: { id: string; title: string; links: SidebarItem[] }) {
-  const { user } = useDashboard()
-  const preference = `miray:sidebar:${user.id}:${id}`
-  const list = useRef<HTMLDivElement>(null)
-  const path = usePathname()
-  const active = links.some(({ href }) => href === path)
-  const [expanded, setExpanded] = useState(true)
-
-  // Temporarily reveal the destination without changing the user's saved preference.
-  useLayoutEffect(() => {
-    try {
-      setExpanded(active || localStorage.getItem(preference) !== 'collapsed')
-    } catch {
-      if (active) setExpanded(true)
-    }
-  }, [active, path, preference])
-
-  function revealActiveLink() {
-    if (active && expanded)
-      list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-  }
-  useEffect(revealActiveLink, [active, expanded, path])
-
-  function toggle() {
-    setExpanded(!expanded)
-    try {
-      if (expanded) localStorage.setItem(preference, 'collapsed')
-      else localStorage.removeItem(preference)
-    } catch {
-      // The menu still works when the browser blocks storage.
-    }
-  }
-
-  return (
-    <div className={f.group}>
-      <button
-        type="button"
-        aria-controls={'sidebar-' + id}
-        aria-expanded={expanded}
-        data-active={active}
-        onClick={toggle}
-      >
-        {title}
-        <ChevronDown size={15} />
-      </button>
-      <div
-        id={'sidebar-' + id}
-        className={f.groupPanel}
-        ref={list}
-        inert={!expanded}
-        onTransitionEnd={(event) => {
-          // The sidebar may not have enough room to scroll until the panel finishes expanding.
-          if (event.propertyName === 'grid-template-rows') revealActiveLink()
-        }}
-      >
-        <div>
-          {links.map((item) => (
-            <SidebarLink key={item.href} {...item} />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
+const salonTabs = [home, staff, subscription, sms]
+const salonGroups: MenuGroup[] = [
+  { id: 'salon', title: 'مدیریت سالن', links: [settings, staff, domain] },
+  { id: 'billing', title: 'مالی و اشتراک', links: [wallet, subscription, sms] },
+  { id: 'account', title: 'حساب من', links: [account] },
+]
+const moreGroups = salonGroups.map((group) => ({
+  ...group,
+  links: group.links.filter((link) => !salonTabs.some((tab) => tab.href === link.href)),
+}))
 
 function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
-  const { tenantId, salon, canCreate } = useDashboard()
+  const { tenantId, salon, canCreate, user } = useDashboard()
   const member = salon?.staff
-  const teamLinks = member?.role === 'member' ? [] : [staff]
-  const mobileTabs = member ? [program, ...teamLinks, account] : [home, staff, subscription, sms]
+  const work = member?.role === 'member' ? [program] : [program, staff]
+  const mobileTabs = member ? [...work, account] : salonTabs
+  const groups = member
+    ? [
+        { id: 'work', title: 'کارهای روزانه', links: work },
+        { id: 'account', title: 'حساب من', links: canCreate ? [account, addSalon] : [account] },
+      ]
+    : salonGroups
   return (
     <aside className={f.sidebar}>
       <Link href={tenantId ? '/dashboard' : '/'} className={f.brand} aria-label="میرای">
         <Brand />
       </Link>
-      <nav className={f.nav} aria-label="پنل سالن">
-        <SidebarLink {...(member ? program : home)} />
-        <div className={f.groups}>
-          {member ? (
-            teamLinks.map((item) => <SidebarLink key={item.href} {...item} />)
-          ) : (
-            <SidebarGroup
-              id="salon"
-              title="مدیریت سالن"
-              links={[settings, staff, wallet, subscription, sms, domain]}
-            />
-          )}
-          <SidebarGroup id="account" title="حساب من" links={canCreate ? [account, addSalon] : [account]} />
-        </div>
-      </nav>
+      <SidebarMenu
+        label="پنل سالن"
+        className={f.nav}
+        home={member ? undefined : home}
+        groups={groups}
+        current={path}
+        storageScope={user.id}
+      />
       <AppVersion className={f.version} />
       <nav
         className={f.mobileNav}
@@ -279,14 +214,25 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
   )
 }
 
-function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: () => void }) {
+function ProfileMenu({
+  close,
+  switchSalon,
+  more,
+}: {
+  close: () => void
+  switchSalon: () => void
+  more: boolean
+}) {
+  const path = usePathname()
   const { salon, tenantId, user, canCreate, canSwitch } = useDashboard()
   return (
     <Modal titleId="profile-menu-title" busy={false} className={f.profileMenu} onClose={close}>
       <div className={f.userInfo}>
         <Avatar user={{ ...user, name: user.name || salon?.staff?.name || '' }} size={46} />
         <span className={f.identity}>
-          <strong id="profile-menu-title">{user.name || salon?.staff?.name || 'حساب من'}</strong>
+          <strong id="profile-menu-title">
+            {user.name || salon?.staff?.name || (more ? 'بخش‌های دیگر' : 'حساب من')}
+          </strong>
           <small>
             <bdi dir="ltr">{persianDigits(user.phone)}</bdi>
           </small>
@@ -295,8 +241,12 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
           <X size={18} />
         </button>
       </div>
+      {more && salon && !salon.staff && (
+        <SidebarMenu label="سایر بخش‌های سالن" groups={moreGroups} current={path} close={close} />
+      )}
       <div className={f.options}>
-        {salon &&
+        {!more &&
+          salon &&
           !salon.staff &&
           [wallet, settings, domain].map(({ href, Icon, title }) => (
             <Link key={href} href={href} onClick={close}>
@@ -305,11 +255,13 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
               <ChevronLeft size={16} />
             </Link>
           ))}
-        <Link href="/dashboard/account" onClick={close}>
-          <CircleUserRound size={19} />
-          حساب کاربری
-          <ChevronLeft size={16} />
-        </Link>
+        {!more && (
+          <Link href="/dashboard/account" onClick={close}>
+            <CircleUserRound size={19} />
+            حساب کاربری
+            <ChevronLeft size={16} />
+          </Link>
+        )}
         {user.isAdmin && (
           <Link href="/admin" onClick={close}>
             <Shield size={19} />
@@ -390,14 +342,14 @@ export function AppFrame({
 }) {
   const { salon, canSwitch } = useDashboard()
   const path = usePathname()
-  const [menu, setMenu] = useState<'profile' | 'salon' | null>(null)
+  const [menu, setMenu] = useState<'profile' | 'more' | 'salon' | null>(null)
   useEffect(() => setMenu(null), [path])
   const profile = () => setMenu('profile')
   const switchSalon = () => setMenu('salon')
   const close = () => setMenu(null)
   return (
     <div className={s.shell + ' ' + f.frame} data-standalone={!salon}>
-      {salon && <Navigation more={profile} />}
+      {salon && <Navigation more={() => setMenu('more')} />}
       <Toolbar profile={profile} switchSalon={switchSalon} />
       <main className={f.main}>
         {salon?.suspended && path !== '/dashboard/new' && (
@@ -409,7 +361,9 @@ export function AppFrame({
         )}
         {children}
       </main>
-      {menu === 'profile' && <ProfileMenu close={close} switchSalon={switchSalon} />}
+      {(menu === 'profile' || menu === 'more') && (
+        <ProfileMenu close={close} switchSalon={switchSalon} more={menu === 'more'} />
+      )}
       {canSwitch && menu === 'salon' && <SalonPicker close={close} select={selectSalon} />}
     </div>
   )

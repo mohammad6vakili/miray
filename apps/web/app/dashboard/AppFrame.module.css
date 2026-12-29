@@ -181,90 +181,12 @@
 .brand > span {
   font-size: 30px;
 }
-.nav {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.sidebar .nav {
+  padding: 6px 14px 14px;
 }
-.nav > a {
-  margin: 6px 14px 0;
-}
-.groups {
-  min-height: 0;
-  padding: 0 14px 20px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #dad6dd transparent;
-}
-.group {
-  margin-top: 14px;
+.profileMenu nav + .options {
+  margin-top: 9px;
   border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-.nav a,
-.group button {
-  display: flex;
-  align-items: center;
-  padding: 6px 12px;
-  font-weight: 500;
-  border-radius: 10px;
-  scroll-margin-block: 8px;
-}
-.nav a {
-  min-height: 42px;
-  gap: 10px;
-  color: #544f5a;
-}
-.nav a + a {
-  margin-top: 2px;
-}
-.group button {
-  width: 100%;
-  min-height: 36px;
-  justify-content: space-between;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font-size: 12px;
-  margin-bottom: 3px;
-}
-.groupPanel {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.24s cubic-bezier(0.22, 0.8, 0.32, 1),
-    opacity 0.18s ease;
-}
-.groupPanel[inert] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-.groupPanel > div {
-  min-height: 0;
-  overflow: clip;
-}
-.groupPanel a:focus-visible {
-  outline-offset: -3px;
-}
-.group button svg {
-  transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.32, 1);
-}
-.group [aria-expanded='false'] svg {
-  transform: rotate(90deg);
-}
-.group [aria-expanded='false'][data-active='true'] {
-  color: var(--brand);
-}
-.nav a:hover,
-.group button:hover {
-  color: var(--ink);
-  background: var(--fill);
-}
-.nav a[aria-current] {
-  background: var(--blush);
-  color: var(--brand);
-  font-weight: 700;
 }
 .mobileNav {
   display: none;
@@ -363,7 +285,7 @@
   }
   .frame .desktop,
   .sidebar .version,
-  .nav,
+  .sidebar .nav,
   .brand,
   .plan {
     display: none;

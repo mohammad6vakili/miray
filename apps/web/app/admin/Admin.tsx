@@ -24,24 +24,48 @@ import { api, ApiError, onSessionChange, type Session, type AdminData } from '@/
 import { MobileSheets } from '@/components/Modal'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
+import { SidebarMenu } from '@/components/SidebarMenu'
 import { PanelLoading } from '@/components/PanelLoading'
-import { date, number, Alert, Dialog } from './ui'
+import { date, Alert, Dialog } from './ui'
 import { Records, Overview, type RecordView, type Detail } from './Records'
 import { Actions } from './Actions'
 import { WalletPanel } from './WalletPanel'
 import styles from './admin.module.css'
 
-const views = [
-  { key: 'home', label: 'نمای کلی', Icon: LayoutGrid },
-  { key: 'salons', label: 'سالن‌ها', Icon: Store },
-  { key: 'users', label: 'کاربران', Icon: Users },
-  { key: 'payments', label: 'تراکنش‌ها', Icon: WalletCards },
-  { key: 'wallet', label: 'کیف پول سالن‌ها', Icon: Wallet },
-  { key: 'consultations', label: 'درخواست‌های مشاوره', Icon: PhoneCall },
-  { key: 'domains', label: 'دامنه‌ها', Icon: Globe },
-  { key: 'tickets', label: 'پیام‌های سایت', Icon: MessagesSquare },
-] as const
 type View = RecordView | 'home' | 'wallet'
+const overview = { key: 'home', title: 'نمای کلی', href: '/admin', Icon: LayoutGrid } as const
+const sections = [
+  {
+    id: 'platform',
+    title: 'مدیریت پلتفرم',
+    links: [
+      { key: 'salons', title: 'سالن‌ها', Icon: Store },
+      { key: 'users', title: 'کاربران', Icon: Users },
+      { key: 'domains', title: 'دامنه‌ها', Icon: Globe },
+    ],
+  },
+  {
+    id: 'finance',
+    title: 'امور مالی',
+    links: [
+      { key: 'payments', title: 'تراکنش‌ها', Icon: WalletCards },
+      { key: 'wallet', title: 'کیف پول سالن‌ها', Icon: Wallet },
+    ],
+  },
+  {
+    id: 'contact',
+    title: 'ارتباط با مشتریان',
+    links: [
+      { key: 'consultations', title: 'درخواست‌های مشاوره', Icon: PhoneCall },
+      { key: 'tickets', title: 'پیام‌های سایت', Icon: MessagesSquare },
+    ],
+  },
+] as const
+const menuGroups = sections.map((group) => ({
+  ...group,
+  links: group.links.map((link) => ({ ...link, href: '/admin?tab=' + link.key })),
+}))
+const views = menuGroups.flatMap((group) => group.links)
 
 export function Admin() {
   return (
@@ -55,7 +79,7 @@ function AdminPanel() {
   const params = useSearchParams()
   const router = useRouter()
   const tab = params.get('tab')
-  const page = views.find((view) => view.key === (tab === 'demos' ? 'consultations' : tab)) ?? views[0]
+  const page = views.find((view) => view.key === (tab === 'demos' ? 'consultations' : tab)) ?? overview
   const [data, setData] = useState<AdminData>()
   const [detail, setDetail] = useState<Detail>()
   const [issue, setIssue] = useState('')
@@ -196,19 +220,18 @@ function AdminPanel() {
     domains: data.salons.filter((s) => s.domainStatus === 'pending').length,
     consultations: data.demos.filter((d) => !d.done).length,
   }
-  const sections = views.map(({ key, label, Icon }) => (
-    <Link
-      key={key}
-      href={key === 'home' ? '/admin' : '/admin?tab=' + key}
-      aria-current={key === page.key ? 'page' : undefined}
-      onClick={() => setMenuOpen(false)}
-    >
-      <Icon size={19} strokeWidth={1.8} />
-      {label}
-      {!!pending[key] && <span aria-label="نیازمند بررسی">{number(pending[key]!)}</span>}
-    </Link>
-  ))
-
+  const menu = {
+    label: 'مدیریت میرای',
+    home: overview,
+    current: page.href,
+    groups: menuGroups.map((group) => ({
+      ...group,
+      links: group.links.map((link) => ({
+        ...link,
+        pending: pending[link.key],
+      })),
+    })),
+  }
   return (
     <div className={styles.shell}>
       <aside className={styles.aside}>
@@ -228,9 +251,7 @@ function AdminPanel() {
           </Link>
           <span>مدیریت</span>
         </div>
-        <nav aria-label="مدیریت میرای" className={styles.nav}>
-          {sections}
-        </nav>
+        <SidebarMenu {...menu} className={styles.nav} storageScope="admin" />
         <div className={styles.account}>
           <Link href="/dashboard/account" title="حساب کاربری" aria-label="حساب کاربری">
             <CircleUserRound size={20} />
@@ -246,7 +267,7 @@ function AdminPanel() {
       </aside>
       <main className={styles.main} aria-busy={busy}>
         <header className={styles.title}>
-          <h1>{page.label}</h1>
+          <h1>{page.title}</h1>
           <span>
             <CalendarDays size={17} />
             {date(new Date().toISOString())}
@@ -291,9 +312,7 @@ function AdminPanel() {
       </main>
       {menuOpen && (
         <Dialog title="بخش‌های مدیریت" onClose={() => setMenuOpen(false)} busy={false}>
-          <nav aria-label="مدیریت میرای" className={styles.nav}>
-            {sections}
-          </nav>
+          <SidebarMenu {...menu} close={() => setMenuOpen(false)} />
           <AppVersion className={styles.version} />
         </Dialog>
       )}

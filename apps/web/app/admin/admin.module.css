@@ -49,7 +49,6 @@
   overflow-y: auto;
 }
 .brand,
-.nav a,
 .account > *,
 .title,
 .title span,
@@ -66,7 +65,7 @@
 }
 .brand {
   gap: 10px;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
   padding-inline: 8px;
 }
 .brand > a {
@@ -80,12 +79,10 @@
   background: #f4f2f6;
   color: #665e6b;
 }
-.nav,
 .account {
   display: grid;
   gap: 4px;
 }
-.nav a,
 .account > * {
   gap: 8px;
   padding: 8px;
@@ -96,7 +93,6 @@
   min-height: var(--control-height);
   font-weight: 520;
 }
-.nav a:hover,
 .account > *:hover,
 .iconButton:hover,
 .secondary:hover,
@@ -104,24 +100,8 @@
   background: var(--background);
   color: var(--ink);
 }
-.nav a[aria-current] {
-  background: #f9eff3;
-  color: var(--primary);
-  font-weight: 680;
-}
-.nav a span {
-  margin-right: auto;
-  background: #f5e3ea;
-  color: var(--primary);
-  text-align: center;
-  min-width: 23px;
-  padding: 1px 6px;
-  font-weight: 680;
-  font-size: 12px;
-  border-radius: 50px;
-}
-.nav {
-  margin-bottom: 22px;
+.aside .nav {
+  margin-bottom: 14px;
 }
 .account {
   margin-top: auto;
@@ -786,16 +766,8 @@
   .aside .version {
     display: none;
   }
-  .dialog .nav {
-    margin: 0;
-  }
   .menuButton {
     display: inline-grid;
-  }
-  .nav a {
-    min-height: 44px;
-    flex-shrink: 0;
-    padding: 8px 11px;
   }
   .account {
     padding: 0 0 0 12px;
@@ -929,9 +901,6 @@
   .brand {
     gap: 8px;
     padding-right: 16px;
-  }
-  .nav a {
-    font-size: 15px;
   }
   .account {
     padding-left: 10px;
