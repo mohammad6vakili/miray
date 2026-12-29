@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { AuthState, User } from '../../../packages/contracts/index.js'
+import type { AuthStart, AuthState, User } from '../../../packages/contracts/index.js'
 import { Access, cookie, hash, hostOf, issueSession, sessionCookie, sessionHash } from './access.js'
 import { Database, type Query } from './database.js'
 import { hashPassword, matchesPassword } from './password.js'
@@ -27,8 +27,8 @@ const challengeCookie = 'miray_otp'
 const challengeHash = (req: Request, token: string = req.cookies[challengeCookie] || '') =>
   hash(hostOf(req) + '\n' + token)
 
-function requireTestLogin() {
-  if (production) throw new ServiceUnavailableException('ورود پیامکی هنوز فعال نشده است.')
+function requireVerification() {
+  if (production) throw new ServiceUnavailableException('تأیید شماره با پیامک هنوز فعال نشده است.')
 }
 
 @Controller()
@@ -38,22 +38,39 @@ export class AuthController {
     @Inject(Access) private access: Access,
   ) {}
 
+  @Post('auth/start')
+  async start(
+    @Body() data: Fields,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthStart> {
+    const mobile = phone(data.phone)
+    const tenantId = await this.access.tenant(req)
+    const [account] = await this.db.query('SELECT 1 FROM users WHERE phone=$1', [mobile])
+    if (account || mobile === process.env.MIRAY_ADMIN_PHONE) return { step: 'password' }
+    if (tenantId) throw new ForbiddenException('برای ساخت حساب به وب‌سایت میرای بروید.')
+    await this.issueCode(req, res, mobile, 'signup')
+    return { step: 'code' }
+  }
+
   @Post('auth/request')
   async request(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    requireTestLogin()
     await this.access.tenant(req)
-    const mobile = phone(data.phone)
-    const purpose = data.purpose === 'reset' ? 'reset' : 'signup'
-    const token = randomBytes(32).toString('base64url')
-    await this.db.query('DELETE FROM otp_requests WHERE expires_at<=now() OR token_hash=$1', [
-      challengeHash(req),
-    ])
-    await this.db.query(
-      `INSERT INTO otp_requests(token_hash,phone,expires_at,purpose) VALUES ($1,$2,now()+interval '5 minutes',$3)`,
-      [challengeHash(req, token), mobile, purpose],
-    )
-    res.cookie(challengeCookie, token, { ...cookie, maxAge: 5 * 60_000 })
+    await this.issueCode(req, res, phone(data.phone), data.purpose === 'reset' ? 'reset' : 'signup')
     return { ok: true }
+  }
+
+  private async issueCode(req: Request, res: Response, mobile: string, purpose: 'signup' | 'reset') {
+    requireVerification()
+    const token = randomBytes(32).toString('base64url')
+    await this.db.transaction(async (q) => {
+      await q('DELETE FROM otp_requests WHERE expires_at<=now() OR token_hash=$1', [challengeHash(req)])
+      await q(
+        `INSERT INTO otp_requests(token_hash,phone,expires_at,purpose) VALUES ($1,$2,now()+interval '5 minutes',$3)`,
+        [challengeHash(req, token), mobile, purpose],
+      )
+    })
+    res.cookie(challengeCookie, token, { ...cookie, maxAge: 5 * 60_000 })
   }
 
   private async consumeCode(
@@ -77,7 +94,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthState> {
-    requireTestLogin()
+    requireVerification()
     if (await this.access.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای ثبت‌نام کنید.')
     const mobile = phone(data.phone)
     const registration = { needsSalon: true, phone: mobile } as const
@@ -120,7 +137,7 @@ export class AuthController {
 
   @Post('auth/reset')
   async reset(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    requireTestLogin()
+    requireVerification()
     await this.access.tenant(req)
     const mobile = phone(data.phone)
     const password = await hashPassword(data.password)

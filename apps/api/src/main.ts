@@ -63,7 +63,9 @@ class RequestGuard implements CanActivate {
     if (req.body == null) req.body = {}
     if (typeof req.body !== 'object' || Array.isArray(req.body))
       throw new BadRequestException('درخواست نامعتبر است.')
-    if (/^\/api\/(?:auth\/(?:login|request|verify|reset)|me\/password|contact|demos)\/?$/i.test(req.path)) {
+    if (
+      /^\/api\/(?:auth\/(?:start|login|request|verify|reset)|me\/password|contact|demos)\/?$/i.test(req.path)
+    ) {
       const now = Date.now()
       if (now >= this.resetAt) {
         this.attempts.clear()
@@ -71,10 +73,11 @@ class RequestGuard implements CanActivate {
       }
       const route = req.path.toLowerCase().replace(/\/$/, '')
       const key = route === '/api/me/password' ? sessionHash(req) : phone(req.body.phone)
+      const bucketRoute = route === '/api/auth/start' ? '/api/auth/request' : route
       // Bound both per-account retries and total work on this API process.
       for (const [bucket, limit] of [
-        [route, 180],
-        [route + ':' + key, 8],
+        [bucketRoute, 180],
+        [bucketRoute + ':' + key, 8],
       ] as const) {
         const count = (this.attempts.get(bucket) ?? 0) + 1
         if (count > limit || this.attempts.size >= 10_000)

@@ -10,8 +10,20 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
   const code = '1234'
   const credentials = { phone, password: testPassword }
 
+  const admin = client(base)
+  const adminStart = await admin.raw('/auth/start', 'POST', { phone: adminPhone })
+  assert.equal(adminStart.status, 201)
+  assert.deepEqual(await adminStart.json(), { step: 'password' })
+  assert.deepEqual(adminStart.headers.getSetCookie(), [])
+  await admin.send('/me', 'GET', undefined, 401)
+
+  await owner.send('/auth/start', 'POST', { phone: '123' }, 400)
   await owner.send('/auth/login', 'POST', credentials, 401)
-  await owner.send('/auth/request', 'POST', { phone, purpose: 'signup' })
+  const signup = await owner.raw('/auth/start', 'POST', { phone: '+۹۸ ۹۱۲ ۰۰۰ ۰۰۰۱' })
+  assert.equal(signup.status, 201)
+  assert.deepEqual(await signup.json(), { step: 'code' })
+  assert.match(signup.headers.get('set-cookie'), /^miray_otp=/)
+  await owner.send('/me', 'GET', undefined, 401)
   await owner.send('/auth/reset', 'POST', { ...credentials, code }, 400)
   await owner.send('/auth/verify', 'POST', { phone, code })
   const profile = { ...salonContact, name: 'سالن آفتاب', slug: 'aftab', ownerName: 'پرستو کیانی' }
@@ -24,6 +36,12 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
   assert.match(login.headers.get('set-cookie'), /Max-Age=86400(?:;|$)/)
   const loggedIn = await login.json()
   const tenant = client(base, 'aftab.localhost')
+  const ownerStart = await tenant.raw('/auth/start', 'POST', { phone })
+  assert.equal(ownerStart.status, 201)
+  assert.deepEqual(await ownerStart.json(), { step: 'password' })
+  assert.deepEqual(ownerStart.headers.getSetCookie(), [])
+  await tenant.send('/auth/start', 'POST', { phone: '09123456789' }, 403)
+  await tenant.send('/me', 'GET', undefined, 401)
   assert.equal((await tenant.login(phone)).user.id, loggedIn.user.id)
 
   await resetter.send('/auth/request', 'POST', { phone, purpose: 'signup' })

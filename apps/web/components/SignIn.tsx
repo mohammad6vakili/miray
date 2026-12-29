@@ -23,8 +23,10 @@ import {
   persianDigits,
   formatNumber,
   passwordError,
+  type AuthStart,
   type AuthState,
 } from '@/lib/api'
+import { normalizePhone } from '@/lib/numbers'
 import { signInDestination } from '@/lib/salon-routes'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
@@ -45,22 +47,20 @@ export function SignIn({
   reset?: boolean
 }) {
   const query = useSearchParams()
-  const route = (path: string, recovery = false) => {
+  const loginHref = (recovery = false) => {
     const params = new URLSearchParams(query.toString())
     params.delete('reset')
-    if (path === '/register') params.delete('invite')
     if (recovery) params.set('reset', '1')
-    return path + (params.size ? '?' + params : '')
+    return '/login' + (params.size ? '?' + params : '')
   }
   const mobile = useRef<HTMLInputElement>(null)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [resetting, setResetting] = useState(reset)
   const [resetDone, setResetDone] = useState(false)
   const [passwordIssue, setPasswordIssue] = useState('')
-  const otpFlow = register || resetting
   const [phone, setPhone] = useState('')
   const [digits, setDigits] = useState(blank)
-  const [step, setStep] = useState<'phone' | 'code'>('phone')
+  const [step, setStep] = useState<'phone' | AuthStart['step']>('phone')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [redirecting, setRedirecting] = useState(hasSessionCookie)
@@ -141,7 +141,8 @@ export function SignIn({
     updateDigits(index, event.clipboardData.getData('text'))
   }
 
-  async function requestCode() {
+  async function continueWithPhone() {
+    if (busy) return
     const message = validation.phone(phone)
     if (message) {
       setError(message)
@@ -151,12 +152,20 @@ export function SignIn({
     setError('')
     setBusy(true)
     try {
-      await api('/auth/request', 'POST', { phone, purpose: resetting ? 'reset' : 'signup' })
+      const mobileNumber = normalizePhone(phone)
+      let next: AuthStart['step'] = 'code'
+      if (resetting) await api('/auth/request', 'POST', { phone: mobileNumber, purpose: 'reset' })
+      else next = (await api<AuthStart>('/auth/start', 'POST', { phone: mobileNumber })).step
+      setPhone(mobileNumber)
       setDigits(blank)
-      setStep('code')
-      resendAt.current = Date.now() + 30000
-      setResendWait(30)
-      if (step === 'code') focus(0)
+      setStep(next)
+      if (next === 'code') {
+        resendAt.current = Date.now() + 30000
+        setResendWait(30)
+        if (step === 'code') focus(0)
+      } else {
+        setResendWait(0)
+      }
     } catch {
       mobile.current?.focus()
     } finally {
@@ -170,21 +179,22 @@ export function SignIn({
     setResendWait(0)
     setDigits(blank)
     setPasswordIssue('')
+    setResetDone(false)
+  }
+
+  function returnFromRecovery() {
+    editPhone()
+    setResetting(false)
+    setStep('password')
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    if (step === 'phone') return continueWithPhone()
     const form = event.currentTarget
     const password = String(new FormData(form).get('password') ?? '')
-    if (step === 'phone') {
-      if (otpFlow) return requestCode()
-      const mobileIssue = validation.phone(phone)
-      if (mobileIssue) {
-        setError(mobileIssue)
-        mobile.current?.focus()
-        return
-      }
+    if (step === 'password') {
       if (!password) {
         setPasswordIssue('رمز عبور را وارد کنید.')
         form.querySelector<HTMLInputElement>('[name=password]')?.focus()
@@ -194,8 +204,8 @@ export function SignIn({
       setBusy(true)
       try {
         enterPanel(await api<AuthState>('/auth/login', 'POST', { phone, password }))
-      } catch {
-        // API errors are displayed in the existing toast.
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.status === 401) setPasswordIssue(reason.message)
       } finally {
         setBusy(false)
       }
@@ -220,8 +230,7 @@ export function SignIn({
     try {
       if (resetting) {
         await api('/auth/reset', 'POST', { phone, code: digits.join(''), password })
-        editPhone()
-        setResetting(false)
+        returnFromRecovery()
         setResetDone(true)
         const url = new URL(window.location.href)
         url.searchParams.delete('reset')
@@ -238,8 +247,11 @@ export function SignIn({
         setError(reason.message)
         setDigits(blank)
         focus(0)
-      } else if (reason instanceof ApiError && [403, 409].includes(reason.status)) {
-        editPhone()
+      } else if (reason instanceof ApiError) {
+        if (!resetting && reason.status === 409) {
+          editPhone()
+          setStep('password')
+        } else if (reason.status === 403) editPhone()
       }
     } finally {
       setBusy(false)
@@ -249,17 +261,13 @@ export function SignIn({
   if (redirecting) return <PanelLoading />
 
   const title = {
-    phone: resetting
-      ? 'بازیابی رمز عبور'
-      : invite
-        ? 'ورود به پنل همکاران'
-        : register
-          ? 'ساخت حساب میرای'
-          : 'ورود به میرای',
+    phone: resetting ? 'بازیابی رمز عبور' : invite ? 'ورود به پنل همکاران' : 'ورود یا ثبت‌نام در میرای',
+    password: 'رمز عبور را وارد کنید',
     code: resetting ? 'تعیین رمز عبور جدید' : 'کد تأیید را وارد کنید',
   }
   const submitLabel = {
-    phone: otpFlow ? 'دریافت کد تأیید' : 'ورود',
+    phone: resetting ? 'دریافت کد تأیید' : 'ادامه',
+    password: 'ورود',
     code: resetting ? 'ذخیره رمز عبور' : 'تأیید و ادامه',
   }
 
@@ -268,9 +276,11 @@ export function SignIn({
       <section className={s.card}>
         <header className={s.cardHeader}>
           <div className={s.back}>
-            {step === 'phone' ? (
+            {step === 'phone' && resetting && !reset ? (
+              <BackButton label="بازگشت به ورود" onClick={returnFromRecovery} disabled={busy} />
+            ) : step === 'phone' ? (
               <BackLink
-                href={resetting ? route('/login') : '/'}
+                href={resetting ? loginHref() : '/'}
                 label={resetting ? 'بازگشت به ورود' : 'بازگشت به صفحهٔ اصلی'}
               />
             ) : (
@@ -282,7 +292,7 @@ export function SignIn({
           </Link>
         </header>
         <h1 className={s.heading}>{title[step]}</h1>
-        {step === 'code' ? (
+        {step !== 'phone' ? (
           <p className={s.number}>
             <bdi dir="ltr">{persianDigits(phone)}</bdi>
           </p>
@@ -292,9 +302,7 @@ export function SignIn({
               ? 'کد تأیید به شمارهٔ حساب شما ارسال می‌شود.'
               : invite
                 ? 'شماره موبایلی را وارد کنید که سالن برای دعوت شما ثبت کرده است.'
-                : register
-                  ? 'با هر شمارهٔ موبایل می‌توانید یک سالن ثبت کنید و شعبه‌هایش را به همان سالن اضافه کنید.'
-                  : 'با شماره موبایل و رمز عبور وارد شوید.'}
+                : 'شمارهٔ موبایل خود را وارد کنید تا ادامه دهید.'}
           </p>
         )}
         <form key={step + (resetting ? '-reset' : '')} onSubmit={submit} noValidate aria-busy={busy}>
@@ -329,7 +337,7 @@ export function SignIn({
                 ))}
               </div>
             </>
-          ) : (
+          ) : step === 'phone' ? (
             <>
               <label htmlFor="mobile">شماره موبایل</label>
               <div className={s.entry}>
@@ -341,7 +349,7 @@ export function SignIn({
                   type="tel"
                   dir="ltr"
                   autoFocus
-                  autoComplete={otpFlow ? 'tel' : 'username'}
+                  autoComplete={resetting ? 'tel' : 'username'}
                   placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
                   required
                   maxLength={24}
@@ -357,14 +365,17 @@ export function SignIn({
                 />
               </div>
             </>
+          ) : (
+            <input type="hidden" name="phone" autoComplete="username" value={phone} />
           )}
           <FieldError message={error} id="login-error" />
-          {((step === 'phone' && !otpFlow) || (step === 'code' && resetting)) && (
+          {(step === 'password' || (step === 'code' && resetting)) && (
             <div className={s.password}>
               <PasswordField
                 name="password"
                 label={resetting ? 'رمز عبور جدید' : 'رمز عبور'}
                 autoComplete={resetting ? 'new-password' : 'current-password'}
+                autoFocus={step === 'password'}
                 readOnly={busy}
                 required
                 hint={resetting ? 'دست‌کم ۱۲ نویسه' : undefined}
@@ -385,7 +396,12 @@ export function SignIn({
             <ArrowLeft size={19} aria-hidden />
           </button>
           {step === 'code' && (
-            <button className={s.resend} type="button" disabled={busy || !!resendWait} onClick={requestCode}>
+            <button
+              className={s.resend}
+              type="button"
+              disabled={busy || !!resendWait}
+              onClick={continueWithPhone}
+            >
               <RefreshCw size={15} aria-hidden />
               {resendWait
                 ? 'درخواست دوباره تا ' + formatNumber(resendWait) + ' ثانیهٔ دیگر'
@@ -393,15 +409,19 @@ export function SignIn({
             </button>
           )}
         </form>
-        {step === 'phone' && !otpFlow && (
+        {step === 'password' && (
           <div className={s.help}>
-            <Link href={route('/login', true)}>فراموشی رمز عبور</Link>
-            {!invite && <Link href={route('/register')}>ساخت حساب</Link>}
-          </div>
-        )}
-        {register && step === 'phone' && (
-          <div className={s.help}>
-            <Link href={route('/login')}>ورود به حساب</Link>
+            <Link
+              href={loginHref(true)}
+              onNavigate={(event) => {
+                event.preventDefault()
+                if (busy) return
+                setResetting(true)
+                editPhone()
+              }}
+            >
+              فراموشی رمز عبور
+            </Link>
           </div>
         )}
       </section>

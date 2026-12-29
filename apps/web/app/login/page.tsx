@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { SignIn } from '@/components/SignIn'
-export const metadata = { title: 'ورود' }
+export const metadata = { title: 'ورود یا ثبت‌نام' }
 export default async function Login({
   searchParams,
 }: {
