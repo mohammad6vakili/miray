@@ -42,6 +42,8 @@ import {
   type SubscriptionReceipt,
   type SubscriptionQuote,
 } from '@/lib/api'
+import { planChoice } from '@/lib/salon-routes'
+import { PeriodPicker } from './PeriodPicker'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import { useWalletBalance } from '../wallet/Balance'
@@ -105,32 +107,6 @@ function quoteNote(quote: SubscriptionQuote, wallet: boolean) {
       ' است. اعتبار باقی‌مانده برای خرید بعدی حفظ می‌شود.'
     )
   return until + 'پس از پرداخت در زرین‌پال، به همین صفحه برمی‌گردید.'
-}
-
-function PeriodPicker({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: Period
-  onChange: (period: Period) => void
-  disabled?: boolean
-}) {
-  return (
-    <div className={b.periods} role="group" aria-label="مدت اشتراک">
-      {periods.map((n) => (
-        <button
-          key={n}
-          type="button"
-          onClick={() => onChange(n)}
-          aria-pressed={value === n}
-          disabled={disabled}
-        >
-          {fa(n)} ماه
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
@@ -693,7 +669,16 @@ export default function Subscription() {
   const [period, setPeriod] = useState<Period>(
     () => periods.find((n) => String(n) === query.get('months')) ?? 1,
   )
-  const [checkout, setCheckout] = useState<Plan>()
+  const [checkout, setCheckout] = useState<Plan | undefined>(() => {
+    if (!salon || salon.plan || salon.suspended || salon.scheduled || query.has('checkoutId')) return
+    if (query.get('review') === '1') return planChoice(query)?.plan
+  })
+  useEffect(() => {
+    if (query.get('review') !== '1' || query.has('checkoutId')) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('review')
+    window.history.replaceState(null, '', url)
+  }, [query])
   const [receipt, setReceipt] = useState<SubscriptionReceipt>()
   const [cancelId, setCancelId] = useState<string>()
   const [busy, setBusy] = useState(false)

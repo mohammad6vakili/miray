@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import { require as loadTS } from 'tsx/cjs/api'
 
 const { canCreateSalon, ownedSalon } = loadTS('../../../packages/contracts/index.ts', import.meta.url)
-const { dashboardSalon, planDestination } = loadTS('../lib/salon-routes.ts', import.meta.url)
+const { dashboardSalon, planChoice, planDestination, setupDestination } = loadTS(
+  '../lib/salon-routes.ts',
+  import.meta.url,
+)
 const member = { id: 'team', staff: { role: 'member' } }
 const own = { id: 'own', suspended: true, plan: null }
 const account = { user: { isAdmin: false }, salons: [], tenantId: null }
@@ -42,4 +45,16 @@ test('plan and period survive onboarding once without allowing another salon', (
     planDestination(mixed, new URLSearchParams('plan=base&months=2')),
     '/dashboard/subscription?plan=base&months=1',
   )
+})
+
+test('the final onboarding decision overrides marketing links without starting payment', () => {
+  const incoming = new URLSearchParams('plan=pro&months=3&review=1')
+  assert.deepEqual(planChoice(incoming), { plan: 'pro', months: 3 })
+  assert.equal(planDestination(mixed, incoming), '/dashboard/subscription?plan=pro&months=3')
+  assert.equal(setupDestination(null), '/dashboard')
+  assert.equal(
+    setupDestination({ plan: 'base', months: 6 }),
+    '/dashboard/subscription?plan=base&months=6&review=1',
+  )
+  assert.equal(setupDestination(planChoice(new URLSearchParams('plan=invalid'))), '/dashboard')
 })

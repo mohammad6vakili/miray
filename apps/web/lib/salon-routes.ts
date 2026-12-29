@@ -1,4 +1,12 @@
-import { canCreateSalon, ownedSalon, periods, plans, type Session } from '../../../packages/contracts'
+import {
+  canCreateSalon,
+  ownedSalon,
+  periods,
+  plans,
+  type Period,
+  type Plan,
+  type Session,
+} from '../../../packages/contracts'
 
 const ownerPages = new Set([
   '/dashboard/new',
@@ -18,11 +26,29 @@ export function dashboardSalon(session: Session, path: string, selectedId: strin
   return session.salons.find((s) => s.id === selectedId) ?? owner ?? session.salons[0]
 }
 
-export function planDestination(session: Session, query: URLSearchParams) {
+export type PlanChoice = { plan: Plan; months: Period }
+
+type Query = Pick<URLSearchParams, 'get'>
+
+export function planChoice(query: Query): PlanChoice | null {
   const plan = plans.find((p) => p.id === query.get('plan'))
   if (!plan) return null
   const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
-  const selection = '?plan=' + plan.id + '&months=' + months
-  if (ownedSalon(session)) return '/dashboard/subscription' + selection
-  return canCreateSalon(session) ? '/dashboard/new' + selection : '/dashboard'
+  return { plan: plan.id, months }
+}
+
+function planQuery({ plan, months }: PlanChoice) {
+  return '?plan=' + plan + '&months=' + months
+}
+
+export function planDestination(session: Session, query: Query) {
+  const choice = planChoice(query)
+  if (!choice) return null
+  if (ownedSalon(session)) return '/dashboard/subscription' + planQuery(choice)
+  return canCreateSalon(session) ? '/dashboard/new' + planQuery(choice) : '/dashboard'
+}
+
+// Only an explicit choice in the last step should open the payment review.
+export function setupDestination(choice: PlanChoice | null) {
+  return choice ? '/dashboard/subscription' + planQuery(choice) + '&review=1' : '/dashboard'
 }

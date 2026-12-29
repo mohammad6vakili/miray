@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Input, Textarea } from '@/components/Inputs'
+import { Input } from '@/components/Inputs'
 import { validation } from '@/components/Controls'
 import { englishDigits, type Branch, type Salon } from '@/lib/api'
+import { ContactFields, contactPhoneError } from './ContactFields'
 import { Dialog, useValidation } from './shared'
 import s from './dashboard.module.css'
 
@@ -36,12 +37,7 @@ export function ContactEditor({ salon, branch, branches, busy, close, save }: Pr
       (branches?.some((item) => item.id !== branch?.id && branchText(item.name) === branchText(value))
         ? 'این نام برای شعبهٔ دیگری ثبت شده است.'
         : ''),
-    phone: (value) => {
-      const phone = englishDigits(value)
-        .replace(/[\s()-]/g, '')
-        .replace(/^(?:\+98|0098)/, '0')
-      return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
-    },
+    phone: contactPhoneError,
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -78,41 +74,12 @@ export function ContactEditor({ salon, branch, branches, busy, close, save }: Pr
           />
           {edit.message('name')}
         </label>
-        <label className={s.field}>
-          {salon ? 'تلفن سالن' : 'شماره تماس'}
-          <Input
-            {...edit.input('phone')}
-            disabled={busy}
-            type="tel"
-            inputMode="tel"
-            maxLength={30}
-            dir="ltr"
-            defaultValue={current?.phone ?? ''}
-            placeholder="۰۲۱۸۸۷۷۶۶۵۵"
-          />
-          {edit.message('phone')}
-        </label>
-        <label className={s.field}>
-          شهر
-          <Input
-            name="city"
-            disabled={busy}
-            autoComplete="address-level2"
-            maxLength={80}
-            defaultValue={current?.city ?? ''}
-          />
-        </label>
-        <label className={s.field}>
-          نشانی
-          <Textarea
-            name="address"
-            disabled={busy}
-            autoComplete="street-address"
-            rows={2}
-            maxLength={500}
-            defaultValue={current?.address ?? ''}
-          />
-        </label>
+        <ContactFields
+          fields={edit}
+          defaultValue={current}
+          disabled={busy}
+          phoneLabel={salon ? 'تلفن سالن' : 'شماره تماس'}
+        />
         {(salon || branch?.primary) && (
           <p className={s.subtle}>تلفن و نشانی شعبهٔ اصلی در صفحهٔ خانه هم نمایش داده می‌شود.</p>
         )}

@@ -5,7 +5,7 @@ import { startTransition, Suspense, useCallback, useEffect, useRef, useState, ty
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
 import { api, ApiError, canCreateSalon, onSessionChange, type Session, type Salon } from '@/lib/api'
-import { dashboardSalon, planDestination } from '@/lib/salon-routes'
+import { dashboardSalon, planDestination, setupDestination, type PlanChoice } from '@/lib/salon-routes'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { WalletBalanceProvider } from './wallet/Balance'
@@ -41,6 +41,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const router = useRouter()
   const path = usePathname()
   const pending = useRef(0)
+  const setupRedirect = useRef<string | null>(null)
 
   const refresh = useCallback(async () => {
     const current = ++pending.current
@@ -109,10 +110,15 @@ function DashboardContent({ children }: { children: ReactNode }) {
     !(path === '/dashboard/staff' && salon.staff.role !== 'member')
   const blockedSetup = !!session && !canCreate && path === '/dashboard/new'
   useEffect(() => {
+    if (!blockedSetup) setupRedirect.current = null
     if (adminRedirect) router.replace('/admin')
     else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
     else if (blockedSetup)
-      router.replace(planDestination(session, new URLSearchParams(window.location.search)) ?? '/dashboard')
+      router.replace(
+        setupRedirect.current ??
+          planDestination(session, new URLSearchParams(window.location.search)) ??
+          '/dashboard',
+      )
     else if (restricted) router.replace('/dashboard')
   }, [session, adminRedirect, needsSetup, blockedSetup, restricted, router])
 
@@ -156,6 +162,13 @@ function DashboardContent({ children }: { children: ReactNode }) {
     setSession((prev) => (prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
 
+  function finishSetup(next: Salon, ownerName: string, choice: PlanChoice | null) {
+    // Saving the owner redirects away from /new, even if the user skipped a preselected plan.
+    setupRedirect.current = setupDestination(choice)
+    saveName(ownerName)
+    saveSalon(next)
+  }
+
   function selectSalon(id: string) {
     remember(id)
     startTransition(() => {
@@ -165,7 +178,9 @@ function DashboardContent({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Dashboard.Provider value={{ ...session, salon, canCreate, canSwitch, saveSalon, saveName, refresh }}>
+    <Dashboard.Provider
+      value={{ ...session, salon, canCreate, canSwitch, saveSalon, saveName, finishSetup, refresh }}
+    >
       <SmsProvider
         key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
         salon={salon?.staff ? null : salon}

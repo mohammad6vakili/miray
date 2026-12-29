@@ -21,6 +21,7 @@ import {
   type Session,
   type Plan,
 } from '@/lib/api'
+import type { PlanChoice } from '@/lib/salon-routes'
 import { BackButton, BackLink, type BackAction, type BackDestination } from '@/components/BackLink'
 import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
@@ -32,6 +33,7 @@ type DashboardContext = Session & {
   canSwitch: boolean
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
+  finishSetup: (salon: Salon, ownerName: string, choice: PlanChoice | null) => void
   refresh: () => Promise<void>
 }
 export const Dashboard = createContext<DashboardContext | null>(null)

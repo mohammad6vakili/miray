@@ -58,6 +58,29 @@ test('two sessions of one mobile account can register only one salon and one pri
   assert.notEqual(another.id, salon.id)
 })
 
+test('onboarding copies only supplied contact details to the primary branch and leaves billing inactive', async (t) => {
+  const base = await boot(t)
+  const contact = { city: 'رشت', address: 'خیابان گلسار، پلاک ۲۲', phone: '01333334444' }
+  for (const skip of [true, false]) {
+    const owner = client(base)
+    await owner.login(skip ? ownerPhone : '09120000002')
+    const salon = await owner.send('/salons', 'POST', {
+      ownerName: 'پریسا درخشان زاده',
+      name: 'سالن یاس',
+      slug: skip ? 'yas' : 'yas-rasht',
+      ...(!skip && { ...contact, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }),
+    })
+    const { branches } = await owner.send('/salons/' + salon.id + '/settings')
+    assert.equal(salon.plan, null)
+    assert.equal(branches.length, 1)
+    assert.equal(branches[0].primary, true)
+    for (const [key, value] of Object.entries(contact)) {
+      assert.equal(salon[key], skip ? '' : value)
+      assert.equal(branches[0][key], salon[key])
+    }
+  }
+})
+
 test('legacy ownership conflicts stop the migration without losing either salon or its branches', async (t) => {
   const db = new PGlite()
   t.after(() => db.close())

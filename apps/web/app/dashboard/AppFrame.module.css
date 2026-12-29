@@ -362,7 +362,7 @@
     padding-block: 20px calc(96px + env(safe-area-inset-bottom));
   }
   .frame[data-standalone='true'] .main {
-    padding-bottom: 24px;
+    padding-block: 16px 24px;
   }
   .sidebar {
     inset: auto 0 0;
