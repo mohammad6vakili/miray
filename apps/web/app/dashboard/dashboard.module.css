@@ -510,6 +510,11 @@
 .onboardFields > a {
   margin-top: 10px;
 }
+.onboardFields .formVersion {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
 .suspended {
   margin-bottom: 16px;
 }

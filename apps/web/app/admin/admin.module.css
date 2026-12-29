@@ -131,6 +131,12 @@
 .account a svg:last-child {
   margin-right: auto;
 }
+.aside .version,
+.dialog .version {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
 .main {
   width: 100%;
   max-width: 1340px;
@@ -776,7 +782,8 @@
     margin: 0;
     padding-right: 18px;
   }
-  .aside .nav {
+  .aside .nav,
+  .aside .version {
     display: none;
   }
   .dialog .nav {

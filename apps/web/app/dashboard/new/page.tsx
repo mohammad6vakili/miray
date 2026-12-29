@@ -1,5 +1,6 @@
 'use client'
 
+import { AppVersion } from '@/components/AppVersion'
 import { AddressInput, Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -223,6 +224,7 @@ export default function CreateSalon() {
             <ChevronRight size={17} /> بازگشت به سالن فعلی
           </Link>
         )}
+        <AppVersion className={s.formVersion} />
       </div>
     </section>
   )

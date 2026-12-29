@@ -1,5 +1,6 @@
 'use client'
 
+import { AppVersion } from '@/components/AppVersion'
 import { Input } from '@/components/Inputs'
 import {
   useCallback,
@@ -308,6 +309,7 @@ export function SignIn({
         <ChevronRight size={17} aria-hidden />
         بازگشت به صفحهٔ اصلی
       </Link>
+      <AppVersion />
     </main>
   )
 }

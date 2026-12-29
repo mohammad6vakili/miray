@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError, onSessionChange, type Session, type AdminData } from '@/lib/api'
 import { MobileSheets } from '@/components/Modal'
+import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { PanelLoading } from '@/components/PanelLoading'
 import { date, number, Alert, Dialog } from './ui'
@@ -237,6 +238,7 @@ function AdminPanel() {
             <span>خروج از حساب</span>
           </LogoutButton>
         </div>
+        <AppVersion className={styles.version} />
       </aside>
       <main className={styles.main} aria-busy={busy}>
         <header className={styles.title}>
@@ -278,6 +280,7 @@ function AdminPanel() {
           <nav aria-label="مدیریت میرای" className={styles.nav}>
             {sections}
           </nav>
+          <AppVersion className={styles.version} />
         </Dialog>
       )}
       {detail && (

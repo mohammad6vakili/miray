@@ -25,6 +25,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
@@ -78,10 +79,11 @@ function SidebarGroup({ id, title, links }: { id: string; title: string; links: 
     }
   }, [active, path, preference])
 
-  useEffect(() => {
+  function revealActiveLink() {
     if (active && expanded)
       list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-  }, [active, expanded, path])
+  }
+  useEffect(revealActiveLink, [active, expanded, path])
 
   function toggle() {
     setExpanded(!expanded)
@@ -105,10 +107,21 @@ function SidebarGroup({ id, title, links }: { id: string; title: string; links: 
         {title}
         <ChevronDown size={15} />
       </button>
-      <div id={'sidebar-' + id} ref={list} hidden={!expanded}>
-        {links.map((item) => (
-          <SidebarLink key={item.href} {...item} />
-        ))}
+      <div
+        id={'sidebar-' + id}
+        className={f.groupPanel}
+        ref={list}
+        inert={!expanded}
+        onTransitionEnd={(event) => {
+          // The sidebar may not have enough room to scroll until the panel finishes expanding.
+          if (event.propertyName === 'grid-template-rows') revealActiveLink()
+        }}
+      >
+        <div>
+          {links.map((item) => (
+            <SidebarLink key={item.href} {...item} />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -140,6 +153,7 @@ function Navigation({ more }: { more: () => void }) {
           <SidebarGroup id="account" title="حساب من" links={canCreate ? [account, addSalon] : [account]} />
         </div>
       </nav>
+      <AppVersion className={f.version} />
       <nav
         className={f.mobileNav}
         aria-label="پنل سالن"
@@ -327,6 +341,7 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
           خروج از حساب
         </LogoutButton>
       </div>
+      <AppVersion className={f.version} />
     </Modal>
   )
 }

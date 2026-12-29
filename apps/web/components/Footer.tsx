@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowLeft, ArrowUp, PhoneCall, Mail } from 'lucide-react'
+import { AppVersion } from '@/components/AppVersion'
 import { Brand } from './Brand'
 import { Strands } from './Strands'
 import { SalonActions, SiteEntry } from './SiteSession'
@@ -90,7 +91,10 @@ export function Footer() {
           ))}
         </div>
         <div className={s.foot}>
-          <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
+          <div className={s.copyright}>
+            <span>تمام حقوق این وب‌سایت برای میرای محفوظ است.</span>
+            <AppVersion />
+          </div>
           <a href="#top">
             بازگشت به بالا <ArrowUp size={16} />
           </a>

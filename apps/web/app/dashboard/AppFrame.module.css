@@ -164,6 +164,13 @@
   background: white;
   z-index: 7;
 }
+.sidebar .version {
+  margin: auto auto 0;
+  padding-block: 12px 18px;
+}
+.profileMenu .version {
+  display: none;
+}
 .brand {
   min-height: var(--header);
   align-self: start;
@@ -222,8 +229,26 @@
   font-size: 12px;
   margin-bottom: 3px;
 }
+.groupPanel {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.22, 0.8, 0.32, 1),
+    opacity 0.18s ease;
+}
+.groupPanel[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.groupPanel > div {
+  min-height: 0;
+  overflow: clip;
+}
+.groupPanel a:focus-visible {
+  outline-offset: -3px;
+}
 .group button svg {
-  transition: transform 0.18s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.32, 1);
 }
 .group [aria-expanded='false'] svg {
   transform: rotate(90deg);
@@ -337,6 +362,7 @@
     --gutter: clamp(14px, 4.1vw, 24px);
   }
   .frame .desktop,
+  .sidebar .version,
   .nav,
   .brand,
   .plan {
@@ -428,6 +454,11 @@
   }
   .profileMenu {
     padding: 14px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  .profileMenu .version {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
   }
   .userInfo button {
     display: grid;
