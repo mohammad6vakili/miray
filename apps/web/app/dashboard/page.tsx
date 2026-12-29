@@ -3,7 +3,7 @@
 import { StaffHome } from './staff/StaffHome'
 import { ContactEditor } from './ContactEditor'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   CalendarDays,
@@ -12,11 +12,13 @@ import {
   Globe2,
   MessageSquareText,
   PencilLine,
+  RefreshCw,
   Store,
+  Wallet,
   Check,
   Copy,
 } from 'lucide-react'
-import { api, persianDigits, type Salon } from '@/lib/api'
+import { api, persianDigits, type Salon, type WalletBalance } from '@/lib/api'
 import { useCopyAddress } from './domain/useCopyAddress'
 import { useSmsBalance } from './sms/Balance'
 import {
@@ -97,6 +99,76 @@ function Membership({ salon }: { salon: Salon }) {
           {action} <ArrowLeft size={17} />
         </Link>
       </div>
+    </section>
+  )
+}
+
+function WalletCard({ salonId }: { salonId: string }) {
+  const [balance, setBalance] = useState<WalletBalance | 'error' | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let request: AbortController | undefined
+    async function load() {
+      request?.abort()
+      request = new AbortController()
+      const { signal } = request
+      setBalance(null)
+      try {
+        const next = await api<WalletBalance>(
+          '/salons/' + salonId + '/wallet/balance',
+          'GET',
+          undefined,
+          signal,
+        )
+        if (!signal.aborted) setBalance(next)
+      } catch (err) {
+        if (signal.aborted) return
+        setBalance('error')
+        handleFailure(err)
+      }
+    }
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      request?.abort()
+      window.removeEventListener('focus', load)
+    }
+  }, [salonId, attempt])
+
+  return (
+    <section className={h.card + ' ' + h.wallet}>
+      <h2>
+        <span className={s.icon}>
+          <Wallet size={20} />
+        </span>
+        کیف پول سالن
+      </h2>
+      <div className={h.funds} aria-live="polite">
+        {balance === 'error' ? (
+          <button className={s.textAction} onClick={() => setAttempt((value) => value + 1)}>
+            <RefreshCw size={16} /> دریافت دوبارهٔ موجودی
+          </button>
+        ) : balance ? (
+          <>
+            <div>
+              <span className={s.subtle}>قابل برداشت</span>
+              <strong>{fa(balance.available)}</strong> تومان
+            </div>
+            {balance.held > 0 && (
+              <div>
+                <span className={s.subtle}>رزرو شده برای برداشت</span>
+                <strong>{fa(balance.held)}</strong> تومان
+              </div>
+            )}
+          </>
+        ) : (
+          <Loading />
+        )}
+      </div>
+      <Link className={s.textAction} href="/dashboard/wallet">
+        مشاهدهٔ کیف پول <ChevronLeft size={17} />
+      </Link>
     </section>
   )
 }
@@ -205,6 +277,7 @@ export default function Overview() {
         </span>
       </header>
       <Membership salon={salon} />
+      <WalletCard key={salon.id} salonId={salon.id} />
       <div className={h.cards}>
         <section className={h.card + ' ' + h.info}>
           <h2>

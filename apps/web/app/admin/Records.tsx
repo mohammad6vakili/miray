@@ -9,6 +9,7 @@ import {
   Store,
   Users,
   PhoneCall,
+  Wallet,
 } from 'lucide-react'
 import {
   activePlan,
@@ -49,6 +50,14 @@ export function paymentType(payment: Payment | SmsPayment) {
   return payment.action ? paymentTypes[payment.action] : 'ثبت اشتراک'
 }
 
+export function paymentSource(payment: Payment | SmsPayment) {
+  if (payment.source === 'wallet') return 'کیف پول سالن'
+  if (payment.source === 'zarinpal_sandbox') return 'زرین‌پال'
+  if (payment.source === 'gateway') return 'درگاه بانکی'
+  if (payment.source === 'credit') return 'اعتبار اشتراک'
+  return 'بدون برداشت وجه'
+}
+
 export function paymentTerm(payment: Payment) {
   return payment.action === 'upgrade' ? 'باقی‌ماندهٔ دوره' : number(payment.months) + ' ماه'
 }
@@ -78,7 +87,7 @@ export const userRole = (user: User, owner: boolean) =>
   user.isAdmin ? 'مدیر میرای' : owner ? 'مالک سالن' : 'کاربر'
 export const mobile = (phone: string) => <bdi dir="ltr">{persianDigits(phone)}</bdi>
 
-function SalonName({ salon }: { salon: Salon }) {
+export function SalonName({ salon }: { salon: Salon }) {
   return (
     <span className={styles.name}>
       <span aria-hidden="true">{salon.name.charAt(0)}</span>
@@ -103,6 +112,13 @@ export function Overview({ data, open }: Props) {
     { title: 'کاربران', key: 'users', amount: data.users.length, Icon: Users },
   ]
   const queue = [
+    {
+      title: 'برداشت از کیف پول',
+      Icon: Wallet,
+      key: 'wallet',
+      filter: 'pending',
+      amount: data.walletPending ?? 0,
+    },
     {
       title: 'درخواست مشاوره',
       Icon: PhoneCall,
@@ -291,7 +307,8 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
             s?.owner.phone,
             type,
             sms ? 'sms' : planName(p.plan),
-            !sms ? p.refId : '',
+            paymentSource(p),
+            p.refId,
           ].join(' '),
           action: action(p.id, 'جزئیات', sms ? 'smsPayment' : 'payments'),
           cells: [
@@ -306,15 +323,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
             </span>,
             <span key="value">
               {number(p.amount)}
-              <small>
-                {cancelled
-                  ? 'برگشت به اعتبار'
-                  : !sms && p.refId
-                    ? 'زرین‌پال'
-                    : !sms && p.creditUsed
-                      ? 'از اعتبار اشتراک'
-                      : 'بدون برداشت وجه'}
-              </small>
+              <small>{cancelled ? 'برگشت به اعتبار' : paymentSource(p)}</small>
             </span>,
             date(p.createdAt),
           ],

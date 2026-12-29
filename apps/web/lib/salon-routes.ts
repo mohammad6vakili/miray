@@ -6,6 +6,7 @@ const ownerPages = new Set([
   '/dashboard/domain',
   '/dashboard/subscription',
   '/dashboard/sms',
+  '/dashboard/wallet',
 ])
 
 // An employee can own a separate salon. Billing and settings, including

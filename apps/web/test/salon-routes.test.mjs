@@ -24,7 +24,7 @@ test('direct links and payment returns use the owned salon without changing staf
   assert.equal(dashboardSalon(mixed, '/dashboard', member.id), member)
   assert.equal(dashboardSalon(mixed, '/dashboard/staff', member.id), member)
   assert.equal(dashboardSalon(mixed, '/dashboard', 'stale-id'), own)
-  for (const page of ['subscription', 'settings', 'domain', 'sms', 'new']) {
+  for (const page of ['subscription', 'settings', 'domain', 'sms', 'wallet', 'new']) {
     assert.equal(dashboardSalon(mixed, '/dashboard/' + page, member.id), own)
     assert.equal(dashboardSalon(worker, '/dashboard/' + page, own.id), member)
   }

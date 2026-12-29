@@ -123,6 +123,7 @@ export async function calculateQuote(
     amount,
     creditUsed: amount - due,
     due,
-    available: !production && (due === 0 || due >= minimumGatewayToman),
+    walletDue: remaining,
+    available: due === 0 || (!production && due >= minimumGatewayToman),
   }
 }

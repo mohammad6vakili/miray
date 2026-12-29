@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import type { Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
-import { Access, domainEligible, hostOf, salonColumns } from './access.js'
+import { Access, domainEligible, paymentOrigin, salonColumns } from './access.js'
 import { Database } from './database.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
@@ -154,11 +154,7 @@ export class SalonsController {
   async subscribe(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     const { user } = await this.access.own(req, salonId)
     // Access.own has already verified this session's platform or tenant hostname.
-    const host = hostOf(req)
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(host) || host.endsWith('.localhost')
-    const port = (req.get('x-miray-host') || req.get('host'))?.match(/:(\d+)$/)?.[1]
-    const origin = local ? `http://${host}:${port || '3000'}` : `https://${host}`
-    return this.subscriptions.checkout(salonId, user.id, data, origin)
+    return this.subscriptions.checkout(salonId, user.id, data, paymentOrigin(req))
   }
 
   @Post(':id/subscription/verify')

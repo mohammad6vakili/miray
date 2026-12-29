@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { adminPhone, callback } from './fixture.mjs'
-import './zarinpal.mjs'
+import { orders } from './zarinpal.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -14,6 +14,8 @@ process.env.NODE_ENV = 'test'
 process.env.MIRAY_ADMIN_PHONE = adminPhone
 process.env.DATABASE_URL = ''
 const { Database } = loadTS('../src/database.ts', import.meta.url)
+const { Access, hash, sessionCookie } = loadTS('../src/access.ts', import.meta.url)
+const { SmsPaymentsController } = loadTS('../src/checkout.ts', import.meta.url)
 const { SmsService } = loadTS('../src/sms.ts', import.meta.url)
 const { Subscriptions } = loadTS('../src/subscriptions.ts', import.meta.url)
 const { plans, smsUnitPrice, smsTotal, smsMaxQuantity } = loadTS(
@@ -22,6 +24,7 @@ const { plans, smsUnitPrice, smsTotal, smsMaxQuantity } = loadTS(
 )
 const status = (code) => (err) => err.status === code
 const purchase = (quantity) => ({ quantity, unitPrice: 300, requestId: randomUUID() })
+const wallet = (quantity) => ({ ...purchase(quantity), method: 'wallet', amount: 1 })
 const message = (text) => ({ text, to: '09120000000', requestId: randomUUID() })
 
 test('SMS quantities and charges use whole tomans independently of subscriptions', () => {
@@ -56,6 +59,22 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   const scope = { ownerId, salonId }
   const otherScope = { ownerId: other, salonId: second }
   const owner = db.scoped(scope)
+  const gateway = new SmsPaymentsController(db, new Access(db))
+  const session = async (userId) => {
+    const token = randomUUID()
+    await db.query(
+      "INSERT INTO sessions(token_hash,user_id,host,expires_at) VALUES ($1,$2,'localhost',now()+interval '1 hour')",
+      [hash(token), userId],
+    )
+    return { cookies: { [sessionCookie]: token }, get: () => 'localhost:3000' }
+  }
+  const request = await session(ownerId)
+  const otherRequest = await session(other)
+  const charge = async (quantity, req = request, id = salonId) => {
+    const order = await gateway.checkout(req, id, purchase(quantity))
+    const result = await gateway.confirm(req, id, callback(order))
+    assert.equal(result.status, 'paid')
+  }
   const subscriptions = new Subscriptions(db)
   const change = async (plan, months, target = scope) => {
     const { id } = await subscriptions.quote(target.salonId, target.ownerId, { plan, months })
@@ -91,23 +110,41 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     async () => {
       await assert.rejects(new SmsService(db).send(scope, message('a')), status(503))
       await assert.rejects(sms.account({ ownerId: other, salonId }), status(404))
-      await assert.rejects(sms.topUp({ ownerId: other, salonId }, purchase(100)), status(404))
+      await assert.rejects(sms.topUp({ ownerId: other, salonId }, wallet(100)), status(404))
       for (const n of [0, -1, 0.5, '1', null, 100_001])
-        await assert.rejects(sms.topUp(scope, purchase(n)), status(400))
-      await assert.rejects(sms.topUp(scope, { ...purchase(1), unitPrice: 30 }), status(409))
+        await assert.rejects(sms.topUp(scope, wallet(n)), status(400))
+      await assert.rejects(sms.topUp(scope, { ...wallet(1), unitPrice: 30 }), status(409))
       await assert.rejects(sms.send(scope, message('a')), status(409))
       assert.equal(calls, 0)
       const topup = purchase(8)
-      await Promise.all([sms.topUp(scope, topup), sms.topUp(scope, topup)])
+      await assert.rejects(sms.topUp(scope, topup), status(400))
+      const order = await gateway.checkout(request, salonId, topup)
+      const returned = callback(order)
+      const payment = orders.get(returned.authority)
+      assert.equal(payment.amount, 24_000)
+      assert.equal(payment.callback.pathname, '/dashboard/sms')
+      assert.equal(payment.callback.searchParams.get('salonId'), salonId)
+      assert.equal(payment.callback.searchParams.get('checkoutId'), order.checkoutId)
+      payment.loseResponse = true
+      await assert.rejects(gateway.confirm(request, salonId, returned), status(503))
+      assert.deepEqual((await check(0, 0)).payments, [])
+      assert.deepEqual(await gateway.checkout(request, salonId, topup), order)
+      const success = await gateway.confirm(request, salonId, returned)
+      assert.equal(success.status, 'paid')
+      assert.deepEqual(await gateway.confirm(request, salonId, returned), success)
+      assert.equal(payment.verifies, 2)
+      await assert.rejects(sms.topUp(scope, { ...topup, method: 'wallet' }), status(409))
       const { payments } = await check(0, 8)
       assert.equal(payments.length, 1)
       assert.equal(payments[0].amount, 2400)
+      assert.equal(payments[0].source, 'zarinpal_sandbox')
+      assert.equal(payments[0].refId, String(payment.refId))
       assert.deepEqual(await db.query('SELECT * FROM sms_payments'), [])
       assert.deepEqual(await db.scoped(otherScope)('SELECT * FROM sms_payments'), [])
       assert.deepEqual(await db.scoped({ ownerId: other, salonId })('SELECT * FROM sms_payments'), [])
       await assert.rejects(
         db.scoped(otherScope)(
-          "INSERT INTO sms_payments(salon_id,actor_id,request_id,quantity,unit_price,source) VALUES ($1,$2,$3,1,300,'test')",
+          "INSERT INTO sms_payments(salon_id,actor_id,request_id,quantity,unit_price,source) VALUES ($1,$2,$3,1,300,'wallet')",
           [salonId, ownerId, randomUUID()],
         ),
         (e) => e.code === '42501',
@@ -135,7 +172,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       const next = await change('base', 1)
       assert.equal((await check(500 - 99, 8)).resetAt, initial.resetAt)
       await subscriptions.cancel(salonId, ownerId, { paymentId: next.scheduled.paymentId })
-      await sms.topUp(scope, purchase(2))
+      await charge(2)
       const [salon] = await q('SELECT billing_credit,expires_at FROM salons WHERE id=$1', [salonId])
       assert.equal(Number(salon.billing_credit), 1_990_000)
       assert.equal(salon.expires_at.toISOString(), next.expiresAt.toISOString())
@@ -171,7 +208,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
       assert.equal(results.find((r) => r.status === 'rejected').reason.status, 409)
       await check(0, 0)
-      await sms.topUp(scope, purchase(50))
+      await charge(50)
       await check(0, 50)
       assert.equal(calls, 5)
     },
@@ -189,7 +226,8 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       await sms.send(scope, message('hello'))
       await check(295, 50)
       await q('UPDATE salons SET suspended=true WHERE id=$1', [salonId])
-      await assert.rejects(sms.topUp(scope, purchase(2)), status(403))
+      await assert.rejects(sms.topUp(scope, wallet(2)), status(403))
+      await assert.rejects(gateway.checkout(request, salonId, purchase(2)), status(403))
       await assert.rejects(sms.send(scope, message('a')), status(403))
       await q('UPDATE salons SET suspended=false WHERE id=$1', [salonId])
       await check(295, 50)
@@ -207,7 +245,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     'multi-month purchases reset unused and spent free units at the Tehran anniversary',
     async () => {
       await change('base', 3, otherScope)
-      await sms.topUp(otherScope, purchase(25))
+      await charge(25, otherRequest, second)
       // Represent the second month of a term that started at midnight in Tehran.
       const [{ cutoff, reset }] = await q(
         `WITH moment AS (
@@ -257,4 +295,45 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     )
     assert.equal((await sms.account(third)).free, 78)
   })
+  await t.test(
+    'wallet SMS purchases exclude held funds, keep one debit and respect pending bank orders',
+    async () => {
+      await owner(
+        `INSERT INTO wallet_entries(salon_id,kind,reference_id,amount,description,ref_id)
+       VALUES($1,'customer',gen_random_uuid(),900,'payment','9001'),
+             ($1,'hold',gen_random_uuid(),300,'withdrawal',null)`,
+        [salonId],
+      )
+      const pending = purchase(1)
+      const order = await gateway.checkout(request, salonId, pending)
+      await assert.rejects(sms.topUp(scope, { ...pending, method: 'wallet' }), status(409))
+      assert.equal((await gateway.confirm(request, salonId, callback(order, 'NOK'))).status, 'cancelled')
+      await assert.rejects(sms.topUp(scope, { ...pending, method: 'wallet' }), status(409))
+      await assert.rejects(sms.topUp(scope, wallet(3)), status(409))
+      await assert.rejects(sms.topUp(scope, { ...wallet(1), method: 'gateway' }), status(400))
+      const attempts = [wallet(2), wallet(2)]
+      const results = await Promise.allSettled(attempts.map((order) => sms.topUp(scope, order)))
+      assert.equal(results.filter((r) => r.status === 'rejected' && r.reason.status === 409).length, 1)
+      const successful = attempts[results.findIndex((r) => r.status === 'fulfilled')]
+      const retry = await sms.topUp(scope, successful)
+      await assert.rejects(sms.topUp(scope, { ...successful, quantity: 1 }), status(409))
+      await assert.rejects(
+        gateway.checkout(request, salonId, {
+          requestId: successful.requestId,
+          quantity: successful.quantity,
+          unitPrice: successful.unitPrice,
+        }),
+        status(409),
+      )
+      assert.equal(retry.paid, 52)
+      const payments = retry.payments.filter((p) => p.source === 'wallet')
+      assert.equal(payments.length, 1)
+      assert.equal(payments[0].refId, null)
+      assert.equal(payments[0].amount, 600)
+      assert.deepEqual(
+        await owner("SELECT reference_id, amount::float8 AS amount FROM wallet_entries WHERE kind='sms'"),
+        [{ reference_id: payments[0].id, amount: 600 }],
+      )
+    },
+  )
 })

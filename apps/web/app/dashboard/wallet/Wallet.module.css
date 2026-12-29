@@ -1,0 +1,299 @@
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.balance {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  color: white;
+  background:
+    radial-gradient(ellipse 48% 105% at 8% 114%, transparent 63%, #ffd8ea14 64%, transparent 65%),
+    radial-gradient(ellipse 55% 116% at 7% 109%, transparent 63%, #ffd8ea14 64%, transparent 65%),
+    linear-gradient(116deg, #651035 3%, #9c0041);
+  border: 0;
+}
+.balance h2 {
+  font-size: 15px;
+  color: #ffebf2;
+  font-weight: 500;
+}
+.total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  line-height: 1.4;
+}
+.total strong {
+  font-weight: 700;
+  font-size: clamp(26px, 2.5vw, 34px);
+  overflow-wrap: anywhere;
+}
+.refresh {
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #ffffff18;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.balance .refresh svg {
+  color: white;
+}
+.refresh:hover {
+  background: #ffffff2c;
+}
+.balance .refresh:focus-visible {
+  outline-color: white;
+}
+.balanceFoot,
+.balanceFoot > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.balanceFoot {
+  justify-content: space-between;
+  border-top: 1px solid #ffffff38;
+  padding-top: 16px;
+  gap: 12px;
+  font-size: 13px;
+}
+.balanceFoot b {
+  font-size: 14px;
+}
+.balanceFoot button {
+  color: var(--brand);
+  border: none;
+}
+.balanceFoot button:disabled {
+  cursor: default;
+}
+.accounts > div {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.accounts > p {
+  padding: 22px 0 6px;
+}
+.accountList {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 174px;
+  overflow-y: auto;
+}
+.accountList li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  padding: 10px 2px;
+}
+.accountList span,
+.iban {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.iban {
+  display: block;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.accountList .iban {
+  text-align: right;
+  margin-top: 2px;
+}
+.accountList li + li {
+  border-top: 1px solid var(--line);
+}
+.accountList button:hover {
+  color: #b82039;
+  background: #fff0f2;
+}
+.available {
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.toman {
+  text-align: right;
+}
+.available b {
+  display: block;
+}
+.history {
+  padding-block: 8px;
+}
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(12px, 2.3vw, 32px);
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  border: 0;
+  padding: 11px 1px;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  min-height: 46px;
+}
+.tabs button:hover,
+.tabs button[aria-pressed='true'] {
+  color: var(--brand);
+}
+.tabs button[aria-pressed='true'] {
+  border-color: var(--brand);
+  font-weight: 700;
+}
+.empty {
+  max-width: 410px;
+  text-align: center;
+  color: var(--muted);
+  margin: 32px auto;
+}
+.empty svg {
+  margin-bottom: 7px;
+}
+.record {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'icon title amount arrow' 'icon date amount arrow';
+  gap: 2px 12px;
+  text-align: start;
+  font-size: 14px;
+  color: var(--ink);
+  border: none;
+  padding: 15px 2px;
+  background: none;
+}
+.record:has(.status) {
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(130px, auto) auto;
+  grid-template-areas: 'icon title status amount arrow' 'icon date status amount arrow';
+}
+.record + .record {
+  border-top: 1px solid var(--line);
+}
+.record:hover {
+  background: #fdf9fb;
+}
+.record > span:first-child {
+  grid-area: icon;
+}
+.record > svg {
+  grid-area: arrow;
+  color: var(--muted);
+}
+.title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.title span {
+  margin-inline-start: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.date {
+  grid-area: date;
+  color: var(--muted);
+  font-size: 12px;
+}
+.status {
+  grid-area: status;
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 500;
+}
+.status[data-status='paid'] {
+  color: #076346;
+  background: #e9f8f0;
+}
+.status[data-status='rejected'] {
+  color: #b82039;
+  background: #fff1f3;
+}
+.status[data-status='approved'] {
+  color: #5e4b82;
+  background: #f2eff8;
+}
+.amount {
+  grid-area: amount;
+  text-align: end;
+}
+@media (max-width: 930px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+@media (max-width: 620px) {
+  .create {
+    width: 100%;
+  }
+  .history {
+    padding-block: 5px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .record,
+  .record:has(.status) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'title amount arrow' 'date status arrow';
+    gap: 5px 6px;
+    font-size: 13px;
+  }
+  .record > span:first-child,
+  .record > .title span {
+    display: none;
+  }
+  .status {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .date {
+    font-size: 11px;
+  }
+}
+@media (max-width: 460px) {
+  .balanceFoot button {
+    width: 100%;
+  }
+  .accounts > div button,
+  .accountList .iban {
+    font-size: 12px;
+  }
+  .accounts > div h2 {
+    font-size: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .tabs {
+    font-size: 12px;
+  }
+  .record > svg {
+    display: none;
+  }
+}

@@ -20,7 +20,11 @@ export function smsTotal(quantity: number) {
   if (!isSmsQuantity(quantity)) throw new RangeError('تعداد پیامک معتبر نیست.')
   return quantity * smsUnitPrice
 }
+export type SmsCheckout = { status: 'redirect'; checkoutId: string; url: string } | { status: 'paid' }
+export type SmsVerification = { status: 'paid' | 'failed' | 'cancelled' }
 export type SmsPayment = {
+  source: 'test' | 'gateway' | 'zarinpal_sandbox' | 'wallet'
+  refId: string | null
   id: string
   salonId: string
   quantity: number
@@ -35,6 +39,7 @@ export type SmsAccount = {
   allowance: number
   resetAt: string | null
   available: boolean
+  gatewayAvailable: boolean
   payments: SmsPayment[]
 }
 
@@ -377,6 +382,8 @@ export type SubscriptionQuote = {
   amount: number
   creditUsed: number
   due: number
+  /** Net of all applicable subscription credit, independent of the gateway minimum. */
+  walletDue: number
   previousPlan: Plan | null
   available: boolean
 }
@@ -392,6 +399,7 @@ export function canCreateSalon(session: Session) {
 }
 
 export type SubscriptionReceipt = {
+  source: 'credit' | 'wallet' | 'zarinpal_sandbox'
   plan: Plan
   action: SubscriptionAction
   salonName: string
@@ -414,7 +422,7 @@ export type Payment = {
   amount: number
   months: number
   createdAt: string
-  source: 'test' | 'admin' | 'zarinpal_sandbox' | 'credit'
+  source: 'test' | 'admin' | 'zarinpal_sandbox' | 'credit' | 'wallet'
   refId: string | null
   action: SubscriptionAction | 'grant' | null
   previousPlan: Plan | null
@@ -451,6 +459,7 @@ export type PaymentReview = {
   createdAt: string
 }
 export type AdminData = {
+  walletPending?: number
   users: User[]
   salons: (Salon & { owner: User })[]
   payments: Payment[]
@@ -458,4 +467,87 @@ export type AdminData = {
   smsPayments: SmsPayment[]
   tickets: Ticket[]
   demos: Demo[]
+}
+
+export type WalletBalance = { available: number; held: number }
+export type BankAccount = { id: string; bank: string; holder: string; iban: string }
+export type WalletEntry = {
+  id: string
+  salonId: string
+  kind: 'customer' | 'subscription' | 'sms' | 'hold' | 'release' | 'withdrawal'
+  amount: number
+  referenceId: string
+  description: string
+  refId: string | null
+  createdAt: string
+}
+export const withdrawalLabels = {
+  requested: 'در انتظار بررسی',
+  approved: 'در انتظار واریز',
+  rejected: 'رد شده',
+  paid: 'پرداخت شده',
+} as const
+export type Withdrawal = {
+  id: string
+  salonId: string
+  amount: number
+  account: BankAccount
+  status: keyof typeof withdrawalLabels
+  reason: string | null
+  fileName: string | null
+  createdAt: string
+  updatedAt: string
+}
+export type WalletAttachment = { name: string; data: string }
+export const walletFileBytes = 2 * 1024 * 1024
+export const walletMaxAmount = 1_000_000_000
+export type PaymentLink = {
+  id: string
+  amount: number
+  description: string
+  createdAt: string
+  refId: string | null
+  url: string
+}
+export type SalonWallet = WalletBalance & {
+  accounts: BankAccount[]
+  withdrawals: Withdrawal[]
+  entries: WalletEntry[]
+  links: PaymentLink[]
+  gatewayAvailable: boolean
+}
+export type AdminWallet = {
+  reviews?: { salonId: string; amount: number; refId: string; createdAt: string }[]
+  balances: (WalletBalance & { salonId: string })[]
+  withdrawals: Withdrawal[]
+  entries: WalletEntry[]
+}
+export type CustomerCheckout =
+  { status: 'redirect'; checkoutId: string; url: string } | { status: 'paid'; refId: string }
+export type CustomerVerification =
+  { status: 'paid' | 'review'; refId: string } | { status: 'cancelled' | 'failed' }
+export type CustomerInvoice = Pick<PaymentLink, 'amount' | 'description' | 'refId'> & {
+  salonName: string
+  available: boolean
+}
+
+export function normalizeIban(value: string) {
+  const digits = value
+    .toUpperCase()
+    .replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 15))
+    .replace(/[\s-]/g, '')
+    .replace(/^IR/, '')
+  return 'IR' + digits
+}
+
+export function validIban(value: string) {
+  const iban = normalizeIban(value)
+  if (!/^IR\d{24}$/.test(iban) || /^0+$/.test(iban.slice(4))) return false
+  const check = Number(iban.slice(2, 4))
+  if (check < 2 || check > 98) return false
+  let remainder = 0
+  for (const digit of iban.slice(4) + '1827' + iban.slice(2, 4)) {
+    remainder = (remainder * 10 + Number(digit)) % 97
+  }
+  return remainder === 1
 }

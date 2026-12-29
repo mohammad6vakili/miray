@@ -9,7 +9,7 @@ import s from '../dashboard.module.css'
 import styles from './PaymentSuccess.module.css'
 import { successAnimation } from './successAnimation'
 
-function SuccessMark() {
+export function SuccessMark() {
   const host = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -109,7 +109,7 @@ export function PaymentSuccess({
         <dl className={styles.receipt}>
           {paid > 0 && (
             <div>
-              <dt>پرداخت با زرین‌پال</dt>
+              <dt>{receipt.source === 'wallet' ? 'پرداخت از کیف پول' : 'پرداخت با زرین‌پال'}</dt>
               <dd>{fa(paid)} تومان</dd>
             </div>
           )}

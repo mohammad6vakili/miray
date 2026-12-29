@@ -90,3 +90,30 @@ test('empty workbooks show zero totals and no fabricated transactions', async ()
   assert.equal(items.getCell('H5').isMerged, true)
   assert.equal(items.getCell('I5').isMerged, false)
 })
+
+test('wallet subscriptions separate wallet debits from bank payments and prepaid credit', async () => {
+  const [summary, items] = await readReport([
+    {
+      id: 'wallet-order',
+      source: 'wallet',
+      plan: 'base',
+      action: 'renew',
+      previousPlan: 'base',
+      months: 1,
+      amount: 1990000,
+      creditUsed: 500000,
+      refId: null,
+      createdAt: created,
+      startsAt: salon.expiresAt,
+      expiresAt: '2025-05-20T21:04:56.007Z',
+      cancelledAt: null,
+    },
+  ])
+  assert.equal(summary.getCell('C15').value, 0)
+  assert.equal(summary.getCell('G15').value, 1490000)
+  assert.equal(summary.getCell('G15').type, ExcelJS.ValueType.Number)
+  assert.equal(items.getCell('G5').value, 500000)
+  assert.equal(items.getCell('H5').value, 1490000)
+  assert.equal(items.getCell('J5').value, 'کیف پول سالن')
+  assert.equal(items.getCell('K5').value, null)
+})

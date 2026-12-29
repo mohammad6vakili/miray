@@ -217,8 +217,24 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await tenant.send(staff, 'PATCH', { version: member.version, role: 'manager' }, 403)
       await tenant.send(staff, 'PATCH', { version: member.version, hours }, 403)
       await tenant.send(a.staff + '/export', 'GET', undefined, 403)
-      for (const route of ['/settings', '/payments', '/payments/export', '/sms/balance']) {
+      for (const route of [
+        '/settings',
+        '/payments',
+        '/payments/export',
+        '/sms/balance',
+        '/wallet',
+        '/wallet/balance',
+      ]) {
         await tenant.send(a.path + route, 'GET', undefined, 404)
+      }
+      for (const route of [
+        '/wallet/withdrawals',
+        '/wallet/accounts',
+        '/wallet/links',
+        '/sms/checkout',
+        '/sms/top-up',
+      ]) {
+        await tenant.send(a.path + route, 'POST', {}, 404)
       }
       await tenant.send(a.path + '/subscription/quote', 'POST', { plan: 'base', months: 1 }, 404)
       await tenant.send(a.path, 'PATCH', { name: 'Blocked' }, 404)

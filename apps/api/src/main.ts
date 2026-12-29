@@ -8,6 +8,7 @@ import {
   HttpException,
   Module,
 } from '@nestjs/common'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import type { Request, Response } from 'express'
@@ -20,6 +21,8 @@ import { SalonSettingsController } from './settings.js'
 import { SmsService } from './sms.js'
 import { StaffController } from './staff.js'
 import { Subscriptions } from './subscriptions.js'
+import { SalonWalletController, AdminWalletController } from './wallet.js'
+import { CustomerPaymentsController, SmsPaymentsController } from './checkout.js'
 import { phone } from './validation.js'
 
 @Module({
@@ -28,6 +31,10 @@ import { phone } from './validation.js'
     SalonsController,
     SalonSettingsController,
     StaffController,
+    SalonWalletController,
+    AdminWalletController,
+    CustomerPaymentsController,
+    SmsPaymentsController,
     PublicController,
     AdminController,
   ],
@@ -72,7 +79,17 @@ class RequestGuard implements CanActivate {
 }
 
 async function start() {
-  const app = await NestFactory.create(MirayApi)
+  const app = await NestFactory.create<NestExpressApplication>(MirayApi)
+  // Keep large JSON bodies limited to private withdrawal documents.
+  const upload = /^\/api\/admin\/wallet\/withdrawals\/[0-9a-f-]{36}$/i
+  app.useBodyParser('json', {
+    limit: '3mb',
+    type: (req) =>
+      req.method === 'PATCH' &&
+      upload.test(req.url || '') &&
+      req.headers['content-type']?.startsWith('application/json'),
+  })
+  app.useBodyParser('json', { limit: '100kb' })
   app.setGlobalPrefix('api')
   app.use(cookieParser())
   app.useGlobalGuards(new RequestGuard())

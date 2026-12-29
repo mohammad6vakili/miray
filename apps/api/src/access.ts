@@ -28,6 +28,17 @@ export const sessionHash = (req: Request) => hash(req.cookies[sessionCookie] || 
 export const hostOf = (req: Request) =>
   (req.get('x-miray-host') || req.get('host') || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
 
+// Customer links always use Miray's main host, including links made from a custom domain.
+export function paymentOrigin(req: Request, central = false) {
+  const host = hostOf(req)
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(host) || host.endsWith('.localhost')
+  if (local) {
+    const port = (req.get('x-miray-host') || req.get('host'))?.match(/:(\d+)$/)?.[1] || '3000'
+    return 'http://' + (central && host.endsWith('.localhost') ? 'localhost' : host) + ':' + port
+  }
+  return 'https://' + (central ? process.env.MIRAY_ROOT_DOMAIN || 'getmiray.ir' : host)
+}
+
 export function asUser(record: Omit<User, 'isAdmin'>): User {
   return { ...record, isAdmin: record.phone === process.env.MIRAY_ADMIN_PHONE }
 }

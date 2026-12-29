@@ -17,6 +17,7 @@ import {
   Store,
   Users,
   PhoneCall,
+  Wallet,
   WalletCards,
 } from 'lucide-react'
 import { api, ApiError, onSessionChange, type Session, type AdminData } from '@/lib/api'
@@ -27,6 +28,7 @@ import { PanelLoading } from '@/components/PanelLoading'
 import { date, number, Alert, Dialog } from './ui'
 import { Records, Overview, type RecordView, type Detail } from './Records'
 import { Actions } from './Actions'
+import { WalletPanel } from './WalletPanel'
 import styles from './admin.module.css'
 
 const views = [
@@ -34,11 +36,12 @@ const views = [
   { key: 'salons', label: 'سالن‌ها', Icon: Store },
   { key: 'users', label: 'کاربران', Icon: Users },
   { key: 'payments', label: 'تراکنش‌ها', Icon: WalletCards },
+  { key: 'wallet', label: 'کیف پول سالن‌ها', Icon: Wallet },
   { key: 'consultations', label: 'درخواست‌های مشاوره', Icon: PhoneCall },
   { key: 'domains', label: 'دامنه‌ها', Icon: Globe },
   { key: 'tickets', label: 'پیام‌های سایت', Icon: MessagesSquare },
 ] as const
-type View = RecordView | 'home'
+type View = RecordView | 'home' | 'wallet'
 
 export function Admin() {
   return (
@@ -188,6 +191,7 @@ function AdminPanel() {
     )
 
   const pending: Partial<Record<View, number>> = {
+    wallet: data.walletPending,
     tickets: data.tickets.filter((t) => !t.reply).length,
     domains: data.salons.filter((s) => s.domainStatus === 'pending').length,
     consultations: data.demos.filter((d) => !d.done).length,
@@ -265,6 +269,16 @@ function AdminPanel() {
         )}
         {page.key === 'home' ? (
           <Overview data={data} open={setDetail} />
+        ) : page.key === 'wallet' ? (
+          <WalletPanel
+            key={params.toString()}
+            data={data}
+            salonId={params.get('salon')}
+            pendingOnly={params.get('filter') === 'pending'}
+            update={update}
+            busy={busy || saving}
+            refresh={refresh}
+          />
         ) : (
           <Records
             key={params.toString()}

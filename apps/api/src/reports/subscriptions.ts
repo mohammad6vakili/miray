@@ -10,12 +10,13 @@ const actions = {
 }
 const methods = {
   zarinpal_sandbox: 'زرین‌پال',
+  wallet: 'کیف پول سالن',
   credit: 'اعتبار اشتراک',
   admin: 'هدیهٔ میرای',
   test: 'بدون برداشت بانکی',
 }
 const planName = (plan: Plan | null) => plans.find((p) => p.id === plan)?.name ?? null
-const gateway = (p: Payment) => (p.refId ? p.amount - p.creditUsed : 0)
+const paid = (p: Payment) => (p.refId || p.source === 'wallet' ? p.amount - p.creditUsed : 0)
 const returned = (p: Payment) => (p.cancelledAt ? p.amount : 0)
 
 function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
@@ -53,7 +54,7 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
     'لغوشده',
     'ارزش کل',
     'اعتبار مصرفی',
-    'پرداخت درگاه',
+    'مبلغ پرداختی',
     'برگشت به اعتبار',
     'ارزش نهایی',
   ])
@@ -67,7 +68,7 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
       entries.filter((p) => p.cancelledAt).length,
       gross,
       sum((p) => p.creditUsed),
-      sum(gateway),
+      sum(paid),
       refunds,
       gross - refunds,
     ]
@@ -91,9 +92,24 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
   totals(last, 'جمع کل', payments, true)
   sheet.getRow(last).height = 32
   sheet.getRow(last + 1).height = 12
+  const channels = [
+    { label: 'پرداخت با زرین‌پال', source: 'zarinpal_sandbox' },
+    { label: 'پرداخت با کیف پول', source: 'wallet' },
+  ]
+  channels.forEach(({ label, source }, i) => {
+    const col = i * 4 + 1
+    const total = payments.filter((p) => p.source === source).reduce((sum, p) => sum + paid(p), 0)
+    band(sheet, last + 2, col, col + 1, label, { fill: colors.light, color: colors.muted })
+    band(sheet, last + 2, col + 2, col + 3, total, {
+      fill: colors.light,
+      color: colors.brand,
+      bold: true,
+      format: numberFormat,
+    })
+  })
   const notes = [
     'ارزش نهایی برابر است با ارزش کل اشتراک‌ها پس از کسر دوره‌های لغوشده.',
-    'پرداخت درگاه فقط مبالغ تأییدشدهٔ زرین‌پال را نشان می‌دهد. مبالغ لغوشده به اعتبار سالن برمی‌گردند.',
+    'مبلغ پرداختی شامل پرداخت‌های زرین‌پال و کیف پول است. مبالغ لغوشده به اعتبار اشتراک برمی‌گردند.',
     'برای دیدن زمان هر تراکنش و کد پیگیری، برگهٔ «تراکنش‌ها» را باز کنید.',
   ]
   if (salon.scheduled)
@@ -101,7 +117,7 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
       'پلن ' + planName(salon.scheduled.plan) + ' از ' + jalali(salon.scheduled.startsAt) + ' فعال می‌شود.',
     )
   notes.forEach((note, i) =>
-    band(sheet, last + 2 + i, 1, 8, note, {
+    band(sheet, last + 3 + i, 1, 8, note, {
       right: true,
       size: 10,
       color: colors.muted,
@@ -133,7 +149,7 @@ export async function subscriptionReport(salon: Salon, payments: Payment[], at: 
     },
     { label: 'ارزش اشتراک', width: 20, value: (p) => p.amount, format: numberFormat },
     { label: 'اعتبار مصرفی', width: 20, value: (p) => p.creditUsed, format: numberFormat },
-    { label: 'پرداخت درگاه', width: 20, value: gateway, format: numberFormat },
+    { label: 'مبلغ پرداختی', width: 20, value: paid, format: numberFormat },
     { label: 'برگشت به اعتبار', width: 22, value: returned, format: numberFormat },
     { label: 'روش ثبت', width: 23, value: (p) => methods[p.source] },
     { label: 'کد پیگیری', width: 27, value: (p) => p.refId, format: '@' },

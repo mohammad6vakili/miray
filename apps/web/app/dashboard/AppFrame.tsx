@@ -22,6 +22,7 @@ import {
   Shield,
   Store,
   UsersRound,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -46,6 +47,7 @@ const subscription = {
   title: 'اشتراک و تمدید',
   short: 'اشتراک',
 }
+const wallet = { href: '/dashboard/wallet', Icon: Wallet, title: 'کیف پول' }
 const sms = { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' }
 const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' }
 const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری', short: 'حساب' }
@@ -147,7 +149,7 @@ function Navigation({ more }: { more: () => void }) {
             <SidebarGroup
               id="salon"
               title="مدیریت سالن"
-              links={[settings, staff, subscription, sms, domain]}
+              links={[settings, staff, wallet, subscription, sms, domain]}
             />
           )}
           <SidebarGroup id="account" title="حساب من" links={canCreate ? [account, addSalon] : [account]} />
@@ -296,7 +298,7 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
       <div className={f.options}>
         {salon &&
           !salon.staff &&
-          [settings, domain].map(({ href, Icon, title }) => (
+          [wallet, settings, domain].map(({ href, Icon, title }) => (
             <Link key={href} href={href} onClick={close}>
               <Icon size={19} />
               {title}

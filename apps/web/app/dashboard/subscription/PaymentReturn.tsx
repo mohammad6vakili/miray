@@ -4,7 +4,14 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { CircleAlert, CircleMinus, LoaderCircle, RefreshCw } from 'lucide-react'
-import { api, ApiError, persianDigits, type SubscriptionPaid, type SubscriptionVerification } from '@/lib/api'
+import {
+  api,
+  ApiError,
+  persianDigits,
+  type SmsVerification,
+  type SubscriptionPaid,
+  type SubscriptionVerification,
+} from '@/lib/api'
 import { Dialog, handleFailure } from '../shared'
 import s from '../dashboard.module.css'
 import b from './Subscription.module.css'
@@ -30,13 +37,13 @@ const messages = {
   ],
 }
 
-export function PaymentReturn({
-  salonId,
-  success,
-}: {
-  salonId: string
-  success: (payment: SubscriptionPaid) => void
-}) {
+type ReturnProps = { salonId: string } & (
+  | { kind?: 'subscription'; success: (payment: SubscriptionPaid) => void }
+  | { kind: 'sms'; success: () => void }
+)
+
+export function PaymentReturn(props: ReturnProps) {
+  const { salonId, kind = 'subscription' } = props
   const query = useSearchParams()
   const checkoutId = query.get('checkoutId')
   const ownerSalon = query.get('salonId')
@@ -46,9 +53,17 @@ export function PaymentReturn({
   const [refId, setRefId] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [minimized, setMinimized] = useState(false)
-  const confirmed = useEffectEvent(success)
+  const confirmed = useEffectEvent((result: SubscriptionPaid | SmsVerification) => {
+    if (props.kind === 'sms') props.success()
+    else if ('receipt' in result) props.success(result)
+    else setState('invalid')
+  })
   const busy = state === 'checking'
-  const [title, description] = messages[state]
+  const [title, text] = messages[state]
+  const description =
+    kind === 'sms' && (state === 'cancelled' || state === 'failed')
+      ? 'موجودی پیامک سالن تغییری نکرد. هر زمان خواستید می‌توانید دوباره پنل را شارژ کنید.'
+      : text
 
   useEffect(() => {
     if (!checkoutId || ownerSalon !== salonId || !authority || (status !== 'OK' && status !== 'NOK')) {
@@ -56,8 +71,8 @@ export function PaymentReturn({
       return
     }
     const controller = new AbortController()
-    api<SubscriptionVerification>(
-      '/salons/' + salonId + '/subscription/verify',
+    api<SubscriptionVerification | SmsVerification>(
+      '/salons/' + salonId + '/' + kind + '/verify',
       'POST',
       { checkoutId, authority, status },
       controller.signal,
@@ -74,7 +89,7 @@ export function PaymentReturn({
         setState(err instanceof ApiError && [400, 403, 404, 409].includes(err.status) ? 'invalid' : 'retry')
       })
     return () => controller.abort()
-  }, [checkoutId, salonId, ownerSalon, authority, status, attempt])
+  }, [checkoutId, salonId, ownerSalon, authority, status, attempt, kind])
 
   function retry() {
     setMinimized(false)
@@ -85,7 +100,7 @@ export function PaymentReturn({
   function close() {
     // Keep the original return URL available for retry even after dismissing the sheet.
     if (state === 'retry') return setMinimized(true)
-    if (!busy) window.history.replaceState(null, '', '/dashboard/subscription')
+    if (!busy) window.history.replaceState(null, '', '/dashboard/' + kind)
   }
   if (minimized)
     return (
@@ -127,7 +142,7 @@ export function PaymentReturn({
             </Link>
           ) : (
             <button type="button" className={s.primary + ' ' + s.grow} onClick={close}>
-              بازگشت به اشتراک
+              {kind === 'sms' ? 'بازگشت به پنل پیامک' : 'بازگشت به اشتراک'}
             </button>
           )}
         </div>

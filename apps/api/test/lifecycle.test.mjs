@@ -102,18 +102,38 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal((await a.send(sms)).total, 0)
   const topUp = { quantity: 40, unitPrice: 300, amount: 1, requestId: randomUUID() }
   await b.send(sms, 'GET', undefined, 404)
-  await b.send(sms + '/top-up', 'POST', topUp, 404)
+  const walletTopUp = { ...topUp, method: 'wallet' }
+  await b.send(sms + '/top-up', 'POST', walletTopUp, 404)
+  await b.send(sms + '/checkout', 'POST', topUp, 404)
   await tenant.send('/salons/' + other.id + '/sms', 'GET', undefined, 404)
-  const [charged, replayed] = await Promise.all([
-    a.send(sms + '/top-up', 'POST', topUp),
-    tenant.send(sms + '/top-up', 'POST', topUp),
+  await a.send(sms + '/top-up', 'POST', topUp, 400)
+  await a.send(sms + '/top-up', 'POST', { ...topUp, method: 'test' }, 400)
+  const [order, replayed] = await Promise.all([
+    a.send(sms + '/checkout', 'POST', topUp),
+    tenant.send(sms + '/checkout', 'POST', topUp),
   ])
-  assert.deepEqual(charged, replayed)
+  assert.deepEqual(order, replayed)
+  await tenant.send(sms + '/top-up', 'POST', walletTopUp, 409)
+  const smsReturn = callback(order)
+  await b.send(sms + '/verify', 'POST', smsReturn, 404)
+  await a.send(sms + '/verify', 'POST', { ...smsReturn, authority: 'S' + '9'.repeat(35) }, 409)
+  assert.equal((await a.send(sms)).paid, 0)
+  const [settled, repeated] = await Promise.all([
+    a.send(sms + '/verify', 'POST', smsReturn),
+    tenant.send(sms + '/verify', 'POST', smsReturn),
+  ])
+  assert.equal(settled.status, 'paid')
+  assert.deepEqual(settled, repeated)
+  assert.equal((await a.send(sms + '/checkout', 'POST', topUp)).status, 'paid')
+  await tenant.send(sms + '/checkout', 'POST', { ...topUp, quantity: 41 }, 409)
+  await tenant.send(sms + '/top-up', 'POST', walletTopUp, 409)
+  const charged = await a.send(sms)
   assert.equal(charged.paid, 40)
   assert.equal(charged.payments.length, 1)
   assert.equal(charged.payments[0].amount, 12_000)
+  assert.equal(charged.payments[0].source, 'zarinpal_sandbox')
+  assert.match(charged.payments[0].refId, /^\d+$/)
   assert.deepEqual(await a.send(path + '/payments'), [])
-  await tenant.send(sms + '/top-up', 'POST', { ...topUp, quantity: 41 }, 409)
   await a.send(sms + '/send', 'POST', {}, 404)
   const quote = await a.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 })
   const purchase = { plan: 'pro', months: 1, requestId: randomUUID(), quoteId: quote.id }
@@ -197,7 +217,9 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await admin.send(path, 'PATCH', { name: 'تغییر از پنل مالک' }, 403)
   await admin.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 }, 403)
   await admin.send(verify, 'POST', returned, 403)
-  await admin.send(sms + '/top-up', 'POST', topUp, 403)
+  await admin.send(sms + '/top-up', 'POST', walletTopUp, 403)
+  await admin.send(sms + '/checkout', 'POST', topUp, 403)
+  await admin.send(sms + '/verify', 'POST', smsReturn, 403)
   await admin.send('/me', 'PATCH', { name: 'مدیر میرای' })
   assert.equal((await admin.send('/me')).user.name, 'مدیر میرای')
   assert.deepEqual(await c.send(availability + 'admin-salon'), { status: 'available' })

@@ -19,11 +19,12 @@ import { hash } from './access.js'
 import type { BillingState } from './billing.js'
 import { Database, type Query } from './database.js'
 import { production } from './env.js'
+import { spendWallet } from './wallet-ledger.js'
 import { lockedSalon } from './subscriptions.js'
 import { field, id, phone, type Fields } from './validation.js'
 
 export const smsPaymentsQuery = `SELECT id, salon_id AS "salonId", quantity, unit_price AS "unitPrice",
-  amount::float8 AS amount, created_at AS "createdAt" FROM sms_payments`
+  amount::float8 AS amount, source, gateway_ref AS "refId", created_at AS "createdAt" FROM sms_payments`
 
 type Scope = { salonId: string; ownerId: string }
 type Status = 'pending' | 'sent' | 'rejected'
@@ -81,7 +82,8 @@ async function balance(q: Query, salon: BillingState, history: boolean): Promise
     total: free + paid,
     allowance,
     resetAt: allowance ? reset.toISOString() : null,
-    available: !production && !salon.suspended,
+    available: !salon.suspended,
+    gatewayAvailable: !production && !salon.suspended,
     payments: history
       ? await q<SmsPayment>(smsPaymentsQuery + ' WHERE salon_id=$1 ORDER BY created_at DESC', [salon.id])
       : [],
@@ -108,7 +110,8 @@ export class SmsService {
   }
 
   async topUp(scope: Scope, data: Fields) {
-    if (production) throw new ServiceUnavailableException('درگاه پرداخت هنوز فعال نیست.')
+    // Gateway purchases are handled exclusively by /sms/checkout and /sms/verify.
+    if (data.method !== 'wallet') throw new BadRequestException('برای شارژ پیامک، روش پرداخت را انتخاب کنید.')
     const requestId = id(field(data.requestId, 'شناسهٔ درخواست', 36, 36))
     const quantity = data.quantity
     if (!isSmsQuantity(quantity)) throw new BadRequestException('تعداد پیامک معتبر نیست.')
@@ -120,18 +123,29 @@ export class SmsService {
         requestId,
       ])
       if (existing) {
-        if (existing.quantity !== quantity || existing.unitPrice !== data.unitPrice) throw conflict()
+        if (
+          existing.source !== 'wallet' ||
+          existing.quantity !== quantity ||
+          existing.unitPrice !== data.unitPrice
+        )
+          throw conflict()
         return balance(q, salon, true)
       }
       ensureEnabled(salon)
       if (data.unitPrice !== smsUnitPrice)
         throw new ConflictException('قیمت پیامک تغییر کرده است. مبلغ را دوباره بررسی کنید.')
+      const [order] = await q('SELECT 1 FROM sms_checkouts WHERE salon_id=$1 AND request_id=$2', [
+        salonId,
+        requestId,
+      ])
+      if (order) throw conflict()
       // The receipt amount is computed by the database from the server rate, in tomans.
-      await q(
+      const [receipt] = await q<{ id: string; amount: number }>(
         `INSERT INTO sms_payments(salon_id,actor_id,request_id,quantity,unit_price,source)
-               VALUES ($1,$2,$3,$4,$5,'test')`,
+               VALUES ($1,$2,$3,$4,$5,'wallet') RETURNING id,amount::float8 AS amount`,
         [salonId, ownerId, requestId, quantity, smsUnitPrice],
       )
+      await spendWallet(q, salonId, 'sms', receipt.amount, receipt.id)
       await q('UPDATE salons SET sms_paid=sms_paid+$2 WHERE id=$1', [salonId, quantity])
       return balance(q, salon, true)
     }, scope)

@@ -340,6 +340,69 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   })
 
   await t.test(
+    'wallet settles each plan change once and uses full subscription credit before the debit',
+    async () => {
+      const [{ id: ownerId }] = await q("INSERT INTO users(phone) VALUES ('09125555555') RETURNING id")
+      const [{ id }] = await q(
+        "INSERT INTO salons(owner_id,name,slug,billing_credit) VALUES ($1,'Wallet','wallet',1989980) RETURNING id",
+        [ownerId],
+      )
+      const owner = db.scoped({ ownerId, salonId: id })
+      const quote = (plan, months) => service.quote(id, ownerId, { plan, months })
+      const pay = (draft, method = 'wallet') =>
+        service.checkout(id, ownerId, { ...purchase(draft), method, walletDue: 1 }, origin)
+      const initial = await quote('base', 1)
+      assert.deepEqual([initial.due, initial.walletDue], [100, 20])
+      await assert.rejects(pay(initial, 'cash'), status(400))
+      await assert.rejects(pay(initial), status(409))
+      assert.deepEqual(await owner('SELECT id FROM payments'), [])
+      await owner(
+        `INSERT INTO wallet_entries(salon_id,kind,reference_id,amount,description,ref_id)
+       VALUES($1,'customer',gen_random_uuid(),12000000,'payment','1000000001')`,
+        [id],
+      )
+      const before = orders.size
+      const [first, repeated] = await Promise.all([pay(initial), pay(initial)])
+      assert.equal(first.status, 'paid')
+      assert.deepEqual(first.receipt, repeated.receipt)
+      assert.equal(first.receipt.paid, 20)
+      assert.equal(first.receipt.creditUsed, 1989980)
+      assert.equal(first.salon.credit, 0)
+      assert.equal(first.receipt.source, 'wallet')
+      assert.equal(first.receipt.refId, null)
+      assert.deepEqual((await pay(initial)).receipt, first.receipt)
+      await assert.rejects(pay(initial, 'gateway'), status(409))
+      const renewal = await pay(await quote('base', 1))
+      assert.equal(renewal.receipt.action, 'renew')
+      const upgrade = await pay(await quote('pro', 0))
+      assert.equal(upgrade.receipt.action, 'upgrade')
+      assert.equal(upgrade.receipt.expiresAt, renewal.receipt.expiresAt)
+      const downgrade = await pay(await quote('base', 1))
+      assert.equal(downgrade.receipt.action, 'downgrade')
+      const cancel = () => service.cancel(id, ownerId, { paymentId: downgrade.salon.scheduled.paymentId })
+      assert.equal((await cancel()).credit, 1990000)
+      assert.equal((await cancel()).credit, 1990000)
+      assert.equal(orders.size, before)
+      const pending = await quote('pro', 1)
+      const redirect = await pay(pending, 'gateway')
+      assert.equal(redirect.status, 'redirect')
+      await assert.rejects(pay(pending), status(409))
+      const debits = await owner(
+        `SELECT p.action, e.amount::float8 AS amount FROM payments p
+       JOIN wallet_entries e ON e.reference_id=p.id AND e.salon_id=p.salon_id
+       WHERE p.source='wallet' AND e.kind='subscription' ORDER BY p.created_at`,
+      )
+      assert.deepEqual(
+        debits,
+        [first, renewal, upgrade, downgrade].map(({ receipt }) => ({
+          action: receipt.action,
+          amount: receipt.paid,
+        })),
+      )
+    },
+  )
+
+  await t.test(
     'natural expiry during payment preserves a full purchased term but never a stale upgrade',
     async () => {
       for (const [index, plan] of ['pro', 'base', 'infinite'].entries()) {

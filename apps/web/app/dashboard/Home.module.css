@@ -117,6 +117,31 @@
   color: #9c0041;
   background: #faecf2;
 }
+.card.wallet {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px clamp(22px, 4cqw, 52px);
+  padding-block: 14px;
+}
+.wallet h2 span {
+  color: #985615;
+  background: #fff4e4;
+}
+.funds {
+  display: flex;
+  gap: 8px clamp(16px, 4cqw, 52px);
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.funds strong {
+  font-size: 17px;
+  color: var(--ink);
+}
+.wallet a {
+  justify-self: end;
+}
 .sms h2 span {
   color: #33645e;
   background: #e6f6f0;
@@ -260,6 +285,25 @@
   }
   .banner p {
     font-size: 14px;
+  }
+}
+@container (max-width: 680px) {
+  .card.wallet {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .wallet a {
+    grid-area: 1 / 2;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .funds {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .wallet h2 {
+    font-size: 14px;
+    gap: 7px;
   }
 }
 @container (max-width: 560px) {

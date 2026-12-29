@@ -77,6 +77,11 @@ export class AdminController {
         const owners = new Map(users.map((user) => [user.id, user]))
         return {
           users,
+          walletPending: (
+            await query<{ count: number }>(
+              "SELECT count(*)::int AS count FROM wallet_withdrawals WHERE status IN ('requested','approved')",
+            )
+          )[0].count,
           salons: salons.map(({ ownerId, ...salon }) => ({ ...salon, owner: owners.get(ownerId)! })),
           payments: await query(paymentsQuery + ' ORDER BY created_at DESC'),
           // Verified receipts that did not grant access must stay separate from posted sales.

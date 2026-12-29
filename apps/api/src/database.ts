@@ -14,6 +14,7 @@ type Scope =
   | { slug: string }
   | { domain: string; domainPlans: string }
   | { contact: true }
+  | { paymentLinkId: string }
 
 const apiDir = join(root, 'apps/api')
 
@@ -62,6 +63,15 @@ export class Database implements OnModuleInit, OnModuleDestroy {
         await exec(
           'GRANT SELECT, INSERT, UPDATE (state,ref_id,updated_at) ON subscription_checkouts TO miray_app',
         )
+        await exec('GRANT SELECT, INSERT ON wallet_entries TO miray_app')
+        await exec('GRANT SELECT, INSERT, UPDATE (removed_at) ON bank_accounts TO miray_app')
+        await exec(
+          'GRANT SELECT, INSERT, UPDATE (status, approved_at, approved_by, resolved_by, reason, file_name, attachment, updated_at) ON wallet_withdrawals TO miray_app',
+        )
+        await exec('GRANT SELECT, INSERT, UPDATE (ref_id) ON payment_links TO miray_app')
+        await exec(
+          'GRANT SELECT, INSERT, UPDATE (state,ref_id) ON customer_checkouts, sms_checkouts TO miray_app',
+        )
         await exec('GRANT SELECT, INSERT, UPDATE ON staff TO miray_app')
         await exec('GRANT SELECT, INSERT, DELETE ON staff_branches TO miray_app')
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
@@ -77,8 +87,13 @@ export class Database implements OnModuleInit, OnModuleDestroy {
 
   query = this.scoped()
 
-  transaction<T>(work: (query: Query) => Promise<T>, scope?: Scope): Promise<T> {
+  transaction<T>(
+    work: (query: Query) => Promise<T>,
+    scope?: Scope,
+    isolation?: 'repeatable read',
+  ): Promise<T> {
     return this.run(async (query, exec) => {
+      if (isolation === 'repeatable read') await exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
       if (this.local) await exec('SET LOCAL ROLE miray_app')
       await query("SELECT set_config('miray.scope',$1,true)", [
         JSON.stringify({ ...scope, adminPhone: process.env.MIRAY_ADMIN_PHONE }),

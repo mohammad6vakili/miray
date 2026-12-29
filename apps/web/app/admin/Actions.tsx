@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Undo2 } from 'lucide-react'
@@ -17,6 +18,7 @@ import { FieldError, Select, validation } from '@/components/Controls'
 import {
   domains,
   mobile,
+  paymentSource,
   paymentTerm,
   paymentType,
   planName,
@@ -218,6 +220,16 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ['پایان دوره', salon.expiresAt && dateTime(salon.expiresAt)],
             ['امکانات فعال پلن', rights.map((f) => f.title).join('، ')],
             ['اعتبار اشتراک', number(salon.credit) + ' تومان'],
+            [
+              'کیف پول',
+              <Link
+                key="wallet"
+                className={styles.link}
+                href={{ pathname: '/admin', query: { tab: 'wallet', salon: id } }}
+              >
+                مشاهده گردش حساب <ChevronLeft size={15} />
+              </Link>,
+            ],
           ]}
         />
         {scheduled && (
@@ -358,7 +370,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       return show(
         paymentType(p),
         <>
-          <p className={styles.hint}>این شارژ جدا از اشتراک سالن ثبت شده و برداشت بانکی نداشته است.</p>
+          <p className={styles.hint}>این شارژ جدا از اشتراک سالن ثبت شده است.</p>
           <Details
             rows={[
               ['سالن', showSalon(p.salonId)],
@@ -366,6 +378,8 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               ['تعداد پیامک', number(p.quantity)],
               ['قیمت هر پیامک', number(p.unitPrice) + ' تومان'],
               ['مبلغ کل', number(p.amount) + ' تومان'],
+              ['روش پرداخت', paymentSource(p)],
+              ...(p.refId ? [['کد پیگیری', persianDigits(p.refId)] as [string, string]] : []),
               [
                 'شناسه',
                 <bdi key="id" dir="ltr">
@@ -393,11 +407,9 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       if (p.expiresAt) rows.push(['پایان دوره', dateTime(p.expiresAt)])
       rows.push([p.action === 'upgrade' ? 'مابه‌التفاوت ارتقا' : 'ارزش اشتراک', number(p.amount) + ' تومان'])
       if (p.creditUsed) rows.push(['از اعتبار اشتراک', number(p.creditUsed) + ' تومان'])
-      if (p.refId)
-        rows.push(
-          ['پرداخت با زرین‌پال', number(p.amount - p.creditUsed) + ' تومان'],
-          ['شماره پیگیری', persianDigits(p.refId)],
-        )
+      if (p.source === 'wallet' || p.source === 'zarinpal_sandbox')
+        rows.push(['پرداخت با ' + paymentSource(p), number(p.amount - p.creditUsed) + ' تومان'])
+      if (p.refId) rows.push(['شماره پیگیری', persianDigits(p.refId)])
       if (p.cancelledAt) {
         rows.push(['زمان لغو', dateTime(p.cancelledAt)], ['بازگشت به اعتبار', number(p.amount) + ' تومان'])
       }
@@ -415,11 +427,13 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               ? 'تغییر پلن قبل از شروع لغو شد. ارزش کامل دوره به اعتبار همین سالن برگشت.'
               : p.source === 'admin'
                 ? 'مدیر میرای این اشتراک را بدون دریافت وجه ثبت کرده است.'
-                : p.refId
-                  ? 'زرین‌پال پرداخت این اشتراک را تأیید کرده است.'
-                  : p.source === 'credit' && p.creditUsed
-                    ? 'هزینهٔ این دوره از اعتبار اشتراک سالن پرداخت شده است.'
-                    : 'برای این تراکنش وجهی از حساب بانکی برداشت نشده است.'}
+                : p.source === 'wallet'
+                  ? 'هزینهٔ این اشتراک از کیف پول سالن پرداخت شده است.'
+                  : p.source === 'zarinpal_sandbox'
+                    ? 'زرین‌پال پرداخت این اشتراک را تأیید کرده است.'
+                    : p.source === 'credit' && p.creditUsed
+                      ? 'هزینهٔ این دوره از اعتبار اشتراک سالن پرداخت شده است.'
+                      : 'برای این تراکنش وجهی از حساب بانکی برداشت نشده است.'}
           </p>
           <Details rows={rows} />
         </>,

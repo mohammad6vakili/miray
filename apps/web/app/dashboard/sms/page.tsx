@@ -1,9 +1,9 @@
 'use client'
 
-import Link from 'next/link'
-import { useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, Clock3, MessageSquareText, Plus, ReceiptText, Send, Wallet } from 'lucide-react'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ChevronDown, Clock3, Plus, ReceiptText, Send, Wallet } from 'lucide-react'
+import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import { FieldError } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
 import {
@@ -11,14 +11,19 @@ import {
   ApiError,
   englishDigits,
   isSmsQuantity,
+  persianDigits,
   smsMaxQuantity,
   smsTotal,
   smsUnitPrice,
   type Salon,
   type SmsAccount,
+  type SmsCheckout,
   type SmsPayment,
 } from '@/lib/api'
-import { date, dateTime, fa, handleFailure, Loading, Notice, PageTitle, useDashboard } from '../shared'
+import { date, dateTime, Dialog, fa, handleFailure, Loading, PageTitle, useDashboard } from '../shared'
+import { PaymentReturn } from '../subscription/PaymentReturn'
+import { SuccessMark } from '../subscription/PaymentSuccess'
+import success from '../subscription/PaymentSuccess.module.css'
 import { useSmsBalance } from './Balance'
 import s from '../dashboard.module.css'
 import receipt from '../subscription/Subscription.module.css'
@@ -97,22 +102,40 @@ function readQuantity(input: string) {
   return isSmsQuantity(count) ? count : 0
 }
 
-function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
-  const { purchased } = useSmsBalance()
+function TopUp({
+  salon,
+  account,
+  paid,
+}: {
+  salon: Salon
+  account: SmsAccount
+  paid: (message: string) => void
+}) {
+  const { purchased, reload } = useSmsBalance()
   const [input, setInput] = useState(String(presets[0]))
   const [review, setReview] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [success, setSuccess] = useState('')
+  const submitting = useRef(false)
   const quantityInput = useRef<HTMLInputElement>(null)
   const request = useRef<{ quantity: number; requestId: string }>(null)
   const quantity = readQuantity(input)
   const amount = quantity ? money(smsTotal(quantity)) : '—'
-  const disabled = salon.suspended || !available
+  const disabled = salon.suspended || !account.available
+  const payment = usePaymentMethod(
+    review ? salon.id : undefined,
+    quantity ? smsTotal(quantity) : 0,
+    account.gatewayAvailable,
+  )
 
-  function select(next: string) {
-    setInput(next)
-    setSuccess('')
-  }
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      submitting.current = false
+      setBusy(false)
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -121,35 +144,43 @@ function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
       quantityInput.current?.focus()
       return
     }
-    setSuccess('')
     setReview(true)
   }
 
   async function charge() {
-    if (!quantity || busy || disabled) return
+    if (!quantity || busy || disabled || submitting.current || !payment.ready) return
+    submitting.current = true
     setBusy(true)
     try {
       // Keep the same key if the connection drops after the server records a top-up.
       if (request.current?.quantity !== quantity) {
         request.current = { quantity, requestId: crypto.randomUUID() }
       }
-      const next = await api<SmsAccount>('/salons/' + salon.id + '/sms/top-up', 'POST', {
-        ...request.current,
-        unitPrice: smsUnitPrice,
-      })
-      purchased(next)
+      const path = '/salons/' + salon.id + '/sms'
+      const data = { ...request.current, unitPrice: smsUnitPrice }
+      if (payment.method === 'wallet') {
+        purchased(await api<SmsAccount>(path + '/top-up', 'POST', { ...data, method: 'wallet' }))
+      } else {
+        const next = await api<SmsCheckout>(path + '/checkout', 'POST', data)
+        if (next.status === 'redirect') {
+          window.location.assign(next.url)
+          return
+        }
+        await reload()
+      }
       request.current = null
-      setSuccess(fa(quantity) + ' پیامک به موجودی سالن اضافه شد.')
       setReview(false)
+      paid(fa(quantity) + ' پیامک به موجودی سالن اضافه شد.')
     } catch (err) {
       handleFailure(err)
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setReview(false)
         request.current = null
+        if (err.status === 409) void reload()
       }
-    } finally {
-      setBusy(false)
     }
+    submitting.current = false
+    setBusy(false)
   }
 
   return (
@@ -174,7 +205,7 @@ function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
             name="quantity"
             value={input}
             placeholder="مثلاً ۳۰۰"
-            onChange={(event) => select(event.currentTarget.value)}
+            onChange={(event) => setInput(event.currentTarget.value)}
             aria-invalid={!quantity}
             aria-describedby={!quantity ? 'sms-error' : undefined}
             disabled={busy || salon.suspended}
@@ -194,7 +225,7 @@ function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
               className={s.secondary}
               aria-pressed={quantity === n}
               disabled={busy || salon.suspended}
-              onClick={() => select(String(n))}
+              onClick={() => setInput(String(n))}
             >
               {fa(n)}
             </button>
@@ -204,45 +235,48 @@ function TopUp({ salon, available }: { salon: Salon; available: boolean }) {
           <span>مبلغ پرداخت</span>
           <strong aria-live="polite">{amount}</strong>
         </div>
-        {salon.suspended ? (
+        {disabled ? (
           <p>شارژ پیامک برای این سالن موقتاً غیرفعال است.</p>
-        ) : !available ? (
-          <p>
-            درگاه پرداخت هنوز فعال نیست. برای شارژ با{' '}
-            <Link className={s.textAction} href="/contact">
-              تیم میرای
-            </Link>{' '}
-            تماس بگیرید.
-          </p>
         ) : (
           <button type="submit" className={s.primary} disabled={busy}>
             <Plus size={18} aria-hidden /> شارژ پیامک
           </button>
         )}
-        {success && <Notice kind="success">{success}</Notice>}
       </form>
       {review && !disabled && (
-        <ConfirmDialog
-          title="تأیید شارژ پیامک"
-          icon={MessageSquareText}
-          description={
-            <>
-              {fa(quantity)} پیامک به موجودی «{salon.name}» اضافه می‌شود. هزینهٔ این شارژ جدا از اشتراک سالن
-              است.
-            </>
-          }
-          preview={
-            <>
-              <strong>مبلغ نهایی {amount}</strong>
-              <br />
-              ثبت بدون برداشت بانکی انجام می‌شود.
-            </>
-          }
-          confirmLabel="تأیید شارژ"
-          busy={busy}
-          onCancel={() => setReview(false)}
-          onConfirm={charge}
-        />
+        <Dialog title="تأیید شارژ پیامک" busy={busy} close={() => setReview(false)}>
+          <div className={s.stack}>
+            <p className={s.subtle}>این خرید برای «{salon.name}» است و جدا از اشتراک سالن ثبت می‌شود.</p>
+            <div className={s.review}>
+              <div>
+                <span>تعداد پیامک</span>
+                <strong>{fa(quantity)}</strong>
+              </div>
+              <div>
+                <span>مبلغ نهایی</span>
+                <strong>{amount}</strong>
+              </div>
+            </div>
+            <PaymentMethods payment={payment} busy={busy} />
+            <div className={s.actions}>
+              <button
+                type="button"
+                className={s.primary + ' ' + s.grow}
+                disabled={busy || !payment.ready}
+                onClick={charge}
+              >
+                {busy
+                  ? 'در حال ثبت…'
+                  : payment.method === 'wallet'
+                    ? 'پرداخت از کیف پول'
+                    : 'پرداخت با زرین‌پال'}
+              </button>
+              <button type="button" className={s.secondary} disabled={busy} onClick={() => setReview(false)}>
+                انصراف
+              </button>
+            </div>
+          </div>
+        </Dialog>
       )}
     </section>
   )
@@ -282,6 +316,24 @@ function History({ payments }: { payments: SmsPayment[] }) {
               <dd>{money(item.unitPrice)}</dd>
             </div>
             <div>
+              <dt>روش پرداخت</dt>
+              <dd>
+                {item.source === 'wallet'
+                  ? 'کیف پول سالن'
+                  : item.source === 'zarinpal_sandbox'
+                    ? 'زرین‌پال'
+                    : item.source === 'gateway'
+                      ? 'درگاه بانکی'
+                      : 'بدون برداشت بانکی'}
+              </dd>
+            </div>
+            {item.refId && (
+              <div>
+                <dt>شماره پیگیری</dt>
+                <dd dir="ltr">{persianDigits(item.refId)}</dd>
+              </div>
+            )}
+            <div>
               <dt>شناسهٔ پرداخت</dt>
               <dd dir="ltr">{item.id}</dd>
             </div>
@@ -294,18 +346,43 @@ function History({ payments }: { payments: SmsPayment[] }) {
 
 export default function Sms() {
   const { salon } = useDashboard()
-  const { account, retry, payments } = useSmsBalance()
+  const { account, retry, payments, reload } = useSmsBalance()
+  const query = useSearchParams()
+  const [message, setMessage] = useState('')
+  const checking = query.has('checkoutId') && !message
+
+  function confirmed() {
+    window.history.replaceState(null, '', '/dashboard/sms')
+    setMessage('شارژ پنل پیامک با موفقیت ثبت شد.')
+    void reload()
+  }
+
   if (!salon) return null
   return (
     <>
       <PageTitle title="پنل پیامک" />
       <div className={s.stack}>
+        {checking && (
+          <PaymentReturn key={query.toString()} kind="sms" salonId={salon.id} success={confirmed} />
+        )}
+        {message && (
+          <Dialog title="پرداخت موفق" close={() => setMessage('')}>
+            <div className={success.summary}>
+              <SuccessMark />
+              <h3>{message}</h3>
+              <p>جزئیات پرداخت در سوابق شارژ پیامک ثبت شده است.</p>
+            </div>
+            <button type="button" className={s.primary + ' ' + s.full} onClick={() => setMessage('')}>
+              متوجه شدم
+            </button>
+          </Dialog>
+        )}
         {retry}
         {account ? (
           <>
             <div className={m.cards}>
               <Balance account={account} salon={salon} />
-              <TopUp salon={salon} available={account.available} />
+              {!checking && <TopUp key={salon.id} salon={salon} account={account} paid={setMessage} />}
             </div>
             {payments ? <History payments={payments} /> : !retry && <Loading />}
           </>

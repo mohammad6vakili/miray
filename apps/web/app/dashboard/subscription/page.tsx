@@ -43,6 +43,7 @@ import {
   type SubscriptionQuote,
 } from '@/lib/api'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import {
   date,
   dateTime,
@@ -89,13 +90,13 @@ const explanations: Record<SubscriptionAction, string> = {
     'پلن فعلی تا پایان دوره حفظ می‌شود. با لغو تغییر پیش از شروع دورهٔ بعد، مبلغ کامل به اعتبار اشتراک همین سالن برمی‌گردد.',
 }
 
-function quoteNote(quote: SubscriptionQuote, credit: number) {
-  if (quote.due > 0 && quote.due < minimumGatewayToman)
-    return 'مبلغ ارتقا کمتر از حداقل پرداخت زرین‌پال است. پس از پایان این دوره، پلن جدید را انتخاب کنید.'
-  if (!quote.available) return 'درگاه پرداخت هنوز فعال نیست. برای ثبت اشتراک با تیم میرای تماس بگیرید.'
+function quoteNote(quote: SubscriptionQuote, wallet: boolean) {
   const until = 'مبلغ تا ' + dateTime(quote.validUntil) + ' معتبر است. '
   if (!quote.due) return until + 'نیازی به پرداخت بانکی نیست.'
-  if (quote.due === minimumGatewayToman && credit > quote.creditUsed)
+  if (wallet && quote.due < minimumGatewayToman)
+    return until + 'برای مبالغ کمتر از ' + money(minimumGatewayToman) + ' فقط پرداخت از کیف پول فعال است.'
+  if (wallet) return until + 'با تأیید شما مبلغ نهایی از موجودی کیف پول سالن کم می‌شود.'
+  if (quote.due === minimumGatewayToman && quote.walletDue < quote.due)
     return (
       until +
       'حداقل پرداخت زرین‌پال ' +
@@ -185,6 +186,15 @@ function Checkout({
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const path = '/salons/' + salon.id
+  const payment = usePaymentMethod(
+    quote?.due ? salon.id : undefined,
+    quote?.walletDue ?? 0,
+    !!quote?.available,
+  )
+  const wallet = payment.method === 'wallet'
+  const due = quote ? (wallet ? quote.walletDue : quote.due) : 0
+  const creditUsed = quote ? quote.amount - due : 0
+  const ready = quote && quote.months === months && (!due || payment.ready)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -239,7 +249,7 @@ function Checkout({
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || submitting.current || issue || !quote?.available || quote.months !== months) return
+    if (busy || submitting.current || issue || !quote || !ready) return
     if (Date.parse(quote.validUntil) <= Date.now()) {
       setIssue(expired)
       return
@@ -253,6 +263,7 @@ function Checkout({
         months,
         requestId: quote.id,
         quoteId: quote.id,
+        method: payment.method,
       })
       if (next.status === 'redirect') {
         window.location.assign(next.url)
@@ -317,42 +328,35 @@ function Checkout({
                 <span>{action === 'upgrade' ? 'اختلاف قیمت' : 'ارزش دوره'}</span>
                 <strong>{money(quote.amount)}</strong>
               </div>
-              {quote.creditUsed > 0 && (
+              {creditUsed > 0 && (
                 <div>
                   <span>از اعتبار اشتراک</span>
-                  <strong>{money(quote.creditUsed)}</strong>
+                  <strong>{money(creditUsed)}</strong>
                 </div>
               )}
               <div className={b.total}>
                 <b>مبلغ نهایی</b>
-                <strong>{money(quote.due)}</strong>
+                <strong>{money(due)}</strong>
               </div>
             </div>
-            <p className={s.subtle}>{quoteNote(quote, salon.credit)}</p>
+            {due > 0 && <PaymentMethods payment={payment} busy={busy} />}
+            <p className={s.subtle}>{quoteNote(quote, wallet)}</p>
           </div>
         )}
         <div className={s.actions + ' ' + b.checkoutActions}>
-          {!issue && quote?.available === false ? (
-            <Link className={s.primary + ' ' + s.grow} href="/contact">
-              تماس با تیم میرای
-            </Link>
-          ) : !issue ? (
-            <button
-              type="submit"
-              className={s.primary + ' ' + s.grow}
-              disabled={busy || !quote?.available || quote.months !== months}
-            >
+          {!issue && (
+            <button type="submit" className={s.primary + ' ' + s.grow} disabled={busy || !ready}>
               {!quote || quote.months !== months
                 ? 'در حال محاسبه…'
-                : quote.due
-                  ? busy
-                    ? 'در حال انتقال…'
-                    : 'پرداخت با زرین‌پال'
-                  : busy
-                    ? 'در حال ثبت…'
-                    : confirmations[action]}
+                : busy
+                  ? 'در حال ثبت…'
+                  : !due
+                    ? confirmations[action]
+                    : wallet
+                      ? 'پرداخت از کیف پول'
+                      : 'پرداخت با زرین‌پال'}
             </button>
-          ) : null}
+          )}
           <button type="button" className={s.secondary} onClick={close} disabled={busy}>
             انصراف
           </button>
@@ -480,7 +484,18 @@ function History({ salon }: { salon: Salon }) {
                 </dd>
               </div>
             )}
-            {item.refId ? (
+            {item.source === 'wallet' ? (
+              <>
+                <div>
+                  <dt>پرداخت از کیف پول</dt>
+                  <dd>{money(item.amount - item.creditUsed)}</dd>
+                </div>
+                <div>
+                  <dt>شناسهٔ پرداخت</dt>
+                  <dd dir="ltr">{item.id}</dd>
+                </div>
+              </>
+            ) : item.refId ? (
               <>
                 <div>
                   <dt>پرداخت با زرین‌پال</dt>

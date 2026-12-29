@@ -19,7 +19,12 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   })
   const method = request.method
   const body = method === 'GET' ? undefined : await request.text()
-  if (body && (!request.headers.get('content-type')?.startsWith('application/json') || body.length > 32768)) {
+  const upload = method === 'PATCH' && /^admin\/wallet\/withdrawals\/[0-9a-f-]{36}$/i.test(path.join('/'))
+  if (
+    body &&
+    (!request.headers.get('content-type')?.startsWith('application/json') ||
+      body.length > (upload ? 3 * 1024 * 1024 : 32768))
+  ) {
     return Response.json({ message: 'محتوای درخواست معتبر نیست.' }, { status: 400 })
   }
   try {

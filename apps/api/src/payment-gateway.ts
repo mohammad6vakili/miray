@@ -13,6 +13,20 @@ export async function sendGatewayPayment<T>(
   return send(amountToman * 10)
 }
 
+// Share simultaneous requests within this process. The database lock and
+// persisted authority remain the source of truth across processes and retries.
+export async function once<T>(requests: Map<string, Promise<T>>, key: string, run: () => Promise<T>) {
+  const pending = requests.get(key)
+  if (pending) return pending
+  const work = run()
+  requests.set(key, work)
+  try {
+    return await work
+  } finally {
+    requests.delete(key)
+  }
+}
+
 const gateway = 'https://sandbox.zarinpal.com/pg/'
 const unavailable = () => new ServiceUnavailableException('ارتباط با زرین‌پال برقرار نشد. دوباره تلاش کنید.')
 type Reply = {
@@ -75,7 +89,13 @@ export async function requestPayment(due: number, callbackUrl: string, descripti
 
 export const paymentUrl = (authority: string) => gateway + 'StartPay/' + authority
 
-export async function verifyPayment(due: number, authority: string): Promise<string | null> {
+const verifying = new Map<string, Promise<string | null>>()
+
+export function verifyPayment(due: number, authority: string) {
+  return once(verifying, JSON.stringify([authority, due]), () => verifyWithGateway(due, authority))
+}
+
+async function verifyWithGateway(due: number, authority: string): Promise<string | null> {
   const reply = await post('verify', due, { authority })
   if (declined(reply)) return null
   const { data, errors } = reply

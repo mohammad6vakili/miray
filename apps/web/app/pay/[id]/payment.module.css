@@ -1,0 +1,138 @@
+.shell {
+  min-height: 100dvh;
+  padding: max(28px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 0%, #f9e8ef, transparent 68%), #faf9fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+.ticket {
+  width: min(100%, 422px);
+  padding: clamp(20px, 5vw, 32px);
+  background: white;
+  border: 1px solid #eee7ec;
+  border-radius: 24px;
+  box-shadow:
+    0 20px 56px -22px #4b203327,
+    0 2px 6px #2e0b1e04;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.ticket header {
+  text-align: center;
+}
+.seal {
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: #945213;
+  background: #fff5e9;
+}
+.seal[data-state='ready'],
+.seal[data-state='loading'],
+.seal[data-state='checking'] {
+  color: var(--primary);
+  background: var(--blush);
+}
+.seal[data-state='paid'] {
+  background: #e7f7f0;
+  color: #16714d;
+  animation: pop 0.36s ease-out;
+}
+.ticket h1 {
+  font-size: 20px;
+  line-height: 1.6;
+}
+.ticket p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 2;
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.details {
+  margin: 24px 0 0;
+  display: grid;
+  gap: 12px;
+  line-height: 1.85;
+}
+.details > div,
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+.details dt,
+.total span {
+  color: var(--muted);
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.details dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 500;
+}
+.total {
+  border-top: 1px dashed #ded7dc;
+  margin-top: 20px;
+  padding-top: 18px;
+  flex-wrap: wrap;
+}
+.total strong {
+  font-size: 22px;
+  margin-inline-start: auto;
+}
+.total small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.action,
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.action {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  transition: background-color 0.18s;
+}
+.action:enabled:hover,
+.action[href]:hover {
+  background: var(--primary-hover);
+}
+.action:disabled {
+  opacity: 0.72;
+}
+.note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.78);
+    opacity: 0.5;
+  }
+}

@@ -29,9 +29,10 @@ import {
   type Selection,
 } from './billing.js'
 import { Database, type Query } from './database.js'
-import { paymentUrl, requestPayment, verifyPayment } from './payment-gateway.js'
+import { once, paymentUrl, requestPayment, verifyPayment } from './payment-gateway.js'
 import { subscriptionReport } from './reports/subscriptions.js'
 import { production } from './env.js'
+import { spendWallet } from './wallet-ledger.js'
 import { field, id, type Fields } from './validation.js'
 
 export const paymentsQuery = `SELECT id, salon_id AS "salonId", plan, amount::float8 AS amount, months,
@@ -74,21 +75,34 @@ async function grant(q: Query, salon: BillingState, choice: Selection) {
   return { ...choice, previousPlan, startsAt, expiresAt, action: 'grant' as const, amount: 0, creditUsed: 0 }
 }
 
-async function reviewed(q: Query, salon: BillingState, actor: string, choice: Selection, quoteId: unknown) {
+async function reviewed(
+  q: Query,
+  salon: BillingState,
+  actor: string,
+  choice: Selection,
+  quoteId: string,
+  wallet: boolean,
+) {
   const [row] = await q<{ details: SubscriptionQuote }>(
     `SELECT details FROM subscription_quotes WHERE id=$1 AND actor_id=$2 AND salon_id=$3
       AND revision=$4 AND valid_until>statement_timestamp()`,
-    [id(field(quoteId, 'شناسهٔ پیش‌فاکتور', 36, 36)), actor, salon.id, salon.billingRevision],
+    [quoteId, actor, salon.id, salon.billingRevision],
   )
   if (
     !row ||
     row.details.plan !== choice.plan ||
     row.details.months !== choice.months ||
-    row.details.monthlyRate !== rate(choice.plan) ||
-    !row.details.available
+    row.details.monthlyRate !== rate(choice.plan)
   )
     throw stale()
-  return row.details
+  const invoice = row.details
+  if (!wallet) {
+    if (production && invoice.due > 0) throw new ServiceUnavailableException('درگاه پرداخت هنوز فعال نیست.')
+    if (!invoice.available) throw stale()
+    return invoice
+  }
+  if (invoice.walletDue !== Math.max(0, invoice.amount - salon.credit)) throw stale()
+  return { ...invoice, due: invoice.walletDue, creditUsed: invoice.amount - invoice.walletDue }
 }
 
 async function apply(
@@ -98,13 +112,20 @@ async function apply(
   requestId: string,
   invoice: SubscriptionQuote | Awaited<ReturnType<typeof grant>>,
   refId: string | null,
+  wallet = false,
 ) {
   const salonId = salon.id
   const admin = invoice.action === 'grant'
-  const source = admin ? 'admin' : refId ? 'zarinpal_sandbox' : 'credit'
+  const source = admin
+    ? 'admin'
+    : refId
+      ? 'zarinpal_sandbox'
+      : wallet && invoice.due > 0
+        ? 'wallet'
+        : 'credit'
   const quoteId = admin ? null : invoice.id
   if (!admin) {
-    const requiresGateway = invoice.due > 0
+    const requiresGateway = !wallet && invoice.due > 0
     if (invoice.due !== invoice.amount - invoice.creditUsed || requiresGateway !== Boolean(refId))
       throw stale()
   }
@@ -135,6 +156,7 @@ async function apply(
       refId,
     ],
   )
+  if (!admin && source === 'wallet') await spendWallet(q, salonId, 'subscription', invoice.due, payment.id)
   const schedule = invoice.action === 'downgrade' && Date.parse(invoice.startsAt) > salon.at.getTime()
   // Materialize any already-started successor and preserve all domain data.
   const [updated] = await q<Salon>(
@@ -177,13 +199,22 @@ async function settled(
     actorId,
     quoteId,
   ])
-  if (!p || !p.action || p.action === 'grant' || !p.startsAt || !p.expiresAt || p.source === 'test')
+  if (
+    !p ||
+    !p.action ||
+    p.action === 'grant' ||
+    !p.startsAt ||
+    !p.expiresAt ||
+    p.source === 'test' ||
+    p.source === 'admin'
+  )
     throw stale()
   const salon = await current(q, salonId)
   return {
     status: 'paid',
     salon,
     receipt: {
+      source: p.source,
       plan: p.plan,
       action: p.action,
       salonName: salon.name,
@@ -202,20 +233,6 @@ const redirect = (checkoutId: string, authority: string): SubscriptionCheckout =
   checkoutId,
   url: paymentUrl(authority),
 })
-
-// Share simultaneous requests within this process. The database lock and
-// persisted authority remain the source of truth across processes and retries.
-async function once<T>(requests: Map<string, Promise<T>>, key: string, run: () => Promise<T>) {
-  const pending = requests.get(key)
-  if (pending) return pending
-  const work = run()
-  requests.set(key, work)
-  try {
-    return await work
-  } finally {
-    requests.delete(key)
-  }
-}
 
 @Injectable()
 export class Subscriptions {
@@ -278,11 +295,13 @@ export class Subscriptions {
     data: Fields,
     origin: string,
   ): Promise<SubscriptionCheckout> {
-    if (production) throw new ServiceUnavailableException('درگاه پرداخت هنوز فعال نیست.')
+    if (data.method !== undefined && data.method !== 'gateway' && data.method !== 'wallet')
+      throw new BadRequestException('روش پرداخت معتبر نیست.')
+    const wallet = data.method === 'wallet'
     const choice = selection(data)
     const requestId = field(data.requestId, 'شناسه درخواست', 128, 8)
     const quoteId = id(field(data.quoteId, 'شناسهٔ پیش‌فاکتور', 36, 36))
-    const key = JSON.stringify([salonId, actorId, choice, requestId, quoteId, origin])
+    const key = JSON.stringify([salonId, actorId, choice, requestId, quoteId, wallet, origin])
 
     // Check both before and after the network call. Never hold a salon lock
     // while waiting for the gateway, or send a second authority to the customer.
@@ -290,32 +309,33 @@ export class Subscriptions {
       this.db.transaction<SubscriptionCheckout | SubscriptionQuote>(
         async (q) => {
           const salon = await lockedSalon(q, salonId, actorId)
-          const [payment] = await q<{ quote_id: string; plan: string; months: number }>(
-            'SELECT quote_id,plan,months FROM payments WHERE salon_id=$1 AND actor_id=$2 AND request_id=$3',
+          const [payment] = await q<Pick<Payment, 'plan' | 'months' | 'source'> & { quote_id: string }>(
+            'SELECT quote_id,plan,months,source FROM payments WHERE salon_id=$1 AND actor_id=$2 AND request_id=$3',
             [salonId, actorId, requestId],
           )
           if (payment) {
             if (
               payment.quote_id !== quoteId ||
               payment.plan !== choice.plan ||
-              payment.months !== choice.months
+              payment.months !== choice.months ||
+              (payment.source !== 'credit' && (payment.source === 'wallet') !== wallet)
             )
               throw reused()
             return settled(q, salonId, actorId, quoteId)
           }
           checkState(salon)
-          const invoice = await reviewed(q, salon, actorId, choice, quoteId)
+          const invoice = await reviewed(q, salon, actorId, choice, quoteId, wallet)
           const [order] = await q<Order>(
             'SELECT * FROM subscription_checkouts WHERE salon_id=$1 AND actor_id=$2 AND (id=$3 OR request_id=$4)',
             [salonId, actorId, quoteId, requestId],
           )
           if (order) {
-            if (order.id !== quoteId || order.request_id !== requestId) throw reused()
+            if (wallet || order.id !== quoteId || order.request_id !== requestId) throw reused()
             if (order.state !== 'pending') throw stale()
             return redirect(quoteId, order.authority)
           }
-          if (invoice.due === 0) {
-            await apply(q, salon, actorId, requestId, invoice, null)
+          if (wallet || invoice.due === 0) {
+            await apply(q, salon, actorId, requestId, invoice, null, wallet)
             return settled(q, salonId, actorId, quoteId)
           }
           if (!authority) return invoice
