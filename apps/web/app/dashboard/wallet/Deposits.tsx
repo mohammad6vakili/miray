@@ -177,7 +177,7 @@ function DepositForm({
               انصراف
             </button>
             <button type="submit" className={s.primary + ' ' + s.grow} disabled={busy}>
-              {busy ? 'در حال انتقال به درگاه…' : 'پرداخت با زرین‌پال'}
+              {busy ? 'در حال انتقال به درگاه…' : 'پرداخت آنلاین'}
             </button>
           </div>
         </form>

@@ -286,11 +286,7 @@ function TopUp({
                 disabled={busy || !payment.ready}
                 onClick={charge}
               >
-                {busy
-                  ? 'در حال ثبت…'
-                  : payment.method === 'wallet'
-                    ? 'پرداخت از کیف پول'
-                    : 'پرداخت با زرین‌پال'}
+                {busy ? 'در حال ثبت…' : payment.method === 'wallet' ? 'پرداخت از کیف پول' : 'پرداخت آنلاین'}
               </button>
             </div>
           </div>
@@ -351,11 +347,9 @@ function History({ payments }: { payments?: SmsPayment[] }) {
               <dd>
                 {item.source === 'wallet'
                   ? 'کیف پول سالن'
-                  : item.source === 'zarinpal_sandbox'
-                    ? 'زرین‌پال'
-                    : item.source === 'gateway'
-                      ? 'درگاه بانکی'
-                      : 'بدون برداشت بانکی'}
+                  : item.source === 'zarinpal_sandbox' || item.source === 'gateway'
+                    ? 'آنلاین'
+                    : 'بدون برداشت بانکی'}
               </dd>
             </div>
             {item.refId && (

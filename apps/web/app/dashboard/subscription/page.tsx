@@ -101,11 +101,11 @@ function quoteNote(quote: SubscriptionQuote, wallet: boolean) {
   if (quote.due === minimumGatewayToman && quote.walletDue < quote.due)
     return (
       until +
-      'حداقل پرداخت زرین‌پال ' +
+      'حداقل مبلغ پرداخت آنلاین ' +
       money(minimumGatewayToman) +
       ' است. اعتبار باقی‌مانده برای خرید بعدی حفظ می‌شود.'
     )
-  return until + 'پس از پرداخت در زرین‌پال، به همین صفحه برمی‌گردید.'
+  return until + 'پس از پرداخت آنلاین به همین صفحه برمی‌گردید.'
 }
 
 function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
@@ -365,7 +365,7 @@ function Checkout({
               ) : wallet ? (
                 'پرداخت از کیف پول'
               ) : (
-                'پرداخت با زرین‌پال'
+                'پرداخت آنلاین'
               )}
             </button>
           )}
@@ -516,7 +516,7 @@ function History({ salon }: { salon: Salon }) {
             ) : item.refId ? (
               <>
                 <div>
-                  <dt>پرداخت با زرین‌پال</dt>
+                  <dt>پرداخت آنلاین</dt>
                   <dd>{money(item.amount - item.creditUsed)}</dd>
                 </div>
                 <div>

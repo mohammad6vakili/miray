@@ -109,7 +109,7 @@ export function PaymentSuccess({
         <dl className={styles.receipt}>
           {paid > 0 && (
             <div>
-              <dt>{receipt.source === 'wallet' ? 'پرداخت از کیف پول' : 'پرداخت با زرین‌پال'}</dt>
+              <dt>{receipt.source === 'wallet' ? 'پرداخت از کیف پول' : 'پرداخت آنلاین'}</dt>
               <dd>{fa(paid)} تومان</dd>
             </div>
           )}

@@ -35,12 +35,13 @@ import { production } from './env.js'
 import { lockedSalon } from './subscriptions.js'
 import { field, id, unique, type Fields } from './validation.js'
 import { walletFile } from './wallet-file.js'
-import { balanceColumns, moveFunds, walletBalance } from './wallet-ledger.js'
+import { balanceColumns, moveFunds, walletBalance, walletDepositDescription } from './wallet-ledger.js'
 
 const missing = () => new NotFoundException('موردی با این مشخصات پیدا نشد.')
 const repeated = () => new ConflictException('این شناسه قبلاً برای درخواست دیگری استفاده شده است.')
 const requestKey = (data: Fields) => id(field(data.requestId, 'شناسهٔ درخواست', 36, 36))
-const entries = `SELECT id,salon_id AS "salonId",kind,amount::float8 AS amount,description,
+const entries = `SELECT id,salon_id AS "salonId",kind,amount::float8 AS amount,
+  CASE WHEN kind='deposit' THEN '${walletDepositDescription}' ELSE description END AS description,
   reference_id AS "referenceId",ref_id AS "refId",created_at AS "createdAt" FROM wallet_entries`
 const accountFields = 'id,bank,holder,iban,card_last4 AS "cardLast4"'
 const withdrawals = `SELECT w.id,w.salon_id AS "salonId",w.amount::float8 AS amount,w.status,w.reason,

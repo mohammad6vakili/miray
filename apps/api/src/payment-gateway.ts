@@ -28,7 +28,8 @@ export async function once<T>(requests: Map<string, Promise<T>>, key: string, ru
 }
 
 const gateway = 'https://sandbox.zarinpal.com/pg/'
-const unavailable = () => new ServiceUnavailableException('ارتباط با زرین‌پال برقرار نشد. دوباره تلاش کنید.')
+const unavailable = () =>
+  new ServiceUnavailableException('ارتباط با درگاه پرداخت برقرار نشد. دوباره تلاش کنید.')
 type Reply = {
   data?: { code?: number; authority?: string; ref_id?: number | string }
   errors?: { code?: number }
@@ -70,7 +71,7 @@ async function post(
 export async function requestPayment(due: number, callbackUrl: string, description: string) {
   if (due < minimumGatewayToman)
     throw new ServiceUnavailableException(
-      `حداقل مبلغ پرداخت با زرین‌پال ${minimumGatewayToman.toLocaleString('fa-IR')} تومان است.`,
+      `حداقل مبلغ پرداخت آنلاین ${minimumGatewayToman.toLocaleString('fa-IR')} تومان است.`,
     )
   const { data, errors } = await post('request', due, {
     currency: 'IRR',

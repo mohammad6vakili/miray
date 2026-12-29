@@ -80,9 +80,13 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   assert.equal(wallet.entries.length, 1)
   assert.equal(wallet.entries[0].refId, verified.refId)
   assert.equal(wallet.entries[0].kind, 'deposit')
+  assert.equal(wallet.entries[0].description, 'افزایش موجودی آنلاین')
   assert.equal((await owner.send(personal)).available, amount)
   const overview = await admin.send('/admin/wallet')
-  assert.equal(overview.entries.find((e) => e.salonId === salon.id).kind, 'deposit')
+  assert.deepEqual(
+    overview.entries.find((e) => e.salonId === salon.id),
+    wallet.entries[0],
+  )
   assert.equal(overview.balances.find((b) => b.salonId === salon.id).available, amount)
 
   await admin.send('/admin/salons/' + salon.id, 'PATCH', { suspended: false })

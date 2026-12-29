@@ -4,6 +4,7 @@ import type { Query } from './database.js'
 
 export const balanceColumns = `coalesce(sum(available_delta),0)::float8 AS available,
   coalesce(sum(held_delta),0)::float8 AS held`
+export const walletDepositDescription = 'افزایش موجودی آنلاین'
 
 export async function walletBalance(q: Query, salonId: string) {
   const [balance] = await q<WalletBalance>(

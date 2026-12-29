@@ -89,7 +89,7 @@ export function PaymentMethods({
               onChange={() => choose('gateway')}
             />
             <CreditCard size={17} aria-hidden />
-            زرین‌پال
+            آنلاین
             <span>پرداخت با کارت بانکی</span>
           </label>
         )}

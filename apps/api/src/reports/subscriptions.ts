@@ -9,7 +9,7 @@ const actions = {
   grant: 'هدیهٔ میرای',
 }
 const methods = {
-  zarinpal_sandbox: 'زرین‌پال',
+  zarinpal_sandbox: 'آنلاین',
   wallet: 'کیف پول سالن',
   credit: 'اعتبار اشتراک',
   admin: 'هدیهٔ میرای',
@@ -93,7 +93,7 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
   sheet.getRow(last).height = 32
   sheet.getRow(last + 1).height = 12
   const channels = [
-    { label: 'پرداخت با زرین‌پال', source: 'zarinpal_sandbox' },
+    { label: 'پرداخت آنلاین', source: 'zarinpal_sandbox' },
     { label: 'پرداخت با کیف پول', source: 'wallet' },
   ]
   channels.forEach(({ label, source }, i) => {
@@ -109,7 +109,7 @@ function summary(report: ExcelReport, salon: Salon, payments: Payment[]) {
   })
   const notes = [
     'ارزش نهایی برابر است با ارزش کل اشتراک‌ها پس از کسر دوره‌های لغوشده.',
-    'مبلغ پرداختی شامل پرداخت‌های زرین‌پال و کیف پول است. مبالغ لغوشده به اعتبار اشتراک برمی‌گردند.',
+    'مبلغ پرداختی شامل پرداخت‌های آنلاین و کیف پول است. مبالغ لغوشده به اعتبار اشتراک برمی‌گردند.',
     'برای دیدن زمان هر تراکنش و کد پیگیری، برگهٔ «تراکنش‌ها» را باز کنید.',
   ]
   if (salon.scheduled)

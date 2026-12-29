@@ -52,8 +52,7 @@ export function paymentType(payment: Payment | SmsPayment) {
 
 export function paymentSource(payment: Payment | SmsPayment) {
   if (payment.source === 'wallet') return 'کیف پول سالن'
-  if (payment.source === 'zarinpal_sandbox') return 'زرین‌پال'
-  if (payment.source === 'gateway') return 'درگاه بانکی'
+  if (payment.source === 'zarinpal_sandbox' || payment.source === 'gateway') return 'آنلاین'
   if (payment.source === 'credit') return 'اعتبار اشتراک'
   return 'بدون برداشت وجه'
 }
@@ -283,7 +282,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
             </span>,
             <span key="amount">
               {number(payment.amount)}
-              <small>زرین‌پال</small>
+              <small>آنلاین</small>
             </span>,
             date(payment.createdAt),
           ],

@@ -29,7 +29,7 @@ import { production } from './env.js'
 import { once, requestPayment } from './payment-gateway.js'
 import { lockedSalon } from './subscriptions.js'
 import { field, id, type Fields } from './validation.js'
-import { moveFunds, walletBalance } from './wallet-ledger.js'
+import { moveFunds, walletBalance, walletDepositDescription } from './wallet-ledger.js'
 
 type Wallet = { userId: string; salonId?: string }
 type Order = WalletDeposit & { authority: string }
@@ -165,7 +165,7 @@ export class WalletDepositService {
         }
 
         if (wallet.salonId)
-          await moveFunds(q, wallet.salonId, 'deposit', amount, checkoutId, 'افزایش موجودی با زرین‌پال', ref)
+          await moveFunds(q, wallet.salonId, 'deposit', amount, checkoutId, walletDepositDescription, ref)
         else {
           const { available } = await personalBalance(q, wallet.userId)
           if (!Number.isSafeInteger(available + amount))

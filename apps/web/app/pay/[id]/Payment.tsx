@@ -167,7 +167,7 @@ export function Payment({ id, callback }: { id: string; callback: Callback | nul
               'در حال انتقال به درگاه…'
             ) : (
               <>
-                پرداخت با زرین‌پال
+                پرداخت آنلاین
                 <ArrowLeft size={17} />
               </>
             )}
