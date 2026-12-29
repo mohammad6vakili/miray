@@ -8,6 +8,7 @@ import { api, ApiError, canCreateSalon, onSessionChange, type Session, type Salo
 import { dashboardSalon, planDestination } from '@/lib/salon-routes'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
+import { WalletBalanceProvider } from './wallet/Balance'
 import { AppFrame } from './AppFrame'
 import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
@@ -169,9 +170,11 @@ function DashboardContent({ children }: { children: ReactNode }) {
         key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
         salon={salon?.staff ? null : salon}
       >
-        <MobileSheets.Provider value={true}>
-          <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
-        </MobileSheets.Provider>
+        <WalletBalanceProvider>
+          <MobileSheets.Provider value={true}>
+            <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
+          </MobileSheets.Provider>
+        </WalletBalanceProvider>
       </SmsProvider>
     </Dashboard.Provider>
   )

@@ -3,29 +3,30 @@
 import Link from 'next/link'
 import { useEffect, useId, useState } from 'react'
 import { CreditCard, RefreshCw, Wallet } from 'lucide-react'
-import { api, formatNumber, type WalletBalance } from '@/lib/api'
+import { formatNumber, type WalletBalance } from '@/lib/api'
 import s from './PaymentMethods.module.css'
 
 export type PaymentMethod = 'gateway' | 'wallet'
 
-export function usePaymentMethod(salonId: string | undefined, walletDue: number, gatewayAvailable: boolean) {
-  const [choice, choose] = useState<PaymentMethod>('gateway')
-  const [balance, setBalance] = useState<number | null>()
-  const [attempt, setAttempt] = useState(0)
+type PaymentWallet = {
+  balance: WalletBalance | null | undefined
+  loading: boolean
+  reload: () => void
+}
 
+export function usePaymentMethod(
+  wallet: PaymentWallet | undefined,
+  walletDue: number,
+  gatewayAvailable: boolean,
+) {
+  const [choice, choose] = useState<PaymentMethod>('gateway')
+  const reload = wallet?.reload
+  const balance = wallet?.loading ? undefined : wallet?.balance && wallet.balance.available
+
+  // Recheck the shared balance whenever a payment is opened or requoted.
   useEffect(() => {
-    setBalance(undefined)
-    if (!salonId) return
-    const controller = new AbortController()
-    api<WalletBalance>('/salons/' + salonId + '/wallet/balance', 'GET', undefined, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setBalance(result.available)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setBalance(null)
-      })
-    return () => controller.abort()
-  }, [salonId, walletDue, attempt])
+    reload?.()
+  }, [reload, walletDue])
 
   const method = gatewayAvailable ? choice : 'wallet'
   const enough = balance != null && balance >= walletDue
@@ -36,7 +37,7 @@ export function usePaymentMethod(salonId: string | undefined, walletDue: number,
     balance,
     enough,
     ready: method === 'wallet' ? enough : gatewayAvailable,
-    retry: () => setAttempt((n) => n + 1),
+    retry: reload,
   }
 }
 

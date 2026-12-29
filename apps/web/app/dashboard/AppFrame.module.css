@@ -29,6 +29,7 @@
   padding-top: clamp(32px, 6vh, 70px);
 }
 .toolbarInner,
+.wallet,
 .salon,
 .profile,
 .plan,
@@ -53,9 +54,48 @@
   min-height: 44px;
   border-radius: 12px;
 }
-.salon,
+.wallet,
 .logo {
   margin-inline-end: auto;
+}
+.wallet {
+  min-height: 46px;
+  min-width: 0;
+  gap: 10px;
+  text-align: start;
+  border-radius: 12px;
+}
+.walletIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--blush);
+  color: var(--brand);
+}
+.funds {
+  display: grid;
+  line-height: 1.55;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.funds strong {
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.funds small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.wallet > svg {
+  color: var(--muted);
+}
+.wallet:hover :is(strong, svg) {
+  color: var(--brand);
 }
 .store {
   display: grid;
@@ -85,8 +125,29 @@
   font-size: 14px;
   font-weight: 650;
 }
-.salon strong {
-  font-size: 15px;
+.salon {
+  width: 100%;
+  gap: 9px;
+  padding: 8px;
+}
+.salon .store {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.salon .store img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.salon .identity {
+  flex: 1;
+}
+.salon small {
+  text-align: right;
+}
+:is(a, button).salon:hover {
+  background: var(--fill);
 }
 .identity small {
   color: var(--muted);
@@ -111,7 +172,7 @@
   border-inline-start: 1px solid var(--line);
 }
 .profile .identity {
-  max-width: 128px;
+  max-width: 180px;
 }
 .profile:hover,
 :is(a, button).salon:hover {
@@ -164,9 +225,24 @@
   background: white;
   z-index: 7;
 }
+.salonFooter {
+  flex: none;
+  margin: auto 14px 0;
+  padding-block: 8px 14px;
+  border-top: 1px solid var(--line);
+}
 .sidebar .version {
-  margin: auto auto 0;
-  padding-block: 12px 18px;
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+.mobileFooter {
+  position: sticky;
+  bottom: 0;
+  padding-block: 4px calc(12px + env(safe-area-inset-bottom));
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  background: white;
 }
 .profileMenu .version {
   display: none;
@@ -189,9 +265,6 @@
   border-top: 1px solid var(--line);
 }
 .mobileNav {
-  display: none;
-}
-.frame .compact {
   display: none;
 }
 .profileMenu {
@@ -272,9 +345,6 @@
     padding-inline-start: 12px;
     gap: 3px;
   }
-  .salon .store {
-    display: none;
-  }
 }
 @media (max-width: 800px) {
   .frame {
@@ -282,15 +352,11 @@
     --side: 0px;
     --gutter: clamp(14px, 4.1vw, 24px);
   }
-  .frame .desktop,
-  .sidebar .version,
+  .salonFooter,
   .sidebar .nav,
   .brand,
   .plan {
     display: none;
-  }
-  .frame .compact {
-    display: flex;
   }
   .main {
     padding-block: 20px calc(96px + env(safe-area-inset-bottom));
@@ -345,16 +411,16 @@
   .toolbarInner {
     gap: 12px;
   }
-  .salon {
-    gap: 4px;
+  .wallet {
+    gap: 8px;
   }
-  .salon > svg {
-    margin: 0;
+  .walletIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
   }
-  .salon small {
-    align-items: center;
-    gap: 5px;
-    color: #875721;
+  .funds strong {
+    font-size: 15px;
   }
   .profile {
     padding: 0;
@@ -376,6 +442,10 @@
   .profileMenu {
     padding: 14px 18px calc(12px + env(safe-area-inset-bottom));
   }
+  .profileMenu:has(.mobileFooter) {
+    padding-bottom: 0;
+    scroll-padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  }
   .profileMenu .version {
     display: flex;
     justify-content: center;
@@ -393,6 +463,7 @@
     font-size: 24px;
   }
   .profile > svg,
+  .wallet > svg,
   .credit svg:first-child {
     display: none;
   }
@@ -402,7 +473,22 @@
   .frame .profile .identity {
     display: none;
   }
-  .salon strong {
+  .funds,
+  .funds small {
+    font-size: 11px;
+  }
+  .funds strong {
     font-size: 14px;
+  }
+}
+@media (max-width: 359px) {
+  .toolbarInner {
+    gap: 7px;
+  }
+  .walletIcon {
+    display: none;
+  }
+  .credit {
+    padding-inline: 6px;
   }
 }

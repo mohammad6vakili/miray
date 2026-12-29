@@ -31,9 +31,10 @@ import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
 import { SidebarMenu, type MenuGroup } from '@/components/SidebarMenu'
-import { persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
+import { hasFeature, persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
 import { Avatar } from './account/Avatar'
 import { useSmsBalance } from './sms/Balance'
+import { useWalletBalance } from './wallet/Balance'
 import { Dialog, fa, isActive, Notice, planName, useDashboard } from './shared'
 import s from './dashboard.module.css'
 import f from './AppFrame.module.css'
@@ -65,7 +66,7 @@ const moreGroups = salonGroups.map((group) => ({
   links: group.links.filter((link) => !salonTabs.some((tab) => tab.href === link.href)),
 }))
 
-function Navigation({ more }: { more: () => void }) {
+function Navigation({ more, switchSalon }: { more: () => void; switchSalon: () => void }) {
   const path = usePathname()
   const { tenantId, salon, canCreate } = useDashboard()
   const member = salon?.staff
@@ -90,7 +91,10 @@ function Navigation({ more }: { more: () => void }) {
         current={path}
         scrollable
       />
-      <AppVersion className={f.version} />
+      <div className={f.salonFooter}>
+        {salon && <SalonIdentity salon={salon} switchSalon={switchSalon} />}
+        <AppVersion className={f.version} />
+      </div>
       <nav
         className={f.mobileNav}
         aria-label="پنل سالن"
@@ -129,46 +133,89 @@ function SalonIcon({ salon }: { salon: Salon }) {
   )
 }
 
-function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: () => void }) {
-  const { salon, user, canSwitch } = useDashboard()
-  const { account, error } = useSmsBalance()
-  const count = account && !error ? fa(account.total) : error ? '—' : '…'
-  const identity = salon && (
+function salonAddress(salon: Salon) {
+  return salon.domain && salon.domainStatus === 'active' && hasFeature(salon, 'domain')
+    ? salon.domain
+    : salon.slug + '.getmiray.ir'
+}
+
+function SalonIdentity({ salon, switchSalon }: { salon: Salon; switchSalon: () => void }) {
+  const { canSwitch } = useDashboard()
+  const address = salonAddress(salon)
+  const identity = (
     <>
       <SalonIcon salon={salon} />
       <span className={f.identity}>
-        <strong>{salon.name}</strong>
-        <small className={f.desktop}>
-          <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
-        </small>
-        <small className={f.compact}>
-          {salon.staff ? <UsersRound size={14} /> : <Crown size={14} />}
-          {membership(salon)}
+        <strong title={salon.name}>
+          <bdi>{salon.name}</bdi>
+        </strong>
+        <small dir="ltr" title={address}>
+          {address}
         </small>
       </span>
     </>
   )
+  if (canSwitch)
+    return (
+      <button
+        className={f.salon}
+        type="button"
+        aria-haspopup="dialog"
+        title="انتخاب سالن"
+        aria-label={'انتخاب سالن، ' + salon.name + '، ' + address}
+        onClick={switchSalon}
+      >
+        {identity}
+        <ChevronsUpDown size={16} aria-hidden />
+      </button>
+    )
+  if (salon.staff) return <div className={f.salon}>{identity}</div>
+  return (
+    <Link className={f.salon} href={settings.href} title={settings.title}>
+      {identity}
+    </Link>
+  )
+}
+
+function WalletLink() {
+  const { balance } = useWalletBalance()
+  const amount = balance ? fa(balance.available) : balance === null ? 'نامشخص' : '…'
+  return (
+    <Link className={f.wallet} href={wallet.href} title="مشاهدهٔ کیف پول سالن">
+      <span className={f.walletIcon}>
+        <Wallet size={20} aria-hidden />
+      </span>
+      <span className={f.funds}>
+        <span>موجودی کیف پول</span>
+        <strong>
+          {amount}
+          {balance && <small> تومان</small>}
+        </strong>
+      </span>
+      <ChevronLeft size={16} aria-hidden />
+    </Link>
+  )
+}
+
+function Toolbar({ profile }: { profile: () => void }) {
+  const { salon, user } = useDashboard()
+  const { account, error } = useSmsBalance()
+  const count = account && !error ? fa(account.total) : error ? '—' : '…'
   return (
     <header className={f.toolbar}>
       <div className={f.toolbarInner}>
-        {!salon ? (
-          <Link href={user.isAdmin ? '/admin' : '/'} aria-label="میرای" className={f.logo}>
+        {(!salon || salon.staff) && (
+          <Link
+            href={salon ? home.href : user.isAdmin ? '/admin' : '/'}
+            aria-label="میرای"
+            className={f.logo}
+          >
             <Brand />
-          </Link>
-        ) : canSwitch ? (
-          <button className={f.salon} type="button" aria-haspopup="dialog" onClick={switchSalon}>
-            {identity}
-            <ChevronsUpDown size={16} />
-          </button>
-        ) : salon.staff ? (
-          <div className={f.salon}>{identity}</div>
-        ) : (
-          <Link className={f.salon} href={settings.href} title={settings.title}>
-            {identity}
           </Link>
         )}
         {salon && !salon.staff && (
           <>
+            <WalletLink />
             <Link href="/dashboard/subscription" className={f.plan}>
               <Crown size={18} />
               {membership(salon)}
@@ -273,7 +320,7 @@ function ProfileMenu({
             <ChevronLeft size={16} />
           </Link>
         )}
-        {canSwitch && (
+        {canSwitch && !more && (
           <button type="button" onClick={switchSalon}>
             <Store size={19} />
             انتخاب سالن
@@ -299,7 +346,10 @@ function ProfileMenu({
           خروج از حساب
         </LogoutButton>
       </div>
-      <AppVersion className={f.version} />
+      <div className={more ? f.mobileFooter : undefined}>
+        {more && salon && <SalonIdentity salon={salon} switchSalon={switchSalon} />}
+        <AppVersion className={f.version} />
+      </div>
     </Modal>
   )
 }
@@ -323,7 +373,7 @@ function SalonPicker({ select, close }: { select: (id: string) => void; close: (
             <span className={s.grow}>
               <b>{item.name}</b>
               <span className={s.subtle}>
-                <bdi dir="ltr">{item.slug}.getmiray.ir</bdi>
+                <bdi dir="ltr">{salonAddress(item)}</bdi>
               </span>
               <span className={s.subtle}>
                 {item.staff ? membership(item) : 'مالک سالن · ' + membership(item)}
@@ -353,8 +403,8 @@ export function AppFrame({
   const close = () => setMenu(null)
   return (
     <div className={s.shell + ' ' + f.frame} data-standalone={!salon}>
-      {salon && <Navigation more={() => setMenu('more')} />}
-      <Toolbar profile={profile} switchSalon={switchSalon} />
+      {salon && <Navigation more={() => setMenu('more')} switchSalon={switchSalon} />}
+      <Toolbar profile={profile} />
       <main className={f.main}>
         {salon?.suspended && path !== '/dashboard/new' && (
           <div className={s.suspended}>

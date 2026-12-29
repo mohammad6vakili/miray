@@ -8,10 +8,12 @@ import { errorMessage, fa, handleFailure, Loading, Notice, PageTitle, useDashboa
 import { Activity, Details, type ActivityTab, type Detail } from './Activity'
 import { AccountForm, PaymentForm, type Mutation } from './Forms'
 import { Iban, money } from './display'
+import { useWalletBalance } from './Balance'
 import s from '../dashboard.module.css'
 import w from './Wallet.module.css'
 
 function useWallet(path: string, editing: boolean) {
+  const { publish } = useWalletBalance()
   const [wallet, setWallet] = useState<SalonWallet | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -29,17 +31,19 @@ function useWallet(path: string, editing: boolean) {
       const next = await api<SalonWallet>(path, 'GET', undefined, request.signal)
       if (!request.signal.aborted) {
         setWallet(next)
+        publish(next)
         setError('')
       }
     } catch (err) {
       if (!request.signal.aborted) {
         if (err instanceof ApiError && [401, 403, 404].includes(err.status)) setWallet(null)
+        publish(null)
         setError(errorMessage(err))
       }
     } finally {
       if (!request.signal.aborted) setLoading(false)
     }
-  }, [path])
+  }, [path, publish])
 
   useEffect(() => {
     load()
@@ -66,6 +70,7 @@ function useWallet(path: string, editing: boolean) {
         body,
       )
       setWallet(next)
+      publish(next)
       setError('')
       return next
     } catch (err) {

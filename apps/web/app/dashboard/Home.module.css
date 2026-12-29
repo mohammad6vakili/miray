@@ -22,10 +22,8 @@
   flex-wrap: wrap;
 }
 .greeting h1 {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .greeting span {
   color: var(--muted);

@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronDown, Clock3, Plus, ReceiptText, Send, Wallet } from 'lucide-react'
 import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
+import { useWalletBalance } from '../wallet/Balance'
 import { FieldError } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
 import {
@@ -121,8 +122,9 @@ function TopUp({
   const quantity = readQuantity(input)
   const amount = quantity ? money(smsTotal(quantity)) : '—'
   const disabled = salon.suspended || !account.available
+  const funds = useWalletBalance()
   const payment = usePaymentMethod(
-    review ? salon.id : undefined,
+    review ? funds : undefined,
     quantity ? smsTotal(quantity) : 0,
     account.gatewayAvailable,
   )
@@ -160,6 +162,7 @@ function TopUp({
       const data = { ...request.current, unitPrice: smsUnitPrice }
       if (payment.method === 'wallet') {
         purchased(await api<SmsAccount>(path + '/top-up', 'POST', { ...data, method: 'wallet' }))
+        void funds.reload()
       } else {
         const next = await api<SmsCheckout>(path + '/checkout', 'POST', data)
         if (next.status === 'redirect') {
@@ -173,6 +176,7 @@ function TopUp({
       paid(fa(quantity) + ' پیامک به موجودی سالن اضافه شد.')
     } catch (err) {
       handleFailure(err)
+      if (payment.method === 'wallet') void funds.reload()
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setReview(false)
         request.current = null

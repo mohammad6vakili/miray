@@ -44,6 +44,7 @@ import {
 } from '@/lib/api'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
+import { useWalletBalance } from '../wallet/Balance'
 import {
   date,
   dateTime,
@@ -186,11 +187,8 @@ function Checkout({
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const path = '/salons/' + salon.id
-  const payment = usePaymentMethod(
-    quote?.due ? salon.id : undefined,
-    quote?.walletDue ?? 0,
-    !!quote?.available,
-  )
+  const funds = useWalletBalance()
+  const payment = usePaymentMethod(quote?.due ? funds : undefined, quote?.walletDue ?? 0, !!quote?.available)
   const wallet = payment.method === 'wallet'
   const due = quote ? (wallet ? quote.walletDue : quote.due) : 0
   const creditUsed = quote ? quote.amount - due : 0
@@ -271,6 +269,7 @@ function Checkout({
       }
       success(next)
     } catch (err) {
+      if (wallet) void funds.reload()
       handleFailure(err)
       if (err instanceof ApiError && err.status >= 400 && err.status < 500)
         setIssue('مبلغ و شرایط اشتراک را دوباره بررسی کنید.')
@@ -689,6 +688,7 @@ function PlanCard({
 
 export default function Subscription() {
   const { salon, saveSalon, refresh } = useDashboard()
+  const { reload } = useWalletBalance()
   const query = useSearchParams()
   const [period, setPeriod] = useState<Period>(
     () => periods.find((n) => String(n) === query.get('months')) ?? 1,
@@ -706,6 +706,7 @@ export default function Subscription() {
   const checkingPayment = !receipt && query.has('checkoutId')
 
   function paid(payment: SubscriptionPaid) {
+    if (payment.receipt.source === 'wallet') void reload()
     saveSalon(payment.salon)
     setCheckout(undefined)
     setMessage('')

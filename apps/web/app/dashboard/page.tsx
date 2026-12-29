@@ -3,7 +3,7 @@
 import { StaffHome } from './staff/StaffHome'
 import { ContactEditor } from './ContactEditor'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowLeft,
   CalendarDays,
@@ -18,9 +18,10 @@ import {
   Check,
   Copy,
 } from 'lucide-react'
-import { api, persianDigits, type Salon, type WalletBalance } from '@/lib/api'
+import { api, persianDigits, type Salon } from '@/lib/api'
 import { useCopyAddress } from './domain/useCopyAddress'
 import { useSmsBalance } from './sms/Balance'
+import { useWalletBalance } from './wallet/Balance'
 import {
   date,
   dateTime,
@@ -103,38 +104,8 @@ function Membership({ salon }: { salon: Salon }) {
   )
 }
 
-function WalletCard({ salonId }: { salonId: string }) {
-  const [balance, setBalance] = useState<WalletBalance | 'error' | null>(null)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let request: AbortController | undefined
-    async function load() {
-      request?.abort()
-      request = new AbortController()
-      const { signal } = request
-      setBalance(null)
-      try {
-        const next = await api<WalletBalance>(
-          '/salons/' + salonId + '/wallet/balance',
-          'GET',
-          undefined,
-          signal,
-        )
-        if (!signal.aborted) setBalance(next)
-      } catch (err) {
-        if (signal.aborted) return
-        setBalance('error')
-        handleFailure(err)
-      }
-    }
-    load()
-    window.addEventListener('focus', load)
-    return () => {
-      request?.abort()
-      window.removeEventListener('focus', load)
-    }
-  }, [salonId, attempt])
+function WalletCard() {
+  const { balance, reload } = useWalletBalance()
 
   return (
     <section className={h.card + ' ' + h.wallet}>
@@ -145,8 +116,8 @@ function WalletCard({ salonId }: { salonId: string }) {
         کیف پول سالن
       </h2>
       <div className={h.funds} aria-live="polite">
-        {balance === 'error' ? (
-          <button className={s.textAction} onClick={() => setAttempt((value) => value + 1)}>
+        {balance === null ? (
+          <button className={s.textAction} onClick={reload}>
             <RefreshCw size={16} /> دریافت دوبارهٔ موجودی
           </button>
         ) : balance ? (
@@ -265,19 +236,20 @@ export default function Overview() {
   const [editing, setEditing] = useState(false)
   if (!salon) return null
   if (salon.staff) return <StaffHome salon={salon} membership={salon.staff} />
-  const name = user.name?.trim().split(/\s+/)[0]
   const now = new Date()
   return (
     <div className={h.home}>
       <header className={h.greeting}>
-        <h1>{name ? 'سلام، ' + name : 'به میرای خوش آمدید'}</h1>
+        <h1>
+          سلام، <bdi>{user.name}</bdi>
+        </h1>
         <span>
           <CalendarDays size={17} />
           {weekday.format(now)}، {date(now.toISOString())}
         </span>
       </header>
       <Membership salon={salon} />
-      <WalletCard key={salon.id} salonId={salon.id} />
+      <WalletCard />
       <div className={h.cards}>
         <section className={h.card + ' ' + h.info}>
           <h2>
