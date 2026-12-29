@@ -3,11 +3,8 @@
   flex-direction: column;
   min-height: 0;
 }
-.menu > .link {
-  flex-shrink: 0;
-}
 .group + .group,
-.link + div > .group:first-child {
+.link + .group {
   margin-top: 9px;
   padding-top: 7px;
   border-top: 1px solid var(--border);
@@ -111,7 +108,7 @@ button.link {
 }
 @media (max-height: 700px) and (min-width: 921px) and (pointer: fine) {
   .group + .group,
-  .link + div > .group:first-child {
+  .link + .group {
     margin-top: 6px;
     padding-top: 4px;
   }

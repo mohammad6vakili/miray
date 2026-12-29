@@ -255,7 +255,7 @@ function AdminPanel() {
   }
   return (
     <div className={styles.shell}>
-      <aside className={styles.aside + ' sidebar-scroll'}>
+      <aside className={styles.aside}>
         <div className={styles.brand}>
           <button
             type="button"
