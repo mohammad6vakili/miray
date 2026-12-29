@@ -5,9 +5,12 @@ import { LogOut } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ConfirmDialog } from './ConfirmDialog'
 
-type Props = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'onClick'> & { redirectTo: '/' | '/login' }
+type Props = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'onClick'> & {
+  redirectTo: '/' | '/login'
+  changePhone?: boolean
+}
 
-export function LogoutButton({ redirectTo, disabled, ...props }: Props) {
+export function LogoutButton({ redirectTo, changePhone, disabled, ...props }: Props) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -16,7 +19,7 @@ export function LogoutButton({ redirectTo, disabled, ...props }: Props) {
     setBusy(true)
     try {
       await api('/auth/logout', 'POST')
-      window.location.replace(redirectTo)
+      window.location.replace(redirectTo + (changePhone ? window.location.search : ''))
     } catch {
       // The API toast is displayed inside the dialog. Allow another attempt.
       setBusy(false)
@@ -34,10 +37,14 @@ export function LogoutButton({ redirectTo, disabled, ...props }: Props) {
       />
       {open && (
         <ConfirmDialog
-          title="خروج از حساب"
-          description="از حساب میرای در این مرورگر خارج می‌شوید. برای ورود دوباره به کد تأیید نیاز دارید."
+          title={changePhone ? 'تغییر شماره موبایل' : 'خروج از حساب'}
+          description={
+            changePhone
+              ? 'اطلاعات این فرم ذخیره نمی‌شود. برای ادامه، شمارهٔ جدید را با کد تأیید کنید.'
+              : 'از حساب میرای در این مرورگر خارج می‌شوید. برای ورود دوباره به کد تأیید نیاز دارید.'
+          }
           icon={LogOut}
-          confirmLabel="خروج از حساب"
+          confirmLabel={changePhone ? 'تغییر شماره' : 'خروج از حساب'}
           busy={busy}
           onCancel={() => setOpen(false)}
           onConfirm={logout}

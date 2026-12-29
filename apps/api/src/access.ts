@@ -5,10 +5,18 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
-import type { Request } from 'express'
-import { createHash } from 'node:crypto'
-import { plans, liveFeature, type Session, type User, type Salon } from '../../../packages/contracts/index.js'
-import { Database } from './database.js'
+import type { CookieOptions, Request, Response } from 'express'
+import { createHash, randomBytes } from 'node:crypto'
+import {
+  plans,
+  liveFeature,
+  type Session,
+  type PendingRegistration,
+  type User,
+  type Salon,
+} from '../../../packages/contracts/index.js'
+import { Database, type Query } from './database.js'
+import { production } from './env.js'
 import { currentPlan, scheduled, termColumns } from './salon-state.js'
 import { staffSalons } from './staff-access.js'
 import { id, platformDomains } from './validation.js'
@@ -23,10 +31,30 @@ export const salonColumns = `id, name, slug, province, city, address, phone, ${t
     'expiresAt',next_expires_at,'paymentId',next_payment_id,'amount',next_amount) END AS scheduled,
   suspended, domain, domain_status AS "domainStatus", domain_note AS "domainNote"`
 export const sessionCookie = 'miray_session'
+export const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' }
 export const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
 export const sessionHash = (req: Request) => hash(req.cookies[sessionCookie] || '')
 export const hostOf = (req: Request) =>
   (req.get('x-miray-host') || req.get('host') || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
+
+// Rotate the token on every login and when a registration becomes an account.
+// Only write the cookie after the transaction commits.
+export async function issueSession(
+  q: Query,
+  req: Request,
+  identity: { userId: string } | PendingRegistration,
+) {
+  const token = randomBytes(32).toString('base64url')
+  const setup = 'needsSalon' in identity
+  const seconds = setup ? 30 * 60 : 30 * 86400
+  await q('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])
+  await q(
+    `INSERT INTO sessions(token_hash,user_id,pending_phone,host,expires_at)
+     VALUES ($1,$2,$3,$4,now()+$5 * interval '1 second')`,
+    [hash(token), setup ? null : identity.userId, setup ? identity.phone : null, hostOf(req), seconds],
+  )
+  return (res: Response) => res.cookie(sessionCookie, token, { ...cookie, maxAge: seconds * 1000 })
+}
 
 // Customer links always use Miray's main host, including links made from a custom domain.
 export function paymentOrigin(req: Request, central = false) {
@@ -49,6 +77,19 @@ const adminOnly = () =>
 @Injectable()
 export class Access {
   constructor(@Inject(Database) private db: Database) {}
+
+  async registration(req: Request): Promise<PendingRegistration | null> {
+    const [pending] = await this.db.query<{ phone: string }>(
+      `SELECT pending_phone AS phone FROM sessions
+       WHERE token_hash=$1 AND host=$2 AND user_id IS NULL AND expires_at>now()`,
+      [sessionHash(req), hostOf(req)],
+    )
+    if (!pending) return null
+    if (pending.phone === process.env.MIRAY_ADMIN_PHONE || (await this.tenant(req))) {
+      throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
+    }
+    return { needsSalon: true, phone: pending.phone }
+  }
 
   async tenant(req: Request): Promise<string | null> {
     const host = hostOf(req)

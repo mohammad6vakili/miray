@@ -266,7 +266,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
     for (const [caller, status] of [
       [client(base), 401],
       [admin, 403],
-      [outsider, 404],
+      [outsider, 401],
       [a.owner, 404],
       [tenant, 404],
     ]) {

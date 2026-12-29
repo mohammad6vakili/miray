@@ -18,6 +18,7 @@ import {
   hasFeature,
   plans,
   type Salon,
+  type PendingRegistration,
   type Session,
   type Plan,
 } from '@/lib/api'
@@ -36,11 +37,21 @@ type DashboardContext = Session & {
   finishSetup: (salon: Salon, ownerName: string, choice: PlanChoice | null) => void
   refresh: () => Promise<void>
 }
-export const Dashboard = createContext<DashboardContext | null>(null)
+type RegistrationContext = PendingRegistration & Pick<DashboardContext, 'refresh' | 'finishSetup'>
+export const Dashboard = createContext<DashboardContext | RegistrationContext | null>(null)
 export function useDashboard() {
   const context = useContext(Dashboard)
-  if (!context) throw new Error('Missing dashboard context')
+  if (!context || 'needsSalon' in context) throw new Error('Missing dashboard context')
   return context
+}
+
+export function useSalonSetup() {
+  const context = useContext(Dashboard)
+  if (!context) throw new Error('Missing salon setup context')
+  const { finishSetup, refresh } = context
+  if ('needsSalon' in context) return { phone: context.phone, name: '', salon: null, finishSetup, refresh }
+  const { user, salon } = context
+  return { phone: user.phone, name: user.name, salon, finishSetup, refresh }
 }
 
 // A subscription or free SMS month can outlast the browser's maximum timeout.

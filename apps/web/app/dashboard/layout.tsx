@@ -4,12 +4,18 @@ import { usePathname, useRouter } from 'next/navigation'
 import { startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api, ApiError, canCreateSalon, onSessionChange, type Session, type Salon } from '@/lib/api'
-import { dashboardSalon, planDestination, setupDestination, type PlanChoice } from '@/lib/salon-routes'
+import { api, ApiError, canCreateSalon, onSessionChange, type AuthState, type Salon } from '@/lib/api'
+import {
+  dashboardSalon,
+  planDestination,
+  setupDestination,
+  signInDestination,
+  type PlanChoice,
+} from '@/lib/salon-routes'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { WalletBalanceProvider } from './wallet/Balance'
-import { AppFrame } from './AppFrame'
+import { AppFrame, RegistrationFrame } from './AppFrame'
 import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
 
@@ -35,7 +41,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 }
 
 function DashboardContent({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
+  const [state, setState] = useState<AuthState | null>(null)
+  const session = state && 'user' in state ? state : null
+  const registration = state && 'needsSalon' in state ? state : null
   const [salonId, setSalonId] = useState('')
   const [error, setError] = useState('')
   const router = useRouter()
@@ -45,13 +53,13 @@ function DashboardContent({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const current = ++pending.current
-    let next: Session
+    let next: AuthState
     try {
-      next = await api<Session>('/me')
+      next = await api<AuthState>('/me')
     } catch (err) {
       if (pending.current !== current) return
       if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
-        setSession(null)
+        setState(null)
         setSalonId('')
         // An explicit refresh (for example the domain status button) can also lose tenant access.
         if (err.status !== 401) setError(err.message)
@@ -66,9 +74,11 @@ function DashboardContent({ children }: { children: ReactNode }) {
       /* Storage is optional. */
     }
     const currentPath = window.location.pathname
-    setSalonId((previous) => dashboardSalon(next, currentPath, previous || restored)?.id ?? '')
+    setSalonId((previous) =>
+      'needsSalon' in next ? '' : (dashboardSalon(next, currentPath, previous || restored)?.id ?? ''),
+    )
     setError('')
-    setSession(next)
+    setState(next)
   }, [])
 
   useEffect(() => {
@@ -77,7 +87,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
     }
     update()
     const unsubscribe = onSessionChange(() => {
-      setSession(null)
+      setState(null)
       setSalonId('')
       update()
     })
@@ -111,7 +121,9 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const blockedSetup = !!session && !canCreate && path === '/dashboard/new'
   useEffect(() => {
     if (!blockedSetup) setupRedirect.current = null
-    if (adminRedirect) router.replace('/admin')
+    if (registration && path !== '/dashboard/new')
+      router.replace(signInDestination(registration, new URLSearchParams(window.location.search), true))
+    else if (adminRedirect) router.replace('/admin')
     else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
     else if (blockedSetup)
       router.replace(
@@ -120,7 +132,17 @@ function DashboardContent({ children }: { children: ReactNode }) {
           '/dashboard',
       )
     else if (restricted) router.replace('/dashboard')
-  }, [session, adminRedirect, needsSetup, blockedSetup, restricted, router])
+  }, [registration, path, session, adminRedirect, needsSetup, blockedSetup, restricted, router])
+
+  if (registration && path === '/dashboard/new') {
+    return (
+      <Dashboard.Provider value={{ ...registration, refresh, finishSetup }}>
+        <MobileSheets.Provider value={true}>
+          <RegistrationFrame key={registration.phone}>{children}</RegistrationFrame>
+        </MobileSheets.Provider>
+      </Dashboard.Provider>
+    )
+  }
 
   if (!session || adminRedirect || needsSetup || blockedSetup || restricted) {
     if (!error) return <PanelLoading />
@@ -144,8 +166,8 @@ function DashboardContent({ children }: { children: ReactNode }) {
 
   const saveSalon = (next: Salon) => {
     pending.current++
-    setSession((prev) =>
-      !prev
+    setState((prev) =>
+      !prev || 'needsSalon' in prev
         ? prev
         : {
             ...prev,
@@ -159,10 +181,18 @@ function DashboardContent({ children }: { children: ReactNode }) {
   }
   const saveName = (name: string) => {
     pending.current++
-    setSession((prev) => (prev ? { ...prev, user: { ...prev.user, name } } : prev))
+    setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
 
   function finishSetup(next: Salon, ownerName: string, choice: PlanChoice | null) {
+    if (registration) {
+      // The server has replaced the setup-only cookie. Load the new account
+      // before rendering any dashboard or subscription content.
+      pending.current++
+      remember(next.id)
+      window.location.replace(setupDestination(choice))
+      return
+    }
     // Saving the owner redirects away from /new, even if the user skipped a preselected plan.
     setupRedirect.current = setupDestination(choice)
     saveName(ownerName)

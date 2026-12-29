@@ -12,15 +12,14 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
-import type { CookieOptions, Request, Response } from 'express'
-import type { User } from '../../../packages/contracts/index.js'
-import { Access, hash, hostOf, sessionCookie, sessionHash } from './access.js'
+import type { Request, Response } from 'express'
+import type { AuthState, User } from '../../../packages/contracts/index.js'
+import { Access, cookie, hash, hostOf, issueSession, sessionCookie, sessionHash } from './access.js'
 import { Database } from './database.js'
 import { production } from './env.js'
 import { thumbnail } from './thumbnail.js'
 import { digits, field, fullName, phone, type Fields } from './validation.js'
 
-const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' }
 const challengeCookie = 'miray_otp'
 const challengeHash = (req: Request, token: string = req.cookies[challengeCookie] || '') =>
   hash(hostOf(req) + '\n' + token)
@@ -54,47 +53,50 @@ export class AuthController {
   }
 
   @Post('auth/verify')
-  async verify(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async verify(
+    @Body() data: Fields,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthState> {
     requireTestLogin()
     const tenantId = await this.access.tenant(req)
     const mobile = phone(data.phone)
     if (digits(field(data.code, 'کد تأیید', 4)) !== '1234')
       throw new BadRequestException('کد تأیید درست نیست.')
-    // Never create a user or open a session between verifying a new phone and
-    // submitting its owner's name. The same host-bound code retains its original expiry.
-    const account = await this.db.transaction(async (q) => {
-      const challengeId = challengeHash(req)
+    const result = await this.db.transaction(async (q) => {
       const [challenge] = await q(
-        'SELECT 1 FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND expires_at>now() FOR UPDATE',
-        [challengeId, mobile],
+        'DELETE FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND expires_at>now() RETURNING phone',
+        [challengeHash(req), mobile],
       )
       if (!challenge) throw new BadRequestException('کد منقضی شده است. دوباره کد بگیرید.')
       const [existing] = await q<Omit<User, 'isAdmin'>>(
         'SELECT id,phone,name,avatar FROM users WHERE phone=$1',
         [mobile],
       )
-      if (!existing && !tenantId && data.name === undefined) return { needsName: true } as const
-      await q('DELETE FROM otp_requests WHERE token_hash=$1', [challengeId])
-      // Tenant access is invitation-only. A login may never rename an existing account.
-      if (existing || tenantId) return existing
+      // Tenant access is invitation-only. OTP verification cannot rename an account.
+      if (existing || tenantId) return { account: existing }
+      if (mobile !== process.env.MIRAY_ADMIN_PHONE) {
+        const registration = { needsSalon: true, phone: mobile } as const
+        return { registration, setCookie: await issueSession(q, req, registration) }
+      }
+      // The platform administrator never goes through salon creation.
       const [created] = await q<Omit<User, 'isAdmin'>>(
         `INSERT INTO users(phone,name) VALUES ($1,$2)
         ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,name,avatar`,
-        [mobile, fullName(data.name)],
+        [mobile, fullName(process.env.MIRAY_ADMIN_NAME || 'مدیر میرای')],
       )
-      return created
+      return { account: created }
     })
-    if (!account) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
-    if ('needsName' in account) return account
-    const session = await this.access.describe(account, tenantId, true)
-    const token = randomBytes(32).toString('base64url')
-    await this.db.query('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])
-    await this.db.query(
-      `INSERT INTO sessions(token_hash,user_id,host,expires_at) VALUES ($1,$2,$3,now()+interval '30 days')`,
-      [hash(token), account.id, hostOf(req)],
-    )
     res.clearCookie(challengeCookie, cookie)
-    res.cookie(sessionCookie, token, { ...cookie, maxAge: 30 * 86400_000 })
+    if (result.registration) {
+      result.setCookie(res)
+      return result.registration
+    }
+    const { account } = result
+    if (!account) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
+    const session = await this.access.describe(account, tenantId, true)
+    const setCookie = await this.db.transaction((q) => issueSession(q, req, { userId: account.id }))
+    setCookie(res)
     return session
   }
 
@@ -106,8 +108,8 @@ export class AuthController {
   }
 
   @Get('me')
-  me(@Req() req: Request) {
-    return this.access.session(req, { includePhotos: true })
+  async me(@Req() req: Request): Promise<AuthState> {
+    return (await this.access.registration(req)) ?? this.access.session(req, { includePhotos: true })
   }
 
   @Patch('me')

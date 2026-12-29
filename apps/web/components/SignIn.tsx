@@ -12,37 +12,14 @@ import {
   type KeyboardEvent,
   type ClipboardEvent,
 } from 'react'
-import { ArrowLeft, PencilLine, RefreshCw, Smartphone, UserRound } from 'lucide-react'
+import { ArrowLeft, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
-import {
-  api,
-  ApiError,
-  canCreateSalon,
-  englishDigits,
-  fullNameError,
-  normalizeFullName,
-  persianDigits,
-  formatNumber,
-  type Session,
-} from '@/lib/api'
-import { planDestination } from '@/lib/salon-routes'
+import { api, ApiError, englishDigits, persianDigits, formatNumber, type AuthState } from '@/lib/api'
+import { signInDestination } from '@/lib/salon-routes'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
 import { PanelLoading } from './PanelLoading'
 import s from './SignIn.module.css'
-
-function destination(session: Session, register: boolean) {
-  const query = new URLSearchParams(location.search)
-  const next = query.get('next')
-  if (session.user.isAdmin) {
-    return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
-  }
-  const plan = planDestination(session, query)
-  if (plan) return plan
-  if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
-  if (register && canCreateSalon(session)) return '/dashboard/new'
-  return session.salons.length ? '/dashboard' : '/dashboard/new'
-}
 
 const blank = ['', '', '', '']
 
@@ -56,12 +33,10 @@ export function SignIn({
   hasSessionCookie: boolean
 }) {
   const mobile = useRef<HTMLInputElement>(null)
-  const nameInput = useRef<HTMLInputElement>(null)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [phone, setPhone] = useState('')
   const [digits, setDigits] = useState(blank)
-  const [step, setStep] = useState<'phone' | 'code' | 'name'>('phone')
-  const [name, setName] = useState('')
+  const [step, setStep] = useState<'phone' | 'code'>('phone')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [redirecting, setRedirecting] = useState(hasSessionCookie)
@@ -69,8 +44,8 @@ export function SignIn({
   const [resendWait, setResendWait] = useState(0)
 
   const enterPanel = useCallback(
-    (session: Session) => {
-      location.replace(destination(session, register))
+    (state: AuthState) => {
+      location.replace(signInDestination(state, new URLSearchParams(location.search), register))
       setRedirecting(true)
     },
     [register],
@@ -79,7 +54,7 @@ export function SignIn({
   useEffect(() => {
     if (!hasSessionCookie) return
     let active = true
-    api<Session>('/me')
+    api<AuthState>('/me')
       .then((session) => {
         if (active) enterPanel(session)
       })
@@ -167,7 +142,6 @@ export function SignIn({
 
   function editPhone() {
     setStep('phone')
-    setName('')
     setError('')
     setResendWait(0)
     setDigits(blank)
@@ -177,14 +151,6 @@ export function SignIn({
     event.preventDefault()
     if (busy) return
     if (step === 'phone') return requestCode()
-    if (step === 'name') {
-      const message = fullNameError(name)
-      if (message) {
-        setError(message)
-        nameInput.current?.focus()
-        return
-      }
-    }
     const firstEmpty = digits.indexOf('')
     if (firstEmpty !== -1) {
       setError('کد تأیید را کامل وارد کنید.')
@@ -194,23 +160,16 @@ export function SignIn({
     setBusy(true)
     setError('')
     try {
-      const result = await api<Session | { needsName: true }>('/auth/verify', 'POST', {
+      const result = await api<AuthState>('/auth/verify', 'POST', {
         phone,
         code: digits.join(''),
-        ...(step === 'name' && { name: normalizeFullName(name) }),
       })
-      if ('needsName' in result) setStep('name')
-      else enterPanel(result)
+      enterPanel(result)
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 400) {
         setError(reason.message)
-        if (step === 'name' && reason.code === 'INVALID_FULL_NAME') {
-          nameInput.current?.focus()
-        } else {
-          setStep('code')
-          setDigits(blank)
-          focus(0)
-        }
+        setDigits(blank)
+        focus(0)
       } else if (reason instanceof ApiError && reason.status === 403) {
         editPhone()
       }
@@ -224,9 +183,8 @@ export function SignIn({
   const title = {
     phone: invite ? 'ورود به پنل همکاران' : register ? 'ساخت حساب میرای' : 'ورود به میرای',
     code: 'کد تأیید را وارد کنید',
-    name: 'تکمیل ثبت‌نام',
   }
-  const submitLabel = { phone: 'دریافت کد تأیید', code: 'تأیید و ادامه', name: 'ساخت حساب و ادامه' }
+  const submitLabel = { phone: 'دریافت کد تأیید', code: 'تأیید و ادامه' }
 
   return (
     <main className={s.wrap}>
@@ -237,21 +195,12 @@ export function SignIn({
         <div className={s.heading}>
           {step === 'phone' ? (
             <BackLink href="/" label="بازگشت به صفحهٔ اصلی" />
-          ) : step === 'code' ? (
-            <BackButton label="بازگشت به شماره موبایل" onClick={editPhone} disabled={busy} />
           ) : (
-            <BackButton
-              label="بازگشت به کد تأیید"
-              disabled={busy}
-              onClick={() => {
-                setError('')
-                setStep('code')
-              }}
-            />
+            <BackButton label="بازگشت به شماره موبایل" onClick={editPhone} disabled={busy} />
           )}
           <h1>{title[step]}</h1>
         </div>
-        {step !== 'phone' ? (
+        {step === 'code' ? (
           <div className={s.number}>
             <bdi dir="ltr">{persianDigits(phone)}</bdi>
             <button type="button" className={s.edit} disabled={busy} onClick={editPhone}>
@@ -264,37 +213,11 @@ export function SignIn({
               ? 'شماره موبایلی را وارد کنید که سالن برای دعوت شما ثبت کرده است.'
               : register
                 ? 'با هر شمارهٔ موبایل می‌توانید یک سالن ثبت کنید و شعبه‌هایش را به همان سالن اضافه کنید.'
-                : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
+                : 'اگر حساب ندارید، بعد از تأیید شماره وارد فرم ساخت سالن می‌شوید.'}
           </p>
         )}
         <form key={step} onSubmit={submit} noValidate aria-busy={busy}>
-          {step === 'name' ? (
-            <>
-              <label htmlFor="full-name">نام و نام خانوادگی</label>
-              <div className={s.entry}>
-                <UserRound size={20} aria-hidden />
-                <Input
-                  ref={nameInput}
-                  id="full-name"
-                  name="name"
-                  autoComplete="name"
-                  autoFocus
-                  placeholder="مثلاً نازنین کریمی"
-                  required
-                  maxLength={100}
-                  readOnly={busy}
-                  aria-invalid={!!error}
-                  aria-describedby={error ? 'login-error' : undefined}
-                  value={name}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value
-                    setName(value)
-                    if (error) setError(fullNameError(value))
-                  }}
-                />
-              </div>
-            </>
-          ) : step === 'code' ? (
+          {step === 'code' ? (
             <div className={s.code} dir="ltr" role="group" aria-label="کد تأیید چهاررقمی">
               {digits.map((digit, index) => (
                 <Input

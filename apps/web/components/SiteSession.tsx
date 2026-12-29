@@ -10,12 +10,13 @@ import {
   onSessionChange,
   type Period,
   type Plan,
-  type Session,
+  type AuthState,
 } from '@/lib/api'
 
 type SiteRole = 'guest' | 'owner' | 'creator' | 'staff' | 'admin' | 'pending'
 
-function siteRole(session: Session): SiteRole {
+function siteRole(session: AuthState): SiteRole {
+  if ('needsSalon' in session) return 'creator'
   if (session.user.isAdmin) return 'admin'
   if (ownedSalon(session)) return 'owner'
   return canCreateSalon(session) ? 'creator' : 'staff'
@@ -32,7 +33,7 @@ export function SiteSession({ signedIn, children }: { signedIn: boolean; childre
       const controller = new AbortController()
       active = controller
       setRole('pending')
-      api<Session>('/me', 'GET', undefined, controller.signal)
+      api<AuthState>('/me', 'GET', undefined, controller.signal)
         .then((session) => {
           if (!controller.signal.aborted) setRole(siteRole(session))
         })

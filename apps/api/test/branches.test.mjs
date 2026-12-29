@@ -134,7 +134,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     for (const [caller, status] of [
       [guest, 401],
       [admin, 403],
-      [other, 404],
+      [other, 401],
       [first.owner, 404],
       [tenant, 404],
     ]) {

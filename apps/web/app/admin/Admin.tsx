@@ -20,7 +20,7 @@ import {
   Wallet,
   WalletCards,
 } from 'lucide-react'
-import { api, ApiError, onSessionChange, type Session, type AdminData } from '@/lib/api'
+import { api, ApiError, onSessionChange, type AuthState, type AdminData } from '@/lib/api'
 import { MobileSheets } from '@/components/Modal'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
@@ -140,8 +140,8 @@ function AdminPanel() {
     const checkSession = async () => {
       const current = sequence.current
       try {
-        const { user } = await api<Session>('/me', 'GET', undefined, controller.signal)
-        if (user.isAdmin) return
+        const session = await api<AuthState>('/me', 'GET', undefined, controller.signal)
+        if ('user' in session && session.user.isAdmin) return
       } catch (err) {
         if (!(err instanceof ApiError) || ![401, 403, 404].includes(err.status)) return
       }

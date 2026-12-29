@@ -28,8 +28,8 @@ export function ownerFactory(base) {
   return async () => {
     const owner = client(base)
     const phone = '09129' + String(++sequence).padStart(6, '0')
-    const { user } = await owner.login(phone)
-    return { owner, phone, ownerName: user.name }
+    assert.deepEqual(await owner.login(phone), { needsSalon: true, phone })
+    return { owner, phone, ownerName: 'نگار رضایی' }
   }
 }
 
@@ -53,6 +53,7 @@ export async function boot(t) {
         DATABASE_URL: '',
         MIRAY_DATA_DIR: dir,
         MIRAY_ADMIN_PHONE: adminPhone,
+        MIRAY_ADMIN_NAME: 'مدیر میرای',
       },
     },
   )
@@ -87,8 +88,7 @@ export function callback(checkout, status = 'OK') {
   return { checkoutId: checkout.checkoutId, authority: url.pathname.split('/').at(-1), status }
 }
 
-export function client(base, host = 'localhost') {
-  const cookies = new Map()
+export function client(base, host = 'localhost', cookies = new Map()) {
   async function raw(path, method = 'GET', data, overrideHost = host) {
     const response = await fetch(base + path, {
       method,
@@ -120,13 +120,10 @@ export function client(base, host = 'localhost') {
     )
     return result
   }
-  async function login(phone, name = 'نگار رضایی') {
+  async function login(phone) {
     await send('/auth/request', 'POST', { phone })
-    const otp = { phone, code: '۱۲۳۴' }
-    const result = await send('/auth/verify', 'POST', otp)
-    if (!result.needsName) return result
-    assert.deepEqual(result, { needsName: true })
-    return send('/auth/verify', 'POST', { ...otp, name })
+    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
   }
-  return { send, login, request, raw }
+  const copy = () => client(base, host, new Map(cookies))
+  return { send, login, request, raw, copy }
 }

@@ -8,9 +8,9 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
   const admin = client(base)
   const owner = client(base)
   await admin.login(adminPhone)
-  const { user } = await owner.login(ownerPhone)
+  await owner.login(ownerPhone)
   const salon = await owner.send('/salons', 'POST', {
-    ownerName: user.name,
+    ownerName: 'نگار رضایی',
     name: 'سالن نسترن',
     slug: 'nastaran',
   })

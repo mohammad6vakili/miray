@@ -387,6 +387,24 @@ function SalonPicker({ select, close }: { select: (id: string) => void; close: (
   )
 }
 
+export function RegistrationFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.shell + ' ' + f.frame} data-standalone="true">
+      <header className={f.toolbar}>
+        <div className={f.toolbarInner}>
+          <Link href="/" aria-label="میرای" className={f.logo}>
+            <Brand />
+          </Link>
+          <LogoutButton className={s.textAction} redirectTo="/login" changePhone>
+            تغییر شماره موبایل
+          </LogoutButton>
+        </div>
+      </header>
+      <main className={f.main}>{children}</main>
+    </div>
+  )
+}
+
 export function AppFrame({
   children,
   selectSalon,

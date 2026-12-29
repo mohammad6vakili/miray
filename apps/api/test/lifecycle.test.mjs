@@ -4,64 +4,86 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { adminPhone, boot, callback, client, invalidFullNames, ownerPhone } from './fixture.mjs'
 
-test('registration waits for a valid full name without consuming the OTP or leaving a blank account', async (t) => {
+test('a verified phone can register a salon but has no account until the owner name and salon are saved together', async (t) => {
   const base = await boot(t)
   const admin = client(base)
-  await admin.login(adminPhone)
+  const { user: manager } = await admin.login(adminPhone)
+  assert.equal(manager.isAdmin, true)
+  assert.equal(manager.name, 'مدیر میرای')
   const owner = client(base)
   const phone = ownerPhone
   const otp = { phone, code: '۱۲۳۴' }
-  const accounts = async (mobile = phone) =>
-    (await admin.send('/admin')).users.filter((user) => user.phone === mobile)
-  const register = (name, status) => owner.send('/auth/verify', 'POST', { ...otp, name }, status)
+  const pending = { needsSalon: true, phone }
+  const salon = { slug: 'aftab', name: 'آفتاب' }
+  const accounts = async () => (await admin.send('/admin')).users.filter((user) => user.phone === phone)
   await owner.send('/auth/request', 'POST', { phone })
-  await owner.send('/auth/verify', 'POST', { phone, code: '4321', name: 'نگار رضایی' }, 400)
-  assert.deepEqual(await register(), { needsName: true })
+  await owner.send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
   await owner.send('/me', 'GET', undefined, 401)
+  const challenge = owner.copy()
+  assert.deepEqual(await owner.send('/auth/verify', 'POST', { ...otp, name: 'نام قدیمی' }), pending)
+  await challenge.send('/auth/verify', 'POST', otp, 400)
+  assert.deepEqual(await owner.send('/me'), pending)
   assert.deepEqual(await accounts(), [])
-  for (const [index, name] of invalidFullNames.entries()) {
-    const rejected = client(base)
-    const incomplete = { phone: '0912123' + String(index).padStart(4, '0'), code: '1234' }
-    await rejected.send('/auth/request', 'POST', { phone: incomplete.phone })
-    await rejected.send('/auth/verify', 'POST', { ...incomplete, name }, 400)
-    await rejected.send('/me', 'GET', undefined, 401)
-    assert.deepEqual(await accounts(incomplete.phone), [])
-    assert.deepEqual(await rejected.send('/auth/verify', 'POST', incomplete), { needsName: true })
-  }
+  await owner.send('/admin', 'GET', undefined, 401)
+  await owner.send('/me', 'PATCH', { name: 'سارا احمدی' }, 401)
+  await owner.send('/me/avatar', 'PATCH', { avatar: null }, 401)
+  await owner.send('/me', 'GET', undefined, 401, '127.0.0.1')
+  await owner.send('/salons/availability/aftab', 'GET', undefined, 401, '127.0.0.1')
+  assert.deepEqual(await owner.send('/salons/availability/aftab'), { status: 'available' })
 
-  // An independent tab may still be on the registration step when the first tab finishes.
-  const second = client(base)
-  await second.send('/auth/request', 'POST', { phone })
-  assert.deepEqual(await second.send('/auth/verify', 'POST', otp), { needsName: true })
-  const { user } = await register('  سارا   نیک‌پی  ')
+  const data = { ...salon, ownerName: '  سارا   نیک‌پی  ', phone: '02112345678' }
+  await owner.send('/salons', 'POST', data, 401, '127.0.0.1')
+  await owner.send('/salons', 'POST', salon, 400)
+  for (const name of invalidFullNames) {
+    await owner.send('/salons', 'POST', { ...salon, ownerName: name }, 400)
+  }
+  await owner.send('/salons', 'POST', { ...data, city: 'رشت' }, 400)
+  await owner.send('/salons', 'POST', { ...data, name: '' }, 400)
+  await owner.send('/salons', 'POST', { ...data, phone: '1234' }, 400)
+  assert.deepEqual(await accounts(), [])
+  assert.deepEqual(await owner.send('/me'), pending)
+
+  const beforeCreation = owner.copy()
+  const created = await owner.send('/salons', 'POST', data)
+  const { user, salons } = await owner.send('/me')
+  assert.equal(user.phone, phone)
   assert.equal(user.name, 'سارا نیک‌پی')
-  await register('شبنم شریفی', 400)
-  const other = await second.send('/auth/verify', 'POST', { ...otp, name: 'شبنم شریفی' })
-  assert.equal(other.user.id, user.id)
-  assert.equal(other.user.name, user.name)
-  assert.equal((await accounts()).length, 1)
+  assert.equal(salons.length, 1)
+  assert.equal(salons[0].id, created.id)
+  assert.equal(created.phone, data.phone)
+  assert.equal(created.name, salon.name)
+  const records = await accounts()
+  assert.equal(records.length, 1)
+  assert.equal(records[0].id, user.id)
+  assert.equal(records[0].name, user.name)
+  await beforeCreation.send('/me', 'GET', undefined, 401)
+  await beforeCreation.send('/salons', 'POST', { ...data, slug: 'another' }, 401)
+
+  // Another login must not replace the name collected by the salon form.
   for (const name of [undefined, 'ناقص']) {
     const returning = client(base)
     await returning.send('/auth/request', 'POST', { phone })
     const loggedIn = await returning.send('/auth/verify', 'POST', { ...otp, name })
+    assert.equal(loggedIn.user.id, user.id)
     assert.equal(loggedIn.user.name, user.name)
   }
-
-  const salon = { slug: 'aftab', name: 'آفتاب' }
-  await owner.send('/salons', 'POST', salon, 400)
-  for (const name of invalidFullNames) {
-    await owner.send('/me', 'PATCH', { name }, 400)
-    await owner.send('/salons', 'POST', { ...salon, ownerName: name }, 400)
-  }
-  const before = await owner.send('/me')
-  assert.equal(before.user.name, user.name)
-  assert.deepEqual(before.salons, [])
+  for (const name of invalidFullNames) await owner.send('/me', 'PATCH', { name }, 400)
+  assert.equal((await owner.send('/me')).user.name, user.name)
   const updated = await owner.send('/me', 'PATCH', { name: 'Mary-Jane O’Connor' })
   assert.equal(updated.user.name, 'Mary-Jane O’Connor')
-  const created = await owner.send('/salons', 'POST', { ...salon, ownerName: '  مهسا   سادات حسینی ' })
-  assert.equal(created.name, salon.name)
-  assert.equal((await second.send('/me')).user.name, 'مهسا سادات حسینی')
-  assert.equal((await accounts())[0].name, 'مهسا سادات حسینی')
+  assert.equal((await accounts())[0].name, updated.user.name)
+})
+
+test('logging out cancels a pending registration without creating an account', async (t) => {
+  const base = await boot(t)
+  const guest = client(base)
+  assert.deepEqual(await guest.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
+  const previous = guest.copy()
+  await guest.send('/auth/logout', 'POST')
+  await guest.send('/me', 'GET', undefined, 401)
+  await previous.send('/me', 'GET', undefined, 401)
+  await previous.send('/salons', 'POST', { slug: 'yas', name: 'سالن یاس', ownerName: 'سارا کریمی' }, 401)
+  assert.deepEqual(await guest.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
 })
 
 test('profile photos are private to the account, normalized and removable', async (t) => {
@@ -75,7 +97,9 @@ test('profile photos are private to the account, normalized and removable', asyn
     return prefix + (await image.jpeg().withMetadata().toBuffer()).toString('base64')
   }
   await update(null, 401)
-  assert.equal((await owner.login(ownerPhone)).user.avatar, null)
+  await owner.login(ownerPhone)
+  await owner.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose', ownerName: 'سارا کریمی' })
+  assert.equal((await owner.send('/me')).user.avatar, null)
   await update(await jpeg(192))
   const { avatar } = (await owner.send('/me')).user
   assert.match(avatar, /^data:image\/webp;base64,/)
@@ -110,11 +134,8 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
     admin = client(base)
   const availability = '/salons/availability/'
   await a.send(availability + 'rose', 'GET', undefined, 401)
-  const first = await a.login('۰۹۱۲۰۰۰۰۰۰۱')
-  assert.equal(first.user.phone, ownerPhone)
+  assert.deepEqual(await a.login('۰۹۱۲۰۰۰۰۰۰۱'), { needsSalon: true, phone: ownerPhone })
   await a.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
-  await a.send('/me', 'PATCH', { name: 'مالک سالن' })
-  assert.equal((await a.send('/me')).user.name, 'مالک سالن')
   assert.deepEqual(await a.send(availability + 'rose'), { status: 'available' })
   assert.deepEqual(await a.send(availability + 'ADMIN'), { status: 'reserved' })
   await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'Admin' }, 409)
@@ -122,6 +143,9 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
     await a.send(availability + invalid, 'GET', undefined, 400)
   }
   const salon = await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'rose' })
+  const first = await a.send('/me')
+  assert.equal(first.user.phone, ownerPhone)
+  assert.equal(first.user.name, 'مالک سالن')
   const path = '/salons/' + salon.id
   const another = { ownerName: 'ملیکا نوری', name: 'سالن دوم', slug: 'rose-two' }
   const blocked = await a.send(availability + another.slug, 'GET', undefined, 409)

@@ -405,6 +405,9 @@ export type SubscriptionQuote = {
   available: boolean
 }
 export type Session = { user: User; salons: Salon[]; tenantId: string | null }
+// Verified phone numbers can only continue onboarding until a named account exists.
+export type PendingRegistration = { needsSalon: true; phone: string }
+export type AuthState = Session | PendingRegistration
 // A session includes the owner's salon and any staff memberships visible on
 // this host. A staff membership never consumes the user's ownership slot.
 export function ownedSalon(session: Session) {

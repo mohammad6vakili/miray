@@ -28,7 +28,7 @@ import { planChoice, type PlanChoice } from '@/lib/salon-routes'
 import { ContactFields, useContactFields } from '../ContactFields'
 import { PlanOptions } from './PlanOptions'
 import c from './Onboarding.module.css'
-import { handleFailure, useValidation, useDashboard, planName } from '../shared'
+import { handleFailure, useValidation, useSalonSetup, planName } from '../shared'
 import s from '../dashboard.module.css'
 
 type AddressStatus = SlugAvailability['status'] | 'checking' | 'invalid' | 'failed'
@@ -120,7 +120,7 @@ function Progress({
 }
 
 export default function CreateSalon() {
-  const { salon, user, finishSetup, refresh } = useDashboard()
+  const { salon, phone, name: accountName, finishSetup, refresh } = useSalonSetup()
   const query = useSearchParams()
   const initialPlan = planChoice(query)
   const [step, setStep] = useState(0)
@@ -133,7 +133,7 @@ export default function CreateSalon() {
   const [plan, setPlan] = useState<Plan | undefined>(initialPlan?.plan)
   const [months, setMonths] = useState<Period>(initialPlan?.months ?? 1)
   const [ownerDraft, setOwnerDraft] = useState<string>()
-  const ownerName = ownerDraft ?? user.name ?? ''
+  const ownerName = ownerDraft ?? accountName
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [check, setCheck] = useState<{ slug: string; status: AddressStatus }>()
@@ -320,7 +320,7 @@ export default function CreateSalon() {
                   />
                   {fields.message('ownerName')}
                   <span className={s.subtle} id="owner-phone">
-                    این نام برای حساب <bdi dir="ltr">{persianDigits(user.phone)}</bdi> ثبت می‌شود.
+                    این نام برای حساب <bdi dir="ltr">{persianDigits(phone)}</bdi> ثبت می‌شود.
                   </span>
                 </div>
                 <label className={s.field}>

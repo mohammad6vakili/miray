@@ -109,7 +109,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await tenant.login(b.phone)
       for (const [caller, status] of [
         [client(base), 401],
-        [stranger, 404],
+        [stranger, 401],
         [b.owner, 404],
         [admin, 403],
         [tenant, 404],
@@ -201,8 +201,13 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const staff = a.staff + '/' + first.id
       await tenant.send('/auth/request', 'POST', { phone })
       await tenant.send('/auth/verify', 'POST', { phone, code: '1234' }, 403)
+      // A previous invitation created an account whose access has since been revoked.
+      const earlier = await create('staff-previous', 'base')
+      const prior = await earlier.invite(phone, { name: 'هانیه صادقی' })
+      await earlier.edit(prior, { invited: false })
       const oldSession = client(base)
-      const existing = await oldSession.login(phone, 'هانیه صادقی')
+      const existing = await oldSession.login(phone)
+      assert.equal(existing.user.name, 'هانیه صادقی')
       assert.deepEqual(existing.salons, [])
       assert.notEqual(existing.user.name, first.name)
       const pending = await a.edit(first, { invited: true })
@@ -276,7 +281,17 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     const b = await create('team-north', 'base')
     const c = await create('team-south', 'base')
     const north = await b.invite(phone, { kind: 'employee' })
+    // The invitation created a named user after the phone had already been verified.
+    // The unfinished signup must not rename this person or inherit staff access.
+    await owner.send(
+      '/salons',
+      'POST',
+      { name: 'سالن من', slug: 'personal', ownerName: account.ownerName },
+      401,
+    )
+    await owner.send('/me', 'GET', undefined, 401)
     const staffOnly = await owner.login(phone)
+    assert.equal(staffOnly.user.name, north.name)
     assert.deepEqual(
       staffOnly.salons.map((s) => s.staff.id),
       [north.id],
@@ -286,6 +301,8 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     const a = await create('personal', 'pro', account)
     const south = await c.invite(phone, { kind: 'employee', role: 'reception' })
     const mixed = await owner.login(phone)
+    assert.equal(mixed.user.id, staffOnly.user.id)
+    assert.equal(mixed.user.name, account.ownerName)
     assert.deepEqual(
       mixed.salons.filter((s) => !s.staff).map((s) => s.id),
       [a.salon.id],

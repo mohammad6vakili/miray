@@ -3,6 +3,7 @@ import {
   ownedSalon,
   periods,
   plans,
+  type AuthState,
   type Period,
   type Plan,
   type Session,
@@ -46,6 +47,25 @@ export function planDestination(session: Session, query: Query) {
   if (!choice) return null
   if (ownedSalon(session)) return '/dashboard/subscription' + planQuery(choice)
   return canCreateSalon(session) ? '/dashboard/new' + planQuery(choice) : '/dashboard'
+}
+
+export function signInDestination(state: AuthState, query: Query, register: boolean) {
+  const next = query.get('next')
+  if ('needsSalon' in state) {
+    // A verified phone can only open setup. Retain a plan from a login redirect
+    // without replaying any checkout, review, or other dashboard parameters.
+    const nested = next?.match(/^\/dashboard\/(?:new|subscription)\?([^#]*)/)?.[1]
+    const choice = planChoice(query) ?? (nested && planChoice(new URLSearchParams(nested)))
+    return '/dashboard/new' + (choice ? planQuery(choice) : '')
+  }
+  if (state.user.isAdmin) {
+    return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
+  }
+  const plan = planDestination(state, query)
+  if (plan) return plan
+  if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
+  if (register && canCreateSalon(state)) return '/dashboard/new'
+  return state.salons.length ? '/dashboard' : '/dashboard/new'
 }
 
 // Only an explicit choice in the last step should open the payment review.

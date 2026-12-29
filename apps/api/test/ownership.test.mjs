@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { test } from 'node:test'
-import { boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
 
 test('two sessions of one mobile account can register only one salon and one primary branch', async (t) => {
   const base = await boot(t)
@@ -10,8 +10,8 @@ test('two sessions of one mobile account can register only one salon and one pri
   const second = client(base)
   const local = await first.login(ownerPhone)
   const international = await second.login('+۹۸ (۹۱۲) ۰۰۰-۰۰۰۱')
-  assert.equal(international.user.phone, ownerPhone)
-  assert.equal(international.user.id, local.user.id)
+  assert.deepEqual(local, { needsSalon: true, phone: ownerPhone })
+  assert.deepEqual(international, local)
 
   const phone = '02112345678'
   const choices = [
@@ -42,6 +42,12 @@ test('two sessions of one mobile account can register only one salon and one pri
     assert.equal(branches[0].phone, phone)
     return branches[0].id
   }
+  // A losing registration cannot use its pre-creation token to access the winner's account.
+  const clients = [first, second]
+  await clients[loser].send('/me', 'GET', undefined, 401)
+  await clients[loser].send('/salons/' + salon.id + '/settings', 'GET', undefined, 401)
+  const signedIn = await clients[loser].login(ownerPhone)
+  assert.equal(signedIn.user.id, (await clients[winner].send('/me')).user.id)
   assert.equal(await primary(first), await primary(second))
 
   // A used slug conflicts separately. The losing slug and shared contact line remain usable.
@@ -50,7 +56,10 @@ test('two sessions of one mobile account can register only one salon and one pri
   const conflict = await other.send('/salons', 'POST', choices[winner], 409)
   assert.notEqual(conflict.code, 'SALON_ALREADY_OWNED')
   assert.match(conflict.message, /آدرس/)
-  assert.equal((await other.send('/me')).user.name, original.user.name)
+  assert.deepEqual(await other.send('/me'), original)
+  const admin = client(base)
+  await admin.login(adminPhone)
+  assert.ok(!(await admin.send('/admin')).users.some((user) => user.phone === original.phone))
   const another = await other.send('/salons', 'POST', choices[loser])
   assert.equal(another.slug, choices[loser].slug)
   assert.equal((await other.send('/me')).user.name, choices[loser].ownerName)
@@ -63,7 +72,7 @@ test('onboarding copies only supplied contact details to the primary branch and 
   const contact = { province: 'گیلان', city: 'رشت', address: 'خیابان گلسار، پلاک ۲۲', phone: '01333334444' }
   for (const skip of [true, false]) {
     const owner = client(base)
-    await owner.login(skip ? ownerPhone : '09120000002')
+    const pending = await owner.login(skip ? ownerPhone : '09120000002')
     const data = {
       ownerName: 'پریسا درخشان زاده',
       name: 'سالن یاس',
@@ -74,7 +83,7 @@ test('onboarding copies only supplied contact details to the primary branch and 
       for (const province of [undefined, 'رشت', 10]) {
         await owner.send('/salons', 'POST', { ...data, province }, 400)
       }
-      assert.deepEqual((await owner.send('/me')).salons, [])
+      assert.deepEqual(await owner.send('/me'), pending)
     }
     const salon = await owner.send('/salons', 'POST', data)
     const { branches } = await owner.send('/salons/' + salon.id + '/settings')
