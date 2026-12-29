@@ -63,6 +63,19 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
 }
+/* Keep sidebar lists and mobile menu sheets scrollable without showing a track. */
+.sidebar-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 /* Nested dialogs can unmount in either order during navigation. */
 body:has(dialog[open][aria-modal='true']) {
   overflow: hidden;

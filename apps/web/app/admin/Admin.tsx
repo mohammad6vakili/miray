@@ -250,7 +250,7 @@ function AdminPanel() {
   }
   return (
     <div className={styles.shell}>
-      <aside className={styles.aside}>
+      <aside className={styles.aside + ' sidebar-scroll'}>
         <div className={styles.brand}>
           <button
             type="button"
@@ -267,7 +267,7 @@ function AdminPanel() {
           </Link>
           <span>مدیریت</span>
         </div>
-        <SidebarMenu {...menu} className={styles.nav} storageScope="admin" />
+        <SidebarMenu {...menu} className={styles.nav} scrollable />
         <div className={styles.account}>
           <Link href="/dashboard/account" title="حساب کاربری" aria-label="حساب کاربری">
             <CircleUserRound size={20} />
@@ -329,7 +329,12 @@ function AdminPanel() {
         )}
       </main>
       {menuOpen && (
-        <Dialog title="بخش‌های مدیریت" onClose={() => setMenuOpen(false)} busy={false}>
+        <Dialog
+          className="sidebar-scroll"
+          title="بخش‌های مدیریت"
+          onClose={() => setMenuOpen(false)}
+          busy={false}
+        >
           <SidebarMenu {...menu} close={() => setMenuOpen(false)} />
           <AppVersion className={styles.version} />
         </Dialog>

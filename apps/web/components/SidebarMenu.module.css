@@ -6,13 +6,6 @@
 .menu > .link {
   flex-shrink: 0;
 }
-.scroll {
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #dad6dd transparent;
-  overscroll-behavior: contain;
-}
 .group + .group,
 .link + div > .group:first-child {
   margin-top: 9px;

@@ -201,7 +201,6 @@
   padding: 8px;
   width: 284px;
   max-height: calc(100dvh - var(--header) - 12px);
-  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 19px;
   background: #fff;

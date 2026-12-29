@@ -46,7 +46,6 @@
   flex-direction: column;
   border-left: 1px solid var(--border);
   padding: 22px 12px 16px;
-  overflow-y: auto;
 }
 .brand,
 .account > *,

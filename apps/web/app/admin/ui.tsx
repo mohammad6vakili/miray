@@ -54,12 +54,14 @@ export function Badge({
 }
 
 export function Dialog({
+  className = '',
   title,
   back,
   children,
   onClose,
   busy,
 }: {
+  className?: string
   title: string
   back?: BackAction
   children: ReactNode
@@ -68,7 +70,7 @@ export function Dialog({
 }) {
   const titleId = useId()
   return (
-    <Modal className={styles.dialog} titleId={titleId} busy={busy} onClose={onClose}>
+    <Modal className={styles.dialog + ' ' + className} titleId={titleId} busy={busy} onClose={onClose}>
       <div>
         <div className={styles.dialogTitle}>
           {back && <BackButton {...back} disabled={busy || back.disabled} />}

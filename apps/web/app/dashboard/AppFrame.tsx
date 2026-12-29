@@ -67,7 +67,7 @@ const moreGroups = salonGroups.map((group) => ({
 
 function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
-  const { tenantId, salon, canCreate, user } = useDashboard()
+  const { tenantId, salon, canCreate } = useDashboard()
   const member = salon?.staff
   const work = member?.role === 'member' ? [program] : [program, staff]
   const mobileTabs = member ? [...work, account] : salonTabs
@@ -88,7 +88,7 @@ function Navigation({ more }: { more: () => void }) {
         home={member ? undefined : home}
         groups={groups}
         current={path}
-        storageScope={user.id}
+        scrollable
       />
       <AppVersion className={f.version} />
       <nav
@@ -225,7 +225,12 @@ function ProfileMenu({
   const path = usePathname()
   const { salon, tenantId, user, canCreate, canSwitch } = useDashboard()
   return (
-    <Modal titleId="profile-menu-title" busy={false} className={f.profileMenu} onClose={close}>
+    <Modal
+      titleId="profile-menu-title"
+      busy={false}
+      className={f.profileMenu + ' sidebar-scroll'}
+      onClose={close}
+    >
       <div className={f.userInfo}>
         <Avatar user={user} size={46} />
         <span className={f.identity}>

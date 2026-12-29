@@ -14,7 +14,7 @@ type Props = {
   groups: readonly MenuGroup[]
   current: string
   className?: string
-  storageScope?: string
+  scrollable?: boolean
   close?: () => void
 }
 
@@ -41,43 +41,19 @@ function MenuLink({
   )
 }
 
-function Section({
-  group,
-  current,
-  storageScope,
-  close,
-}: { group: MenuGroup } & Pick<Props, 'current' | 'storageScope' | 'close'>) {
+function Section({ group, current, close }: { group: MenuGroup } & Pick<Props, 'current' | 'close'>) {
   const panelId = useId()
   const panel = useRef<HTMLDivElement>(null)
-  const preference = storageScope && 'miray:sidebar:' + storageScope + ':' + group.id
   const active = group.links.some((item) => item.href === current)
   const [expanded, setExpanded] = useState(true)
 
-  // Visiting a section reveals it without changing the saved choice.
+  // A new visit starts fully expanded. Only reopen a collapsed group when navigating into it.
   useLayoutEffect(() => {
     if (active) setExpanded(true)
-    else if (preference) {
-      try {
-        setExpanded(localStorage.getItem(preference) !== 'collapsed')
-      } catch {
-        /* Storage is optional. */
-      }
-    }
-  }, [active, current, preference])
-
-  function toggle() {
-    setExpanded(!expanded)
-    if (!preference) return
-    try {
-      if (expanded) localStorage.setItem(preference, 'collapsed')
-      else localStorage.removeItem(preference)
-    } catch {
-      /* Keep the in-memory choice when storage is disabled. */
-    }
-  }
+  }, [active, current])
 
   function reveal() {
-    if (!active || !expanded || !storageScope) return
+    if (!active || !expanded) return
     const item = panel.current?.querySelector<HTMLElement>('[aria-current]')
     const list = item?.closest<HTMLElement>('[data-menu-list]')
     if (!item || !list || !list.clientHeight) return
@@ -87,7 +63,7 @@ function Section({
     if (link.bottom > box.bottom) list.scrollTop += link.bottom - box.bottom + 4
     else if (link.top < box.top) list.scrollTop -= box.top - link.top + 4
   }
-  useEffect(reveal, [active, current, expanded, storageScope])
+  useEffect(reveal, [active, current, expanded])
 
   return (
     <div className={s.group}>
@@ -97,7 +73,7 @@ function Section({
         aria-expanded={expanded}
         className={s.trigger}
         data-active={active}
-        onClick={toggle}
+        onClick={() => setExpanded((open) => !open)}
       >
         {group.title}
         {!expanded && <Count value={group.links.reduce((n, item) => n + (item.pending ?? 0), 0)} />}
@@ -122,20 +98,14 @@ function Section({
   )
 }
 
-export function SidebarMenu({ label, home, groups, current, close, storageScope, className = '' }: Props) {
+export function SidebarMenu({ label, home, groups, current, close, scrollable, className = '' }: Props) {
   return (
     <nav aria-label={label} className={s.menu + ' ' + className}>
       {home && <MenuLink item={home} current={current} close={close} />}
-      <div data-menu-list="" className={storageScope ? s.scroll : undefined}>
+      <div data-menu-list={scrollable ? '' : undefined} className={scrollable ? 'sidebar-scroll' : undefined}>
         {groups.map((group) =>
           group.links.length ? (
-            <Section
-              key={group.id}
-              group={group}
-              current={current}
-              close={close}
-              storageScope={storageScope}
-            />
+            <Section key={group.id} group={group} current={current} close={close} />
           ) : null,
         )}
       </div>
