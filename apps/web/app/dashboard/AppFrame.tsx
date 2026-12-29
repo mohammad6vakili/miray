@@ -48,7 +48,7 @@ const subscription = {
 const sms = { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' }
 const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' }
 const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری', short: 'حساب' }
-const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'افزودن سالن' }
+const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'ساخت سالن خودم' }
 
 type SidebarItem = { href: string; title: string; Icon: LucideIcon }
 
@@ -116,7 +116,7 @@ function SidebarGroup({ id, title, links }: { id: string; title: string; links: 
 
 function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
-  const { tenantId, salon } = useDashboard()
+  const { tenantId, salon, canCreate } = useDashboard()
   const member = salon?.staff
   const teamLinks = member?.role === 'member' ? [] : [staff]
   const mobileTabs = member ? [program, ...teamLinks, account] : [home, staff, subscription, sms]
@@ -137,7 +137,7 @@ function Navigation({ more }: { more: () => void }) {
               links={[settings, staff, subscription, sms, domain]}
             />
           )}
-          <SidebarGroup id="account" title="حساب من" links={tenantId ? [account] : [account, addSalon]} />
+          <SidebarGroup id="account" title="حساب من" links={canCreate ? [account, addSalon] : [account]} />
         </div>
       </nav>
       <nav
@@ -179,31 +179,42 @@ function SalonIcon({ salon }: { salon: Salon }) {
 }
 
 function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: () => void }) {
-  const { salon, user } = useDashboard()
+  const { salon, user, canSwitch } = useDashboard()
   const { account, error } = useSmsBalance()
   const displayName = user.name || salon?.staff?.name || persianDigits(user.phone)
   const count = account && !error ? fa(account.total) : error ? '—' : '…'
+  const identity = salon && (
+    <>
+      <SalonIcon salon={salon} />
+      <span className={f.identity}>
+        <strong>{salon.name}</strong>
+        <small className={f.desktop}>
+          <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
+        </small>
+        <small className={f.compact}>
+          {salon.staff ? <UsersRound size={14} /> : <Crown size={14} />}
+          {membership(salon)}
+        </small>
+      </span>
+    </>
+  )
   return (
     <header className={f.toolbar}>
       <div className={f.toolbarInner}>
-        {salon ? (
-          <button className={f.salon} type="button" aria-haspopup="dialog" onClick={switchSalon}>
-            <SalonIcon salon={salon} />
-            <span className={f.identity}>
-              <strong>{salon.name}</strong>
-              <small className={f.desktop}>
-                <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
-              </small>
-              <small className={f.compact}>
-                {salon.staff ? <UsersRound size={14} /> : <Crown size={14} />}
-                {membership(salon)}
-              </small>
-            </span>
-            <ChevronsUpDown size={16} />
-          </button>
-        ) : (
+        {!salon ? (
           <Link href={user.isAdmin ? '/admin' : '/'} aria-label="میرای" className={f.logo}>
             <Brand />
+          </Link>
+        ) : canSwitch ? (
+          <button className={f.salon} type="button" aria-haspopup="dialog" onClick={switchSalon}>
+            {identity}
+            <ChevronsUpDown size={16} />
+          </button>
+        ) : salon.staff ? (
+          <div className={f.salon}>{identity}</div>
+        ) : (
+          <Link className={f.salon} href={settings.href} title={settings.title}>
+            {identity}
           </Link>
         )}
         {salon && !salon.staff && (
@@ -253,7 +264,7 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
 }
 
 function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: () => void }) {
-  const { salon, tenantId, user } = useDashboard()
+  const { salon, tenantId, user, canCreate, canSwitch } = useDashboard()
   return (
     <Modal titleId="profile-menu-title" busy={false} className={f.profileMenu} onClose={close}>
       <div className={f.userInfo}>
@@ -290,17 +301,17 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
             <ChevronLeft size={16} />
           </Link>
         )}
-        {salon && !tenantId && (
+        {canSwitch && (
           <button type="button" onClick={switchSalon}>
             <Store size={19} />
             انتخاب سالن
             <ChevronLeft size={16} />
           </button>
         )}
-        {!tenantId && !user.isAdmin && (
+        {canCreate && (
           <Link href="/dashboard/new" onClick={close}>
             <Plus size={19} />
-            {salon ? 'افزودن سالن' : 'ساخت سالن'}
+            {addSalon.title}
             <ChevronLeft size={16} />
           </Link>
         )}
@@ -321,9 +332,9 @@ function ProfileMenu({ close, switchSalon }: { close: () => void; switchSalon: (
 }
 
 function SalonPicker({ select, close }: { select: (id: string) => void; close: () => void }) {
-  const { salon, salons, tenantId } = useDashboard()
+  const { salon, salons } = useDashboard()
   return (
-    <Dialog title={tenantId ? 'سالن شما' : 'انتخاب سالن'} close={close}>
+    <Dialog title="انتخاب سالن" close={close}>
       <div className={s.stack}>
         {salons.map((item) => (
           <button
@@ -341,16 +352,13 @@ function SalonPicker({ select, close }: { select: (id: string) => void; close: (
               <span className={s.subtle}>
                 <bdi dir="ltr">{item.slug}.getmiray.ir</bdi>
               </span>
-              <span className={s.subtle}>{membership(item)}</span>
+              <span className={s.subtle}>
+                {item.staff ? membership(item) : 'مالک سالن · ' + membership(item)}
+              </span>
             </span>
             {item.id === salon?.id && <Check size={18} />}
           </button>
         ))}
-        {!tenantId && (
-          <Link href="/dashboard/new" className={s.secondary} onClick={close}>
-            <Plus size={19} /> افزودن سالن
-          </Link>
-        )}
       </div>
     </Dialog>
   )
@@ -363,7 +371,7 @@ export function AppFrame({
   children: ReactNode
   selectSalon: (id: string) => void
 }) {
-  const { salon } = useDashboard()
+  const { salon, canSwitch } = useDashboard()
   const path = usePathname()
   const [menu, setMenu] = useState<'profile' | 'salon' | null>(null)
   useEffect(() => setMenu(null), [path])
@@ -385,7 +393,7 @@ export function AppFrame({
         {children}
       </main>
       {menu === 'profile' && <ProfileMenu close={close} switchSalon={switchSalon} />}
-      {menu === 'salon' && <SalonPicker close={close} select={selectSalon} />}
+      {canSwitch && menu === 'salon' && <SalonPicker close={close} select={selectSalon} />}
     </div>
   )
 }

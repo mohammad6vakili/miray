@@ -74,7 +74,8 @@ export function salonStatus(salon: Salon) {
 }
 
 export const domains = { pending: 'در انتظار بررسی', active: 'تأیید شده', rejected: 'رد شده' }
-export const userRole = (user: User) => (user.isAdmin ? 'مدیر میرای' : 'کاربر')
+export const userRole = (user: User, owner: boolean) =>
+  user.isAdmin ? 'مدیر میرای' : owner ? 'مالک سالن' : 'کاربر'
 export const mobile = (phone: string) => <bdi dir="ltr">{persianDigits(phone)}</bdi>
 
 function SalonName({ salon }: { salon: Salon }) {
@@ -219,24 +220,22 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
         })),
       }
     case 'users': {
-      const owned = new Map<string, number>()
-      for (const s of data.salons) owned.set(s.owner.id, (owned.get(s.owner.id) ?? 0) + 1)
+      const owned = new Map(data.salons.map((salon) => [salon.owner.id, salon.name]))
       return {
-        headings: ['نام', 'موبایل', 'نقش', 'تعداد سالن‌ها'],
-        placeholder: 'نام یا شماره موبایل',
-        filters: ['کاربر', 'مدیر میرای'],
-        items: data.users.map((u) => ({
-          key: u.id,
-          status: userRole(u),
-          terms: u.name + ' ' + u.phone,
-          action: action(u.id),
-          cells: [
-            u.name || 'بدون نام',
-            mobile(u.phone),
-            userRole(u),
-            u.isAdmin ? '—' : number(owned.get(u.id) ?? 0),
-          ],
-        })),
+        headings: ['نام', 'موبایل', 'نقش', 'سالن ثبت‌شده'],
+        placeholder: 'نام، شماره موبایل یا نام سالن',
+        filters: ['کاربر', 'مالک سالن', 'مدیر میرای'],
+        items: data.users.map((u) => {
+          const salonName = owned.get(u.id)
+          const role = userRole(u, !!salonName)
+          return {
+            key: u.id,
+            status: role,
+            terms: [u.name, u.phone, salonName].join(' '),
+            action: action(u.id),
+            cells: [u.name || 'بدون نام', mobile(u.phone), role, salonName || '—'],
+          }
+        }),
       }
     }
     case 'payments': {

@@ -65,13 +65,13 @@ function SettingsDialog({
         />
       )
     case 'limit':
-      return <CapacityDialog settings={settings} close={close} />
+      return <CapacityDialog settings={settings} reason={action.reason} close={close} />
     case 'options': {
       const capacity = branchCapacity(salon)
       return (
         <BranchOptions
           branch={action.branch}
-          full={capacity !== null && branches.filter((b) => b.active).length >= capacity}
+          full={capacity !== null && branches.filter((b) => b.enabled).length >= capacity}
           show={show}
           close={close}
         />

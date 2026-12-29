@@ -2,7 +2,7 @@
 
 import { AddressInput, Input } from '@/components/Inputs'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -37,7 +37,7 @@ function normalizeSlug(value: string) {
 }
 
 export default function CreateSalon() {
-  const { salon, saveSalon } = useDashboard()
+  const { salon, saveSalon, refresh } = useDashboard()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [check, setCheck] = useState<{ slug: string; status: AddressStatus }>()
@@ -57,7 +57,6 @@ export default function CreateSalon() {
   const status = check?.slug === slug ? check.status : undefined
   const invalid =
     slugInput['aria-invalid'] || status === 'invalid' || status === 'taken' || status === 'reserved'
-  const router = useRouter()
   const query = useSearchParams()
   const plan = plans.find((p) => p.id === query.get('plan'))
   const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
@@ -81,6 +80,7 @@ export default function CreateSalon() {
         setCheck({ slug, status: result.status })
       } catch (err) {
         if (controller.signal.aborted) return
+        if (err instanceof ApiError && err.code === 'SALON_ALREADY_OWNED') void refresh().catch(handleFailure)
         handleFailure(err)
         setCheck({ slug, status: 'failed' })
       }
@@ -89,7 +89,7 @@ export default function CreateSalon() {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [slug, retry])
+  }, [slug, retry, refresh])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -103,12 +103,14 @@ export default function CreateSalon() {
     try {
       const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug })
       saveSalon(result)
-      router.replace(plan ? '/dashboard/subscription?plan=' + plan.id + '&months=' + months : '/dashboard')
     } catch (err) {
       // The address may have been claimed after the successful check.
       if (err instanceof ApiError && err.status === 409) {
         setReviewing(false)
-        setCheck({ slug, status: 'taken' })
+        if (err.code === 'SALON_ALREADY_OWNED') {
+          setCheck({ slug, status: 'failed' })
+          void refresh().catch(handleFailure)
+        } else setCheck({ slug, status: 'taken' })
       }
       handleFailure(err)
       setSaving(false)
@@ -121,15 +123,15 @@ export default function CreateSalon() {
         <img src="/photos/salon.webp" width={2060} height={763} alt="" />
       </div>
       <div className={s.onboardFields}>
-        <h1>{salon ? 'افزودن سالن جدید' : 'سالن خود را بسازید'}</h1>
+        <h1>سالن خود را بسازید</h1>
         <p>
-          {plan
-            ? 'پس از ساخت سالن، جزئیات پلن ' +
+          با هر شمارهٔ موبایل یک سالن می‌سازید. شعبه‌ها را بعداً در همین سالن اضافه کنید.
+          {plan &&
+            ' پس از ساخت سالن، جزئیات پلن ' +
               plan.name +
               ' برای ' +
               formatNumber(months) +
-              ' ماه را بررسی می‌کنید.'
-            : 'برای شروع فقط نام و آدرس اینترنتی سالن را وارد کنید.'}
+              ' ماه را بررسی می‌کنید.'}
         </p>
         <form noValidate className={s.stack} onSubmit={submit}>
           <label className={s.field}>

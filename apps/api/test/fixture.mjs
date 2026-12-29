@@ -10,6 +10,17 @@ import { setTimeout as delay } from 'node:timers/promises'
 export const adminPhone = '09120000000'
 export const ownerPhone = '09120000001'
 
+// Each salon within a disposable database has its own mobile account.
+export function ownerFactory(base) {
+  let sequence = 0
+  return async () => {
+    const owner = client(base)
+    const phone = '09129' + String(++sequence).padStart(6, '0')
+    await owner.login(phone)
+    return { owner, phone }
+  }
+}
+
 export async function boot(t) {
   const block = createServer().listen(0, '127.0.0.1')
   await once(block, 'listening')

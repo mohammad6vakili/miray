@@ -1,0 +1,93 @@
+import { strict as assert } from 'node:assert'
+import { readFile, readdir } from 'node:fs/promises'
+import { PGlite } from '@electric-sql/pglite'
+import { test } from 'node:test'
+import { boot, client, ownerPhone } from './fixture.mjs'
+
+test('two sessions of one mobile account can register only one salon and one primary branch', async (t) => {
+  const base = await boot(t)
+  const first = client(base)
+  const second = client(base)
+  const local = await first.login(ownerPhone)
+  const international = await second.login('+۹۸ (۹۱۲) ۰۰۰-۰۰۰۱')
+  assert.equal(international.user.phone, ownerPhone)
+  assert.equal(international.user.id, local.user.id)
+
+  const phone = '02112345678'
+  const choices = [
+    { slug: 'yas', name: 'سالن یاس', phone },
+    { slug: 'laleh', name: 'سالن لاله', phone },
+  ]
+  const results = await Promise.all([
+    first.request('/salons', 'POST', choices[0]),
+    second.request('/salons', 'POST', choices[1]),
+  ])
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409])
+  const winner = results.findIndex((r) => r.status === 201)
+  const salon = results[winner].result
+  const loser = 1 - winner
+  assert.equal(salon.slug, choices[winner].slug)
+  assert.equal(results[loser].result.code, 'SALON_ALREADY_OWNED')
+
+  const primary = async (session) => {
+    const { salons } = await session.send('/me')
+    assert.deepEqual(
+      salons.map((s) => s.id),
+      [salon.id],
+    )
+    const { branches } = await session.send('/salons/' + salon.id + '/settings')
+    assert.equal(branches.length, 1)
+    assert.ok(branches[0].primary && branches[0].active)
+    assert.equal(branches[0].phone, phone)
+    return branches[0].id
+  }
+  assert.equal(await primary(first), await primary(second))
+
+  // A used slug conflicts separately. The losing slug and shared contact line remain usable.
+  const other = client(base)
+  await other.login('09120000002')
+  const conflict = await other.send('/salons', 'POST', choices[winner], 409)
+  assert.notEqual(conflict.code, 'SALON_ALREADY_OWNED')
+  assert.match(conflict.message, /آدرس/)
+  const another = await other.send('/salons', 'POST', choices[loser])
+  assert.equal(another.slug, choices[loser].slug)
+  assert.equal(another.phone, salon.phone)
+  assert.notEqual(another.id, salon.id)
+})
+
+test('legacy ownership conflicts stop the migration without losing either salon or its branches', async (t) => {
+  const db = new PGlite()
+  t.after(() => db.close())
+  const dir = new URL('../migrations/', import.meta.url)
+  const migrate = async (name) => {
+    const sql = await readFile(new URL(name, dir), 'utf8')
+    await db.transaction((tx) => tx.exec(sql))
+  }
+  for (const name of (await readdir(dir)).sort()) {
+    if (name.endsWith('.sql') && name < '012') await migrate(name)
+  }
+  const {
+    rows: [first, second],
+  } = await db.query("INSERT INTO users(phone) VALUES ('09120000001'),('09120000002') RETURNING id")
+  await db.query("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Yas','yas'),($1,'Laleh','laleh')", [
+    first.id,
+  ])
+  const records = async () =>
+    (
+      await db.query(
+        'SELECT s.id, s.slug, b.id AS branch FROM salons s JOIN branches b ON b.salon_id=s.id WHERE b.is_primary ORDER BY slug',
+      )
+    ).rows
+  const before = await records()
+  assert.equal(before.length, 2)
+  const migration = '012_one_salon_per_owner.sql'
+  await assert.rejects(migrate(migration), { code: '23505' })
+  assert.deepEqual(await records(), before)
+  await db.query("UPDATE salons SET owner_id=$1 WHERE slug='laleh'", [second.id])
+  await migrate(migration)
+  assert.deepEqual(await records(), before)
+  await assert.rejects(db.query("UPDATE salons SET owner_id=$1 WHERE slug='laleh'", [first.id]), {
+    code: '23505',
+    constraint: 'salons_one_per_owner',
+  })
+})

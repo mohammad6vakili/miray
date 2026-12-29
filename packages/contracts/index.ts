@@ -381,6 +381,16 @@ export type SubscriptionQuote = {
   available: boolean
 }
 export type Session = { user: User; salons: Salon[]; tenantId: string | null }
+// A session includes the owner's salon and any staff memberships visible on
+// this host. A staff membership never consumes the user's ownership slot.
+export function ownedSalon(session: Session) {
+  return session.salons.find((salon) => !salon.staff)
+}
+
+export function canCreateSalon(session: Session) {
+  return !session.user.isAdmin && !session.tenantId && !ownedSalon(session)
+}
+
 export type SubscriptionReceipt = {
   plan: Plan
   action: SubscriptionAction

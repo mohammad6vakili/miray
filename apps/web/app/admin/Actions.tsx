@@ -2,6 +2,7 @@ import { Textarea } from '@/components/Inputs'
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Undo2 } from 'lucide-react'
 import {
+  branchCapacity,
   featureCatalog,
   hasFeature,
   includesFeature,
@@ -149,10 +150,12 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
     const { suspended, scheduled } = salon
     const canGrant = !suspended && !scheduled
     const rights = featureCatalog.filter((f) => hasFeature(salon, f.id))
+    const currentLimit = branchCapacity(salon)
     const toggle = suspended ? 'رفع تعلیق' : 'تعلیق سالن'
     const grantPlan = () => {
       if (!canGrant) return
       const lost = rights.filter((f) => !includesFeature(plan, f.id))
+      const limit = plans.find((item) => item.id === plan)!.branches
       if (!grant.current || grant.current.plan !== plan || grant.current.months !== months) {
         grant.current = { plan, months, requestId: crypto.randomUUID() }
       }
@@ -167,6 +170,13 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               (salon.plan === plan
                 ? 'مدت جدید به اعتبار فعلی اضافه می‌شود.'
                 : 'پلن همین حالا تغییر می‌کند و اعتبار باقی‌مانده با نرخ پلن جدید محاسبه می‌شود.')}
+            {limit !== null && (currentLimit === null || currentLimit > limit) && (
+              <>
+                {' '}
+                سقف ثبت شعبه به {number(limit)} می‌رسد. شعبهٔ اصلی در اولویت است و اطلاعات شعبه‌های خارج از
+                ظرفیت حفظ می‌شود.
+              </>
+            )}
             {!!lost.length && ' دسترسی به ' + lost.map((f) => f.title).join(' و ') + ' قطع می‌شود.'}
           </>
         ),
@@ -201,6 +211,10 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             ],
             ['وضعیت', salonStatus(salon)],
             ['پلن', planName(salon.plan)],
+            [
+              'سقف ثبت شعبه',
+              currentLimit === null ? 'نامحدود' : number(currentLimit) + ' با احتساب شعبهٔ اصلی',
+            ],
             ['پایان دوره', salon.expiresAt && dateTime(salon.expiresAt)],
             ['امکانات فعال پلن', rights.map((f) => f.title).join('، ')],
             ['اعتبار اشتراک', number(salon.credit) + ' تومان'],
@@ -293,7 +307,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
   if (type === 'users') {
     const user = data.users.find((u) => u.id === id)
     if (user) {
-      const owned = data.salons.filter((s) => s.owner.id === user.id)
+      const owned = data.salons.find((s) => s.owner.id === user.id)
       return show(
         'مشخصات کاربر',
         <>
@@ -301,17 +315,13 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
             rows={[
               ['نام', user.name],
               ['شماره موبایل', mobile(user.phone)],
-              ['نقش', userRole(user)],
+              ['نقش', userRole(user, !!owned)],
             ]}
           />
           {!user.isAdmin && (
             <>
-              <h3>سالن‌های کاربر</h3>
-              {owned.length ? (
-                owned.map((s) => showSalon(s.id))
-              ) : (
-                <p className={styles.hint}>هنوز سالنی ساخته نشده است.</p>
-              )}
+              <h3>سالن ثبت‌شده</h3>
+              {owned ? showSalon(owned.id) : <p className={styles.hint}>هنوز سالنی ساخته نشده است.</p>}
             </>
           )}
         </>,

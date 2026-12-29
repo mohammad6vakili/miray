@@ -34,7 +34,8 @@ import c from './Settings.module.css'
 
 type Operation = 'enable' | 'disable' | 'primary' | 'delete'
 export type BranchAction =
-  | { type: 'create' | 'limit' }
+  | { type: 'create' }
+  | { type: 'limit'; reason: 'create' | 'enable' }
   | { type: 'edit' | 'hours' | 'exceptions' | 'location' | 'options' | Operation; branch: Branch }
 
 function today(branch: Branch, day: string) {
@@ -162,7 +163,7 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
   }, [])
   const [query, setQuery] = useState('')
   const limit = branchCapacity(salon)
-  const count = branches.filter((b) => b.active).length
+  const count = branches.length
   const overLimit = branches.some((b) => b.enabled && !b.active)
   const next = salon.scheduled
   const future = plans.find((p) => p.id === next?.plan)?.branches
@@ -178,14 +179,22 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
         <div className={c.capacity}>
           <h2>شعبه‌ها</h2>
           <span>
-            {limit === null ? fa(count) + ' شعبهٔ فعال' : fa(count) + ' از ' + fa(limit) + ' شعبه فعال'}
+            {limit === null
+              ? fa(count) + ' شعبه'
+              : count > limit
+                ? fa(count) + ' شعبه · ظرفیت ' + fa(limit)
+                : fa(count) + ' از ' + fa(limit) + ' شعبه'}
           </span>
         </div>
         {!salon.suspended && (
           <button
             type="button"
             className={s.primary}
-            onClick={() => show({ type: limit !== null && count >= limit ? 'limit' : 'create' })}
+            onClick={() =>
+              show(
+                limit !== null && count >= limit ? { type: 'limit', reason: 'create' } : { type: 'create' },
+              )
+            }
           >
             <Plus size={18} />
             افزودن شعبه
@@ -249,7 +258,7 @@ export function BranchOptions({
           onClick={() =>
             show(
               !branch.enabled && full
-                ? { type: 'limit' }
+                ? { type: 'limit', reason: 'enable' }
                 : { type: branch.enabled ? 'disable' : 'enable', branch },
             )
           }
@@ -266,20 +275,36 @@ export function BranchOptions({
   )
 }
 
-export function CapacityDialog({ settings, close }: { settings: SalonSettings; close: () => void }) {
+export function CapacityDialog({
+  settings,
+  reason,
+  close,
+}: {
+  settings: SalonSettings
+  reason: 'create' | 'enable'
+  close: () => void
+}) {
   const limit = branchCapacity(settings.salon)
   // Enabled branches waiting after a downgrade take the next available slots.
   const enabled = settings.branches.filter((b) => b.enabled).length
-  const upgrade = plans.find((p) => p.branches === null || p.branches > enabled)
+  const used = reason === 'create' ? settings.branches.length : enabled
+  const upgrade = plans.find((p) => p.branches === null || p.branches > used)
   const toDisable = enabled - (limit ?? enabled) + 1
   return (
     <Dialog title="ظرفیت شعبه‌ها تکمیل است" close={close}>
       <div className={s.stack}>
-        <p>
-          برای فعال کردن یک شعبهٔ دیگر،{' '}
-          {limit !== 1 && <>ابتدا {fa(toDisable)} شعبهٔ فرعی را غیرفعال کنید یا </>}
-          پلن {upgrade?.name} را انتخاب کنید.
-        </p>
+        {reason === 'create' ? (
+          <p>
+            شعبهٔ اصلی و شعبه‌های غیرفعال هم در سقف ثبت شعبه حساب می‌شوند. برای افزودن شعبهٔ جدید، پلن{' '}
+            {upgrade?.name} را انتخاب کنید.
+          </p>
+        ) : (
+          <p>
+            برای فعال کردن یک شعبهٔ دیگر،{' '}
+            {limit !== 1 && <>ابتدا {fa(toDisable)} شعبهٔ فرعی را غیرفعال کنید یا </>}
+            پلن {upgrade?.name} را انتخاب کنید.
+          </p>
+        )}
         <Link className={s.primary} href={'/dashboard/subscription?plan=' + upgrade?.id}>
           مشاهده پلن‌ها <ChevronLeft size={17} />
         </Link>
@@ -296,12 +321,13 @@ const confirmation = {
   },
   enable: {
     label: 'فعال کردن شعبه',
-    description: 'این شعبه دوباره در ظرفیت اشتراک شما حساب می‌شود.',
+    description: 'این شعبه دوباره با همان اطلاعات و ساعت کاری فعال می‌شود.',
     icon: Check,
   },
   disable: {
     label: 'غیرفعال کردن شعبه',
-    description: 'اطلاعات و ساعت کاری شعبه حفظ می‌شود و بعداً می‌توانید آن را دوباره فعال کنید.',
+    description:
+      'اطلاعات و ساعت کاری شعبه حفظ می‌شود. غیرفعال کردن شعبه، ظرفیت ثبت شعبهٔ جدید را آزاد نمی‌کند.',
     icon: Power,
   },
   delete: {

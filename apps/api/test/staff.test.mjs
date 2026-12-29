@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ExcelJS from 'exceljs'
 import sharp from 'sharp'
-import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, client, ownerFactory, ownerPhone } from './fixture.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -52,11 +52,11 @@ async function workbook(owner, staff) {
 
 test('staff records, access grants and branch-scoped permissions', async (t) => {
   const base = await boot(t)
-  const owner = client(base)
+  const newOwner = ownerFactory(base)
   const admin = client(base)
-  await owner.login(ownerPhone)
   await admin.login(adminPhone)
-  async function create(slug, plan) {
+  async function create(slug, plan, account) {
+    const { owner, phone } = account ?? (await newOwner())
     const salon = await owner.send('/salons', 'POST', { name: 'سالن ' + slug, slug })
     const path = '/salons/' + salon.id
     const staff = path + '/staff'
@@ -90,13 +90,14 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       if (!status) return find(result, member.id)
     }
     const invite = async (phone, props) => edit(await add(phone, props), { invited: true })
-    return { salon, path, staff, branches, grant, main, addBranch, read, add, edit, invite }
+    return { owner, phone, salon, path, staff, branches, grant, main, addBranch, read, add, edit, invite }
   }
 
   await t.test(
     'identity, avatar and branch updates are validated atomically and isolated by tenant',
     async () => {
       const a = await create('staff-one')
+      const { owner } = a
       const b = await create('staff-two', 'base')
       const phone = '09121110000'
       const profile = entry(phone, [a.main])
@@ -105,10 +106,11 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const stranger = client(base)
       await stranger.login('09121110001')
       const tenant = client(base, 'staff-two.localhost')
-      await tenant.login(ownerPhone)
+      await tenant.login(b.phone)
       for (const [caller, status] of [
         [client(base), 401],
         [stranger, 404],
+        [b.owner, 404],
         [admin, 403],
         [tenant, 404],
       ]) {
@@ -118,7 +120,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       }
       for (const invalid of [
         { phone: adminPhone },
-        { phone: ownerPhone },
+        { phone: a.phone },
         { phone: '123' },
         { name: ' ' },
         { kind: 'owner' },
@@ -150,7 +152,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await owner.send(a.staff, 'POST', { ...profile, phone: '+۹۸۹۱۲۱۱۱۰۰۰۰' }, 409)
       await a.edit(sibling, { name: 'Blocked' }, 404)
       await a.edit(member, { branchIds: [extra, b.main] }, 404)
-      await a.edit(member, { phone: ownerPhone }, 400)
+      await a.edit(member, { phone: a.phone }, 400)
       await a.edit(member, { phone: adminPhone }, 400)
       await owner.send(a.staff + '/' + member.id, 'PATCH', { name: 'Blocked' }, 400)
       const changed = await a.edit(member, {
@@ -185,6 +187,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     'invitation allows personal access only, is independent of SMS and is revocable in existing sessions',
     async () => {
       const a = await create('staff-login', 'pro')
+      const { owner } = a
       const phone = '09121110004'
       const tenant = client(base, 'staff-login.localhost')
       const before = await owner.send(a.path + '/sms/balance')
@@ -242,10 +245,63 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     },
   )
 
+  await t.test('one owned salon coexists with independent staff grants on other hosts', async () => {
+    const account = await newOwner()
+    const { owner, phone } = account
+    const b = await create('team-north', 'base')
+    const c = await create('team-south', 'base')
+    const north = await b.invite(phone, { kind: 'employee' })
+    const staffOnly = await owner.login(phone)
+    assert.deepEqual(
+      staffOnly.salons.map((s) => s.staff.id),
+      [north.id],
+    )
+
+    // A prior invitation must not consume the account's one ownership slot.
+    const a = await create('personal', 'pro', account)
+    const south = await c.invite(phone, { kind: 'employee', role: 'reception' })
+    const mixed = await owner.login(phone)
+    assert.deepEqual(
+      mixed.salons.filter((s) => !s.staff).map((s) => s.id),
+      [a.salon.id],
+    )
+    assert.deepEqual(mixed.salons.flatMap((s) => s.staff?.id ?? []).sort(), [north.id, south.id].sort())
+    await owner.send('/salons', 'POST', { name: 'سالن دوم', slug: 'another' }, 409)
+    await owner.send(a.path + '/settings')
+    await owner.send(b.path + '/settings', 'GET', undefined, 404)
+    await owner.send(c.staff + '/export', 'GET', undefined, 403)
+
+    const tenant = client(base, 'team-north.localhost')
+    const session = await tenant.login(phone)
+    assert.deepEqual(
+      session.salons.map((s) => s.staff.id),
+      [north.id],
+    )
+    assert.deepEqual(
+      (await tenant.send(b.staff)).members.map((m) => m.id),
+      [north.id],
+    )
+    await tenant.send(a.path + '/settings', 'GET', undefined, 404)
+    await tenant.send(a.branches, 'POST', { name: 'ممنوع' }, 404)
+    await tenant.send(a.staff, 'GET', undefined, 404)
+    await tenant.send(c.staff, 'GET', undefined, 404)
+    await tenant.send('/salons', 'POST', { name: 'سالن دوم', slug: 'another' }, 403)
+
+    await b.edit(north, { invited: false })
+    await tenant.send('/me', 'GET', undefined, 403)
+    assert.deepEqual(
+      (await owner.send('/me')).salons.map((s) => s.id).sort(),
+      [a.salon.id, c.salon.id].sort(),
+    )
+    await a.addBranch('شعبهٔ جدید')
+    assert.equal((await a.read()).branches.length, 2)
+  })
+
   await t.test(
     'only a manager responsible for all assigned branches can change a colleague’s shifts and leave',
     async () => {
       const a = await create('staff-roles', 'pro')
+      const { owner } = a
       const north = await a.addBranch('شمال')
       const local = await a.add('09121110006')
       const mixed = await a.add('09121110007', { branchIds: [a.main, north] })
@@ -300,6 +356,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     'provider slots are atomic across requests, count people once and recover after downgrade or suspension',
     async () => {
       const a = await create('staff-capacity', 'base')
+      const { owner } = a
       const providers = []
       for (let n = 0; n < 4; n++) providers.push(await a.add('0912111010' + n))
       const attempts = await Promise.all(
@@ -341,6 +398,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     'Excel contains the selected salon only, with literal phone and identifier cells and Persian dates',
     async () => {
       const a = await create('staff-report', 'pro')
+      const { owner } = a
       const b = await create('staff-other', 'base')
       await b.add('09121110200', { name: 'محرمانه' })
       for (const sheet of await workbook(owner, a.staff)) {
@@ -416,15 +474,15 @@ test('staff row policies isolate salons and an expired term immediately cuts off
     await rm(dir, { recursive: true, force: true })
   })
   await db.onModuleInit()
-  const [owner, employee] = await db.query(
-    "INSERT INTO users(phone) VALUES ($1), ('09121110300') RETURNING id,phone",
+  const [owner, employee, other] = await db.query(
+    "INSERT INTO users(phone) VALUES ($1), ('09121110300'), ('09121110301') RETURNING id,phone",
     [ownerPhone],
   )
-  const [a, b] = await db.scoped({ ownerId: owner.id })(
+  const [a, b] = await db.scoped({ admin: true })(
     `INSERT INTO salons(owner_id,name,slug,plan,expires_at)
-     VALUES ($1,'A','aaa','base',now()+interval '1 month'),($1,'B','bbb','pro',now()+interval '1 month')
+     VALUES ($1,'A','aaa','base',now()+interval '1 month'),($2,'B','bbb','pro',now()+interval '1 month')
      RETURNING id`,
-    [owner.id],
+    [owner.id, other.id],
   )
   const q = db.scoped({ ownerId: owner.id, salonId: a.id })
   const [member] = await q(
@@ -441,6 +499,7 @@ test('staff row policies isolate salons and an expired term immediately cuts off
     {},
     { ownerId: owner.id },
     { ownerId: owner.id, salonId: b.id },
+    { ownerId: other.id, salonId: b.id },
     { ownerId: employee.id, salonId: a.id },
     { slug: 'aaa' },
   ]) {

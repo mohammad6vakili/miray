@@ -147,7 +147,8 @@ function LostAccess({ salon, target }: { salon: Salon; target: Plan }) {
       {tier?.branches != null && (
         <>
           ظرفیت پلن جدید {fa(tier.branches)} شعبه و {fa(tier.providers)} خدمت‌دهنده است. شعبهٔ اصلی در اولویت
-          است. خدمت‌دهنده‌ها به ترتیب ثبت فعال می‌مانند و اطلاعات بقیه حفظ می‌شود.
+          است. اطلاعات شعبه‌ها و خدمت‌دهنده‌های مازاد حفظ می‌شود. شعبه‌های غیرفعال هم در سقف ثبت شعبه حساب
+          می‌شوند.
         </>
       )}
       {salon.domain && !includesFeature(target, 'domain') && (
@@ -630,7 +631,7 @@ function PlanCard({
         <ul>
           <li>
             <Check size={16} aria-hidden />
-            {plan.branches === null ? 'شعبه‌های فعال نامحدود' : fa(plan.branches) + ' شعبهٔ فعال'}
+            {plan.branches === null ? 'شعبه‌های نامحدود' : fa(plan.branches) + ' شعبه با احتساب شعبهٔ اصلی'}
           </li>
           {live.map((feature) => {
             const included = includesFeature(plan.id, feature.id)

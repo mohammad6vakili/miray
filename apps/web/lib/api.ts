@@ -34,6 +34,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message)
   }
@@ -66,6 +67,7 @@ async function request(path: string, method = 'GET', body?: unknown, signal?: Ab
       typeof result?.message === 'string' && /[\u0600-\u06ff]/.test(result.message)
         ? result.message
         : 'درخواست انجام نشد. دوباره تلاش کنید.',
+      typeof result?.code === 'string' ? result.code : undefined,
     )
     const checkingSession = method === 'GET' && (path === '/me' || path === '/admin')
     if (!(checkingSession && error.status === 401)) toast(error.message)
@@ -83,7 +85,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     toast(error.message)
     throw error
   }
-  if (method === 'POST' && (path === '/auth/verify' || path === '/auth/logout')) {
+  if (method === 'POST' && (path === '/auth/verify' || path === '/auth/logout' || path === '/salons')) {
     try {
       localStorage.setItem(sessionEvent, String(Date.now()))
     } catch {

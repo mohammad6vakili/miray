@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { callback } from './fixture.mjs'
+import { adminPhone, callback } from './fixture.mjs'
 import { orders } from './zarinpal.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
 process.env.NODE_ENV = 'test'
+process.env.MIRAY_ADMIN_PHONE = adminPhone
 process.env.DATABASE_URL = ''
 const { Database } = loadTS('../src/database.ts', import.meta.url)
 const { Subscriptions } = loadTS('../src/subscriptions.ts', import.meta.url)
@@ -63,8 +64,9 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const access = new Access(db)
   const service = new Subscriptions(db)
   const q = db.scoped({ admin: true })
-  const [a, b] = await q(
-    "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222') RETURNING id,phone,name",
+  const [a, b, admin] = await q(
+    "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222'),($1) RETURNING id,phone,name",
+    [adminPhone],
   )
   const [{ id: s }, { id: other }] = await q(
     "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Salon','studio'),($2,'Other','other') RETURNING id",
@@ -116,7 +118,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
       const { billingRevision } = (await access.describe(b, null)).salons[0]
       const grant = await service.subscribe(
         other,
-        a.id,
+        admin.id,
         { plan: 'infinite', months: 1, billingRevision, requestId: randomUUID() },
         'admin',
       )
@@ -221,7 +223,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   await assert.rejects(
     service.subscribe(
       s,
-      b.id,
+      admin.id,
       { plan: 'pro', months: 1, requestId: randomUUID(), billingRevision: '0' },
       'admin',
     ),
@@ -270,7 +272,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   await assert.rejects(
     service.subscribe(
       s,
-      b.id,
+      admin.id,
       { plan: 'pro', months: 1, requestId: randomUUID(), billingRevision: pending.billingRevision },
       'admin',
     ),
@@ -321,16 +323,17 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   )
 
   await t.test('partial credit never produces an unpayable balance or changes the price', async () => {
+    const [{ id: ownerId }] = await q("INSERT INTO users(phone) VALUES ('09123333333') RETURNING id")
     const [{ id }] = await q(
       "INSERT INTO salons(owner_id,name,slug,billing_credit) VALUES ($1,'Credit','credit',1989980) RETURNING id",
-      [b.id],
+      [ownerId],
     )
-    const quote = await service.quote(id, b.id, { plan: 'base', months: 1 })
+    const quote = await service.quote(id, ownerId, { plan: 'base', months: 1 })
     assert.deepEqual([quote.amount, quote.creditUsed, quote.due], [1990000, 1989900, 100])
-    const start = await service.checkout(id, b.id, purchase(quote), origin)
+    const start = await service.checkout(id, ownerId, purchase(quote), origin)
     const returned = callback(start)
     assert.equal(orders.get(returned.authority).amount, 1000)
-    const result = await service.verify(id, b.id, returned)
+    const result = await service.verify(id, ownerId, returned)
     assert.equal(result.status, 'paid')
     assert.equal(result.salon.credit, 80)
     assert.equal(result.receipt.paid + result.receipt.creditUsed, quote.amount)
@@ -339,14 +342,17 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   await t.test(
     'natural expiry during payment preserves a full purchased term but never a stale upgrade',
     async () => {
-      for (const plan of ['pro', 'base', 'infinite']) {
+      for (const [index, plan] of ['pro', 'base', 'infinite'].entries()) {
+        const [{ id: ownerId }] = await q('INSERT INTO users(phone) VALUES ($1) RETURNING id', [
+          '0912444444' + index,
+        ])
         const [{ id }] = await q(
           `INSERT INTO salons(owner_id,name,slug,plan,expires_at)
         VALUES ($1,'Ending',$2,'pro',now()+interval '1 day') RETURNING id`,
-          [b.id, 'ending-' + plan],
+          [ownerId, 'ending-' + plan],
         )
-        const quote = await service.quote(id, b.id, { plan, months: plan === 'infinite' ? 0 : 1 })
-        const start = await service.checkout(id, b.id, purchase(quote), origin)
+        const quote = await service.quote(id, ownerId, { plan, months: plan === 'infinite' ? 0 : 1 })
+        const start = await service.checkout(id, ownerId, purchase(quote), origin)
         const returned = callback(start)
         // Advance the server clock past the prepaid boundary without a real timer.
         const settlement = new Date(
@@ -364,7 +370,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
               scope,
             ),
         })
-        const paid = await delayed.verify(id, b.id, returned)
+        const paid = await delayed.verify(id, ownerId, returned)
         if (plan === 'infinite') {
           assert.equal(paid.status, 'review')
           continue
@@ -374,7 +380,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
         assert.equal(paid.salon.scheduled, null)
         assert.equal(paid.receipt.startsAt, settlement.toISOString())
         assert.equal(paid.receipt.expiresAt, await periodEnd(q, settlement.toISOString(), 1))
-        assert.deepEqual((await delayed.verify(id, b.id, returned)).receipt, paid.receipt)
+        assert.deepEqual((await delayed.verify(id, ownerId, returned)).receipt, paid.receipt)
       }
     },
   )

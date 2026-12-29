@@ -3,21 +3,19 @@ import { useState } from 'react'
 import { ArrowLeft, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import { PhotoThumb } from './PhotoThumb'
-import { SalonActions } from './SiteSession'
+import { SiteEntry } from './SiteSession'
 import { teamContact } from '@/lib/navigation'
 
 const steps = [
   {
     photo: 'site',
-    title: 'اطلاعات سالن',
-    text: 'فقط نام و آدرس اینترنتی سالن را وارد کنید. اگر چند سالن دارید، با همان شماره موبایل بین حساب‌هایشان جابه‌جا شوید.',
-    link: '/register',
-    action: 'ساخت سالن',
+    title: 'سالن و شعبه‌ها',
+    text: 'با شماره موبایل خود یک سالن بسازید و شعبه‌های آن را در همان پنل ثبت کنید. هر شعبه نشانی و ساعت کاری خودش را دارد.',
   },
   {
     photo: 'plans',
     title: 'انتخاب و تمدید اشتراک',
-    text: 'از یک ماه تا یک سال، مدت اشتراک را خودتان تعیین کنید. تاریخ پایان، مبلغ و سوابق تمدید برای هر سالن جدا نمایش داده می‌شود.',
+    text: 'همهٔ شعبه‌ها از یک اشتراک و موجودی پیامک مشترک استفاده می‌کنند. پلن را بر اساس تعداد شعبه‌ها و خدمت‌دهندگان انتخاب کنید.',
     link: '/pricing',
     action: 'مقایسهٔ تعرفه‌ها',
   },
@@ -58,12 +56,14 @@ export function Workspace() {
               <div className="stepPanel" id={'step-' + i} inert={i !== current}>
                 <div className="stepContent">
                   <p>{text}</p>
-                  <SalonActions ownerOnly={link === '/register'}>
+                  {link ? (
                     <Link className="more" href={link}>
                       {action}
                       <ArrowLeft size={16} />
                     </Link>
-                  </SalonActions>
+                  ) : (
+                    <SiteEntry setup className="more" />
+                  )}
                 </div>
               </div>
             </div>

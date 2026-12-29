@@ -36,7 +36,7 @@ import { thumbnail } from './thumbnail.js'
 import { digits, field, flag, id, phone, unique, type Fields } from './validation.js'
 
 type SettingsRow = Salon & Omit<SalonSettings, 'salon' | 'branches'> & { at: Date }
-type Snapshot = { settings: SalonSettings; full: boolean }
+type Snapshot = { settings: SalonSettings; capacity: number | null }
 type Mutation = (query: Query, snapshot: Snapshot) => Promise<void>
 
 const duplicate = 'این نام برای شعبهٔ دیگری ثبت شده است.'
@@ -127,12 +127,19 @@ async function snapshot(q: Query, salonId: string): Promise<Snapshot> {
   const branches = await loadBranches(q, salon, at)
   return {
     settings: { salon, description, instagram, telegram, whatsapp, preferences, gallery, logo, branches },
-    full: capacity !== null && branches.filter((b) => b.enabled).length >= capacity,
+    capacity,
   }
 }
 
-function requireCapacity({ full }: Snapshot) {
-  if (full)
+function requireCapacity({ settings: { branches }, capacity }: Snapshot, action: 'create' | 'enable') {
+  if (capacity === null) return
+  // Inactive branches still count towards registration. After a downgrade,
+  // owners may choose which of their existing branches use the active slots.
+  if (action === 'create' && branches.length >= capacity)
+    throw new ForbiddenException(
+      'سقف ثبت شعبه در اشتراک شما تکمیل است. شعبه‌های غیرفعال هم در این تعداد حساب می‌شوند.',
+    )
+  if (action === 'enable' && branches.filter((branch) => branch.enabled).length >= capacity)
     throw new ForbiddenException('ظرفیت شعبه‌های فعال تکمیل است. برای افزایش ظرفیت، اشتراک را بررسی کنید.')
 }
 
@@ -245,7 +252,7 @@ export class SalonSettingsController {
   add(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     return this.withSalon(req, salonId, async (q, state) => {
       const values = branchValues(data)
-      requireCapacity(state)
+      requireCapacity(state, 'create')
       await unique(
         q(
           `INSERT INTO branches(salon_id,name,phone,city,address,hours,location,exceptions)
@@ -270,7 +277,7 @@ export class SalonSettingsController {
         validateKeys(data, ['enabled'])
         const enabled = flag(data.enabled)
         if (branch.primary && !enabled) throw protectedBranch()
-        if (enabled && !branch.active) requireCapacity(state)
+        if (enabled && !branch.active) requireCapacity(state, 'enable')
         await q('UPDATE branches SET enabled=$3 WHERE salon_id=$1 AND id=$2', [salonId, branchId, enabled])
         return
       }

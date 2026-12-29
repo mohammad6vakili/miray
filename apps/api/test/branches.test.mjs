@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import sharp from 'sharp'
-import { adminPhone, boot, callback, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerFactory } from './fixture.mjs'
 
 test('migration keeps existing contacts and restricts branches to the selected salon and owner', async (t) => {
   const db = new PGlite()
@@ -21,13 +21,13 @@ test('migration keeps existing contacts and restricts branches to the selected s
   const scope = (value) => db.query("SELECT set_config('miray.scope',$1,false)", [JSON.stringify(value)])
   const rows = async (sql, params) => (await db.query(sql, params)).rows
   await scope({ admin: true })
-  const [owner, other] = await rows(
-    "INSERT INTO users(phone) VALUES ('09120000001'), ('09120000002') RETURNING id",
+  const [owner, other, third] = await rows(
+    "INSERT INTO users(phone) VALUES ('09120000001'), ('09120000002'), ('09120000003') RETURNING id",
   )
   const [first, second] = await rows(
     `INSERT INTO salons(owner_id, name, slug, phone, city, address)
-     VALUES ($1,'Rose','rose','02112345678','تهران','سعادت آباد'), ($1,'Lily','lily','','','') RETURNING id`,
-    [owner.id],
+     VALUES ($1,'Rose','rose','02112345678','تهران','سعادت آباد'), ($2,'Lily','lily','','','') RETURNING id`,
+    [owner.id, other.id],
   )
   await scope({})
   for (const name of migrations) if (name.startsWith('007_')) await migrate(name)
@@ -37,6 +37,7 @@ test('migration keeps existing contacts and restricts branches to the selected s
     { ownerId: owner.id },
     { slug: 'rose' },
     { ownerId: other.id, salonId: first.id },
+    { ownerId: owner.id, salonId: second.id },
   ]) {
     await scope(context)
     assert.deepEqual(await rows(read), [])
@@ -49,16 +50,16 @@ test('migration keeps existing contacts and restricts branches to the selected s
     code: '42501',
   })
   assert.deepEqual(await rows('DELETE FROM branches RETURNING id'), [])
-  await scope({ ownerId: owner.id, salonId: second.id })
+  await scope({ ownerId: other.id, salonId: second.id })
   assert.deepEqual(await rows(read), [
     { salon_id: second.id, phone: '', city: '', address: '', is_primary: true },
   ])
-  await scope({ ownerId: owner.id })
+  await scope({ ownerId: third.id })
   const [created] = await rows(
     "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Iris','iris') RETURNING id",
-    [owner.id],
+    [third.id],
   )
-  await scope({ ownerId: owner.id, salonId: created.id })
+  await scope({ ownerId: third.id, salonId: created.id })
   assert.deepEqual(await rows('SELECT is_primary,enabled FROM branches'), [
     { is_primary: true, enabled: true },
   ])
@@ -76,11 +77,11 @@ const activeIds = (settings) =>
 
 test('salon settings and branch lifecycle on a disposable database', async (t) => {
   const base = await boot(t)
-  const owner = client(base)
+  const newOwner = ownerFactory(base)
   const admin = client(base)
-  await owner.login(ownerPhone)
   await admin.login(adminPhone)
   const create = async (slug) => {
+    const { owner, phone } = await newOwner()
     const salon = await owner.send('/salons', 'POST', {
       slug,
       name: 'سالن رز',
@@ -106,7 +107,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
         requestId: randomUUID(),
       })
     }
-    return { salon, path, settings, branches, read, add, update, remove, grant }
+    return { owner, phone, salon, path, settings, branches, read, add, update, remove, grant }
   }
 
   await t.test('ownership and host isolation also cover nested branch IDs', async () => {
@@ -116,7 +117,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     const other = client(base)
     await other.login('09120000002')
     const tenant = client(base, 'first.localhost')
-    await tenant.login(ownerPhone)
+    await tenant.login(first.phone)
     const before = await second.read()
     const foreign = before.branches[0].id
     assert.deepEqual(await tenant.send(first.settings), await first.read())
@@ -124,6 +125,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
       [guest, 401],
       [admin, 403],
       [other, 404],
+      [first.owner, 404],
       [tenant, 404],
     ]) {
       await caller.send(second.settings, 'GET', undefined, status)
@@ -138,7 +140,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
   })
 
   await t.test('salon details, private logo and legacy contact updates stay in sync', async () => {
-    const { salon, settings, path, read, update } = await create('details')
+    const { owner, salon, settings, path, read, update } = await create('details')
     const initial = await read()
     assert.equal(initial.branches.length, 1)
     const main = initial.branches[0]
@@ -218,7 +220,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
   })
 
   await t.test('the last slot is atomic and the primary contact follows promotion', async () => {
-    const { path, branches, read, add, update, remove, grant } = await create('capacity')
+    const { owner, phone, path, branches, read, add, update, remove, grant } = await create('capacity')
     const [main] = (await read()).branches
     await update(main.id, { enabled: false }, 409)
     await remove(main.id, 409)
@@ -251,7 +253,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     assert.deepEqual(second.hours, north.hours)
     await add({ name: 'شعبه 2' }, 409)
     const tenant = client(base, 'capacity.localhost')
-    await tenant.login(ownerPhone)
+    await tenant.login(phone)
     const attempts = await Promise.all([
       owner.request(branches, 'POST', { name: 'غرب' }),
       tenant.request(branches, 'POST', { name: 'شرق' }),
@@ -264,10 +266,12 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     await update(third.id, { enabled: false, primary: true }, 400)
     assert.equal(activeIds(await update(second.id, { enabled: false })).length, 2)
     await update(second.id, { primary: true }, 409)
-    await add({ name: 'جنوب' })
-    await update(second.id, { enabled: true }, 403)
+    // Disabling a saved branch cannot free a creation slot.
+    await add({ name: 'جنوب' }, 403)
+    assert.equal((await read()).branches.length, 3)
+    assert.equal(activeIds(await update(second.id, { enabled: true })).length, 3)
     await remove(third.id)
-    await update(second.id, { enabled: true })
+    assert.equal((await add({ name: 'جنوب' })).branches.length, 3)
     const changed = await update(second.id, { primary: true })
     assert.deepEqual(
       changed.branches.filter((branch) => branch.primary).map(({ id }) => id),
@@ -281,7 +285,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
   })
 
   await t.test('plan changes preserve disabled branches and suspension blocks writes', async () => {
-    const { path, settings, read, add, update, remove, grant } = await create('plan')
+    const { owner, path, settings, read, add, update, remove, grant } = await create('plan')
     await grant('infinite')
     for (const name of ['مرکز', 'شمال', 'شرق', 'غرب']) await add({ name })
     const all = await read()
@@ -293,6 +297,8 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     const pro = await read()
     assert.deepEqual(activeIds(pro), [original.id, third.id, fifth.id].sort())
     assert.equal(pro.branches.find((b) => b.id === fourth.id).enabled, true)
+    await update(second.id, { enabled: true }, 403)
+    await add({ name: 'جنوب' }, 403)
     const downgrade = { plan: 'base', months: 1 }
     const quote = await owner.send(path + '/subscription/quote', 'POST', downgrade)
     const checkout = await owner.send(path + '/subscribe', 'POST', {
@@ -308,8 +314,20 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     assert.equal(limited.branches.length, 5)
     assert.deepEqual(activeIds(limited), [fifth.id])
     await update(original.id, { primary: true }, 409)
+    await add({ name: 'جنوب' }, 403)
+    await update(second.id, { enabled: true }, 403)
     await grant('infinite')
     assert.deepEqual(activeIds(await read()), [original.id, third.id, fourth.id, fifth.id].sort())
+    // When a downgrade preserves more records than the plan allows, an existing
+    // branch can still use an available active slot. New records remain blocked.
+    await grant('pro')
+    await update(third.id, { enabled: false })
+    await update(fourth.id, { enabled: false })
+    await add({ name: 'جنوب' }, 403)
+    const switched = await update(second.id, { enabled: true })
+    assert.deepEqual(activeIds(switched), [original.id, second.id, fifth.id].sort())
+    assert.equal(switched.branches.length, 5)
+    await update(third.id, { enabled: true }, 403)
     await admin.send('/admin' + path, 'PATCH', { suspended: true })
     await owner.send(settings, 'PATCH', { name: 'Blocked' }, 403)
     await add({ name: 'Blocked' }, 403)

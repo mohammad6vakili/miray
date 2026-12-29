@@ -46,6 +46,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const base = await boot(t)
   const a = client(base),
     b = client(base),
+    c = client(base),
     admin = client(base)
   const availability = '/salons/availability/'
   await a.send(availability + 'rose', 'GET', undefined, 401)
@@ -61,18 +62,25 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
     await a.send(availability + invalid, 'GET', undefined, 400)
   }
   const salon = await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose' })
-  assert.deepEqual(await a.send(availability + 'ROSE'), { status: 'taken' })
   const path = '/salons/' + salon.id
-  const sibling = await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose-two' })
-  await a.send('/salons', 'POST', { name: 'سالن دوم', slug: 'rose' }, 409)
+  const another = { name: 'سالن دوم', slug: 'rose-two' }
+  const blocked = await a.send(availability + another.slug, 'GET', undefined, 409)
+  assert.equal(blocked.code, 'SALON_ALREADY_OWNED')
+  assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
+  assert.deepEqual(
+    (await a.send('/me')).salons.map((s) => s.id),
+    [salon.id],
+  )
   await a.send('/admin', 'GET', undefined, 403)
   await b.login('09120000002')
-  assert.deepEqual(await b.send(availability + 'rose'), { status: 'taken' })
+  assert.deepEqual(await b.send(availability + 'ROSE'), { status: 'taken' })
+  await b.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'rose' }, 409)
   assert.deepEqual(await b.send(availability + 'rose-3'), { status: 'available' })
   const other = await b.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'Rose-۳' })
   assert.equal(other.slug, 'rose-3')
-  assert.deepEqual(await a.send(availability + 'Rose-۳'), { status: 'taken' })
-  await a.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'rose-3' }, 409)
+  await c.login('09120000003')
+  assert.deepEqual(await c.send(availability + 'Rose-۳'), { status: 'taken' })
+  await c.send('/salons', 'POST', { ...another, slug: 'rose-3' }, 409)
   await b.send(path + '/payments', 'GET', undefined, 404)
   await b.send(path, 'PATCH', { name: 'سالن دیگر' }, 404)
 
@@ -122,7 +130,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await client(base).send(verify, 'POST', returned, 401)
   await b.send(verify, 'POST', returned, 404)
   await b.send('/salons/' + other.id + '/subscription/verify', 'POST', returned, 404)
-  await a.send('/salons/' + sibling.id + '/subscription/verify', 'POST', returned, 404)
+  await a.send('/salons/' + other.id + '/subscription/verify', 'POST', returned, 404)
   await a.send(verify, 'POST', { ...returned, checkoutId: randomUUID() }, 404)
   await a.send(verify, 'POST', { ...returned, authority: '' }, 400)
   await a.send(verify, 'POST', { ...returned, status: 'invalid' }, 400)
@@ -192,7 +200,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await admin.send(sms + '/top-up', 'POST', topUp, 403)
   await admin.send('/me', 'PATCH', { name: 'مدیر میرای' })
   assert.equal((await admin.send('/me')).user.name, 'مدیر میرای')
-  assert.deepEqual(await a.send(availability + 'admin-salon'), { status: 'available' })
+  assert.deepEqual(await c.send(availability + 'admin-salon'), { status: 'available' })
   const tenantAdmin = client(base, 'rose.localhost')
   await tenantAdmin.send('/auth/request', 'POST', { phone: adminPhone })
   await tenantAdmin.send('/auth/verify', 'POST', { phone: adminPhone, code: '1234' }, 403)
@@ -221,7 +229,8 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await admin.send('/admin' + path, 'PATCH', guide, 409)
   assert.equal((await custom.login(ownerPhone)).tenantId, salon.id)
   await admin.send('/admin' + path, 'PATCH', { suspended: true })
-  assert.deepEqual(await b.send(availability + 'rose'), { status: 'taken' })
+  assert.deepEqual(await c.send(availability + 'rose'), { status: 'taken' })
+  assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
   await custom.send('/me', 'GET', undefined, 404)
   await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() }, 403)
   await admin.send('/admin' + path, 'PATCH', { suspended: false })
@@ -236,10 +245,12 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await custom.send('/me', 'GET', undefined, 404)
   assert.equal((await a.send(path + '/payments'))[0].amount, 0)
   assert.equal((await a.send(path + '/domain', 'DELETE')).domain, null)
-  const exportPath = '/salons/' + sibling.id + '/payments/export'
+  assert.deepEqual(await c.send(availability + another.slug), { status: 'available' })
+  const third = await c.send('/salons', 'POST', another)
+  const exportPath = '/salons/' + third.id + '/payments/export'
   await a.send(path + '/payments/export', 'GET', undefined, 403)
-  await admin.send('/admin/salons/' + sibling.id, 'PATCH', {
-    billingRevision: sibling.billingRevision,
+  await admin.send('/admin/salons/' + third.id, 'PATCH', {
+    billingRevision: third.billingRevision,
     plan: 'infinite',
     months: 1,
     requestId: randomUUID(),
@@ -247,7 +258,8 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await client(base).send(exportPath, 'GET', undefined, 401)
   await b.send(exportPath, 'GET', undefined, 404)
   await tenant.send(exportPath, 'GET', undefined, 404)
-  const report = await a.raw(exportPath)
+  await a.send(exportPath, 'GET', undefined, 404)
+  const report = await c.raw(exportPath)
   assert.equal(report.status, 200)
   assert.equal(
     report.headers.get('content-type'),

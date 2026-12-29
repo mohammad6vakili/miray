@@ -19,6 +19,13 @@ import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
 
+function alreadyOwned() {
+  return new ConflictException({
+    code: 'SALON_ALREADY_OWNED',
+    message: 'با این شماره قبلاً یک سالن ثبت شده است. برای افزودن شعبه به «سالن و شعبه‌ها» بروید.',
+  })
+}
+
 @Controller('salons')
 export class SalonsController {
   constructor(
@@ -31,6 +38,10 @@ export class SalonsController {
   private async creationUser(req: Request) {
     const { user, tenantId } = await this.access.salonAccount(req)
     if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
+    const [owned] = await this.db.scoped({ ownerId: user.id })('SELECT 1 FROM salons WHERE owner_id=$1', [
+      user.id,
+    ])
+    if (owned) throw alreadyOwned()
     return user
   }
 
@@ -50,7 +61,8 @@ export class SalonsController {
     if (reserved) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
     const [salon] = await unique(
       this.db.scoped({ ownerId: user.id })<Salon>(
-        `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${salonColumns}`,
+        `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
         [
           user.id,
           field(data.name, 'نام سالن', 100, 2),
@@ -62,6 +74,8 @@ export class SalonsController {
       ),
       'این آدرس قبلاً انتخاب شده است. آدرس دیگری وارد کنید.',
     )
+    // Concurrent requests may pass the initial eligibility check together.
+    if (!salon) throw alreadyOwned()
     return salon
   }
 

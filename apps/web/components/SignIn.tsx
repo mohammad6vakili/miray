@@ -15,13 +15,13 @@ import Link from 'next/link'
 import {
   api,
   ApiError,
+  canCreateSalon,
   englishDigits,
   persianDigits,
   formatNumber,
-  periods,
-  plans,
   type Session,
 } from '@/lib/api'
+import { planDestination } from '@/lib/salon-routes'
 import { FieldError, validation } from '@/components/Controls'
 import { Brand } from './Brand'
 import { PanelLoading } from './PanelLoading'
@@ -33,14 +33,10 @@ function destination(session: Session, register: boolean) {
   if (session.user.isAdmin) {
     return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
   }
-  const plan = plans.find((p) => p.id === query.get('plan'))
-  if (plan) {
-    const months = periods.find((m) => String(m) === query.get('months')) ?? periods[0]
-    const page = session.salons.some((salon) => !salon.staff) ? '/dashboard/subscription' : '/dashboard/new'
-    return page + '?plan=' + plan.id + '&months=' + months
-  }
+  const plan = planDestination(session, query)
+  if (plan) return plan
   if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
-  if (register && !session.tenantId) return '/dashboard/new'
+  if (register && canCreateSalon(session)) return '/dashboard/new'
   return session.salons.length ? '/dashboard' : '/dashboard/new'
 }
 
@@ -231,7 +227,7 @@ export function SignIn({
             {invite
               ? 'شماره موبایلی را وارد کنید که سالن برای دعوت شما ثبت کرده است.'
               : register
-                ? 'با شماره موبایل خودتان حساب سالن را بسازید.'
+                ? 'با هر شمارهٔ موبایل می‌توانید یک سالن ثبت کنید و شعبه‌هایش را به همان سالن اضافه کنید.'
                 : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
           </p>
         )}

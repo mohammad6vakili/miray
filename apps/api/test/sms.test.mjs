@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { callback } from './fixture.mjs'
+import { adminPhone, callback } from './fixture.mjs'
 import './zarinpal.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
 process.env.NODE_ENV = 'test'
+process.env.MIRAY_ADMIN_PHONE = adminPhone
 process.env.DATABASE_URL = ''
 const { Database } = loadTS('../src/database.ts', import.meta.url)
 const { SmsService } = loadTS('../src/sms.ts', import.meta.url)
@@ -49,23 +50,25 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222') RETURNING id",
   )
   const [{ id: salonId }, { id: second }] = await q(
-    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'One','one'),($1,'Two','two') RETURNING id",
-    [ownerId],
+    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'One','one'),($2,'Two','two') RETURNING id",
+    [ownerId, other],
   )
   const scope = { ownerId, salonId }
-  const sibling = { ownerId, salonId: second }
+  const otherScope = { ownerId: other, salonId: second }
   const owner = db.scoped(scope)
   const subscriptions = new Subscriptions(db)
-  const change = async (plan, months, salon = salonId) => {
-    const { id } = await subscriptions.quote(salon, ownerId, { plan, months })
+  const change = async (plan, months, target = scope) => {
+    const { id } = await subscriptions.quote(target.salonId, target.ownerId, { plan, months })
     const checkout = await subscriptions.checkout(
-      salon,
-      ownerId,
+      target.salonId,
+      target.ownerId,
       { plan, months, requestId: id, quoteId: id },
       'http://localhost:3000',
     )
     const result =
-      checkout.status === 'paid' ? checkout : await subscriptions.verify(salon, ownerId, callback(checkout))
+      checkout.status === 'paid'
+        ? checkout
+        : await subscriptions.verify(target.salonId, target.ownerId, callback(checkout))
     assert.equal(result.status, 'paid')
     return result.salon
   }
@@ -84,7 +87,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     return account
   }
   await t.test(
-    'charges are isolated, validated and idempotent, even for two salons owned by one user',
+    'charges are validated, idempotent and isolated between independently owned salons',
     async () => {
       await assert.rejects(new SmsService(db).send(scope, message('a')), status(503))
       await assert.rejects(sms.account({ ownerId: other, salonId }), status(404))
@@ -100,16 +103,16 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       assert.equal(payments.length, 1)
       assert.equal(payments[0].amount, 2400)
       assert.deepEqual(await db.query('SELECT * FROM sms_payments'), [])
-      assert.deepEqual(await db.scoped(sibling)('SELECT * FROM sms_payments'), [])
+      assert.deepEqual(await db.scoped(otherScope)('SELECT * FROM sms_payments'), [])
       assert.deepEqual(await db.scoped({ ownerId: other, salonId })('SELECT * FROM sms_payments'), [])
       await assert.rejects(
-        db.scoped(sibling)(
+        db.scoped(otherScope)(
           "INSERT INTO sms_payments(salon_id,actor_id,request_id,quantity,unit_price,source) VALUES ($1,$2,$3,1,300,'test')",
           [salonId, ownerId, randomUUID()],
         ),
         (e) => e.code === '42501',
       )
-      assert.equal((await sms.account(sibling)).total, 0)
+      assert.equal((await sms.account(otherScope)).total, 0)
     },
   )
   await t.test(
@@ -122,7 +125,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       await Promise.all([sms.send(scope, action), sms.send(scope, action)])
       assert.equal(calls, 1)
       await assert.rejects(sms.send(scope, { ...action, text: 'b' }), status(409))
-      assert.deepEqual(await db.scoped(sibling)('SELECT * FROM sms_usage'), [])
+      assert.deepEqual(await db.scoped(otherScope)('SELECT * FROM sms_usage'), [])
       assert.deepEqual(await db.query('SELECT * FROM sms_usage'), [])
       await check(1, 8)
       await change('base', 1)
@@ -154,7 +157,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       const pending = await sms.send(scope, hold)
       assert.equal(pending.status, 'pending')
       await check(0, 1)
-      await assert.rejects(sms.settle(sibling, pending.id, 'rejected'), status(409))
+      await assert.rejects(sms.settle(otherScope, pending.id, 'rejected'), status(409))
       await Promise.all([
         sms.settle(scope, pending.id, 'rejected'),
         sms.settle(scope, pending.id, 'rejected'),
@@ -203,8 +206,8 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   await t.test(
     'multi-month purchases reset unused and spent free units at the Tehran anniversary',
     async () => {
-      await change('base', 3, second)
-      await sms.topUp(sibling, purchase(25))
+      await change('base', 3, otherScope)
+      await sms.topUp(otherScope, purchase(25))
       // Represent the second month of a term that started at midnight in Tehran.
       const [{ cutoff, reset }] = await q(
         `WITH moment AS (
@@ -216,14 +219,14 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
                 (month+interval '1 month') AT TIME ZONE 'Asia/Tehran' AS reset`,
         [second],
       )
-      const scoped = db.scoped(sibling)
+      const scoped = db.scoped(otherScope)
       await scoped(
         `INSERT INTO sms_usage(salon_id,request_id,payload_hash,free_units,paid_units,status,created_at)
       VALUES ($1,gen_random_uuid(),'old',84,0,'sent',$2::timestamptz-interval '1 millisecond'),
              ($1,gen_random_uuid(),'new',3,0,'sent',$2::timestamptz)`,
         [second, cutoff],
       )
-      const account = await sms.account(sibling)
+      const account = await sms.account(otherScope)
       assert.equal(account.free, 97)
       assert.equal(account.paid, 25)
       assert.equal(account.resetAt, reset.toISOString())
@@ -231,18 +234,22 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
     },
   )
   await t.test('future renewals superseded by a grant cannot refill a later subscription', async () => {
+    const [{ id: thirdOwner }, { id: admin }] = await q(
+      "INSERT INTO users(phone) VALUES ('09123333333'),($1) RETURNING id",
+      [adminPhone],
+    )
     const [{ id }] = await q(
       "INSERT INTO salons(owner_id,name,slug,plan,expires_at) VALUES ($1,'Three','three','base',now()+interval '1 month') RETURNING id",
-      [ownerId],
+      [thirdOwner],
     )
     await q(
       `INSERT INTO payments(salon_id,actor_id,request_id,plan,previous_plan,action,months,amount,source,created_at,starts_at)
        VALUES ($1,$2,'advance','base','base','renew',1,1990000,'test',now()-interval '4 months',now()-interval '1 day'),
-              ($1,$2,'conversion','infinite','base','grant',1,0,'admin',now()-interval '3 months',now()-interval '3 months'),
+              ($1,$3,'conversion','infinite','base','grant',1,0,'admin',now()-interval '3 months',now()-interval '3 months'),
               ($1,$2,'fresh','base',NULL,'purchase',1,1990000,'test',now()-interval '3 days',now()-interval '3 days')`,
-      [id, ownerId],
+      [id, thirdOwner, admin],
     )
-    const third = { ownerId, salonId: id }
+    const third = { ownerId: thirdOwner, salonId: id }
     await db.scoped(third)(
       `INSERT INTO sms_usage(salon_id,request_id,payload_hash,free_units,paid_units,status,created_at)
        VALUES ($1,gen_random_uuid(),'before',22,0,'sent',now()-interval '2 days')`,

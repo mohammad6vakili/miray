@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
 import { LockKeyhole, LogOut, Shield } from 'lucide-react'
-import { api } from '@/lib/api'
+import { api, ownedSalon } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
@@ -13,7 +13,9 @@ import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
 export default function Account() {
-  const { user, salon, saveName, tenantId } = useDashboard()
+  const dashboard = useDashboard()
+  const { user, saveName, tenantId, canCreate } = dashboard
+  const owned = ownedSalon(dashboard)
   // Follow profile updates from another tab until the user starts editing.
   const [draft, setDraft] = useState<string>()
   const name = draft ?? user.name ?? ''
@@ -42,7 +44,9 @@ export default function Account() {
     <div className={s.narrow}>
       <PageTitle
         title="حساب کاربری"
-        description={user.isAdmin ? 'حساب مدیر میرای' : 'این اطلاعات برای همه سالن‌های شما یکسان است.'}
+        description={
+          user.isAdmin ? 'حساب مدیر میرای' : 'نام و عکس شما در پنل با این اطلاعات نمایش داده می‌شود.'
+        }
       />
       <section className={s.panel}>
         <AvatarEditor disabled={busy} />
@@ -71,14 +75,20 @@ export default function Account() {
               <Input type="tel" dir="ltr" value={user.phone} readOnly />
               <LockKeyhole size={16} aria-hidden />
             </span>
-            <span className={s.subtle}>با این شماره وارد میرای می‌شوید.</span>
+            <span className={s.subtle}>
+              {owned
+                ? '«' +
+                  owned.name +
+                  '» با این شماره ثبت شده است. برای ثبت سالن مستقل، با شمارهٔ دیگری حساب بسازید.'
+                : 'با این شماره وارد میرای می‌شوید.'}
+            </span>
           </label>
           {saved && saved === user.name && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
           <div className={s.actions + ' ' + a.save}>
             <button className={s.primary} type="submit" disabled={busy}>
               {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
             </button>
-            {!salon && !user.isAdmin && (
+            {canCreate && (
               <Link className={s.secondary} href="/dashboard/new">
                 ساخت سالن
               </Link>

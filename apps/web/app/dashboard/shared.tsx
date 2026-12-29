@@ -27,6 +27,8 @@ import s from './dashboard.module.css'
 
 type DashboardContext = Session & {
   salon: Salon | null
+  canCreate: boolean
+  canSwitch: boolean
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
   refresh: () => Promise<void>

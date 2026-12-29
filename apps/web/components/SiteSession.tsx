@@ -3,9 +3,24 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
-import { api, onSessionChange, type Session } from '@/lib/api'
+import {
+  api,
+  canCreateSalon,
+  ownedSalon,
+  onSessionChange,
+  type Period,
+  type Plan,
+  type Session,
+} from '@/lib/api'
 
-type SiteRole = 'guest' | 'owner' | 'admin' | 'pending'
+type SiteRole = 'guest' | 'owner' | 'creator' | 'staff' | 'admin' | 'pending'
+
+function siteRole(session: Session): SiteRole {
+  if (session.user.isAdmin) return 'admin'
+  if (ownedSalon(session)) return 'owner'
+  return canCreateSalon(session) ? 'creator' : 'staff'
+}
+
 const SiteRoleContext = createContext<SiteRole>('guest')
 
 export function SiteSession({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
@@ -18,8 +33,8 @@ export function SiteSession({ signedIn, children }: { signedIn: boolean; childre
       active = controller
       setRole('pending')
       api<Session>('/me', 'GET', undefined, controller.signal)
-        .then(({ user }) => {
-          if (!controller.signal.aborted) setRole(user.isAdmin ? 'admin' : 'owner')
+        .then((session) => {
+          if (!controller.signal.aborted) setRole(siteRole(session))
         })
         .catch(() => {
           if (!controller.signal.aborted) setRole('guest')
@@ -40,17 +55,27 @@ export function useSiteRole() {
   return useContext(SiteRoleContext)
 }
 
-export function SiteEntry() {
+export function usePlanLink() {
   const role = useSiteRole()
-  if (role === 'pending') return null
+  const page =
+    role === 'owner' ? '/dashboard/subscription' : role === 'creator' ? '/dashboard/new' : '/register'
+  return (plan: Plan, months: Period) => page + '?plan=' + plan + '&months=' + months
+}
+
+export function SiteEntry({ setup = false, className = 'btn' }: { setup?: boolean; className?: string }) {
+  const role = useSiteRole()
+  if (role === 'pending' || (setup && (role === 'admin' || role === 'staff'))) return null
+  const panel = ['/dashboard', 'ورود به پنل']
   const [href, label] = {
-    guest: ['/register', 'شروع رایگان'],
-    owner: ['/dashboard', 'ورود به پنل'],
+    guest: ['/register', setup ? 'ساخت حساب' : 'شروع رایگان'],
+    creator: setup ? ['/dashboard/new', 'ساخت سالن'] : panel,
+    owner: panel,
+    staff: panel,
     admin: ['/admin', 'مدیریت میرای'],
   }[role]
   return (
-    <Link className="btn" href={href}>
-      {label} <ArrowLeft size={18} aria-hidden />
+    <Link className={className} href={href}>
+      {label} <ArrowLeft size={setup ? 16 : 18} aria-hidden />
     </Link>
   )
 }
@@ -67,5 +92,5 @@ export function SalonActions({
   const role = useSiteRole()
   if (!ownerOnly) return children
   if (role === 'admin') return adminFallback
-  return role === 'pending' ? null : children
+  return role === 'pending' || role === 'staff' ? null : children
 }

@@ -24,8 +24,8 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
     'SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname=current_user',
   )
   assert.equal(role.bypass, false)
-  const [alice, bob] = await db.query(
-    "INSERT INTO users(phone) VALUES ('09120000000'),('09120000001') RETURNING id",
+  const [alice, bob, clara] = await db.query(
+    "INSERT INTO users(phone) VALUES ('09120000000'),('09120000001'),('09120000003') RETURNING id",
   )
   const platform = db.scoped({ admin: true })
   const [admin] = await db.query('INSERT INTO users(phone) VALUES ($1) RETURNING id', [
@@ -39,11 +39,18 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
     { code: '42501' },
   )
   const [a, b, c] = await platform(
-    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'A','aaa'),($1,'B','bbb'),($2,'C','ccc') RETURNING id, owner_id",
-    [alice.id, bob.id],
+    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'A','aaa'),($2,'B','bbb'),($3,'C','ccc') RETURNING id, owner_id",
+    [alice.id, bob.id, clara.id],
   )
   await assert.rejects(platform('UPDATE salons SET owner_id=$1 WHERE id=$2', [admin.id, a.id]), {
     code: '42501',
+  })
+  await assert.rejects(
+    platform("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Duplicate','duplicate')", [alice.id]),
+    { code: '23505' },
+  )
+  await assert.rejects(platform('UPDATE salons SET owner_id=$1 WHERE id=$2', [alice.id, b.id]), {
+    code: '23505',
   })
   for (const salon of [a, b, c]) {
     await platform("INSERT INTO tickets(salon_id,name,phone,message) VALUES ($1,'demo','000','hello')", [
@@ -63,7 +70,8 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
     assert.equal((await platform(sql)).length, 3)
     assert.deepEqual(await db.query(sql), [])
     assert.deepEqual(await tenant(sql), [{ id: a.id }])
-    assert.equal((await owned(sql)).length, 2)
+    assert.deepEqual(await owned(sql), [{ id: a.id }])
+    assert.deepEqual(await db.scoped({ ownerId: bob.id })(sql), [{ id: b.id }])
     assert.deepEqual(await mismatch(sql), [])
     assert.deepEqual(await db.query(sql), [])
   }

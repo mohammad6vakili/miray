@@ -12,21 +12,16 @@ import {
   planTotal,
   smsUnitPrice,
   type Period,
-  type Plan,
 } from '@/lib/api'
 import { PlanGuide } from './PlanGuide'
 import { SectionLink } from './Reveal'
-import { SalonActions } from './SiteSession'
+import { SalonActions, usePlanLink } from './SiteSession'
 import s from './Pricing.module.css'
 
 const descriptions = {
   base: { photo: 'manager', text: 'برای تیم‌های کوچک' },
   pro: { photo: 'staff', text: 'برای سالن‌های در حال رشد' },
   infinite: { photo: 'studio-menu', text: 'برای مجموعه‌های بزرگ' },
-}
-
-function choose(plan: Plan, months: Period) {
-  return '/register?plan=' + plan + '&months=' + months
 }
 
 function PlanCard({
@@ -40,13 +35,14 @@ function PlanCard({
   months: Period
   compact: boolean
 }) {
+  const choose = usePlanLink()
   const Heading = compact ? 'h3' : 'h2'
   const { photo, text } = descriptions[plan.id]
   const additions = featureCatalog.filter((item) => item.minimum === plan.id)
   const highlights = [
     previous ? 'همهٔ امکانات ' + previous : 'مدیریت و سوابق اشتراک',
     ...additions.filter((f) => f.available).map((f) => f.title),
-    plan.branches === null ? 'شعبه‌های فعال نامحدود' : formatNumber(plan.branches) + ' شعبهٔ فعال',
+    plan.branches === null ? 'شعبه‌های نامحدود' : formatNumber(plan.branches) + ' شعبه با احتساب شعبهٔ اصلی',
     plan.providers == null ? 'خدمت‌دهندهٔ نامحدود' : 'تا ' + formatNumber(plan.providers) + ' خدمت‌دهنده',
     formatNumber(plan.smsPerMonth) + ' پیامک رایگان در ماه',
   ]
@@ -114,6 +110,7 @@ function GroupHeading({ title, note }: { title: string; note: string }) {
 }
 
 function Comparison({ months }: { months: Period }) {
+  const choose = usePlanLink()
   const [different, setDifferent] = useState(false)
   return (
     <section className={s.compare} id="compare">
@@ -141,7 +138,7 @@ function Comparison({ months }: { months: Period }) {
           </tr>
         </thead>
         <tbody>
-          <GroupHeading title="پیامک" note="برای هر سالن" />
+          <GroupHeading title="پیامک" note="مشترک بین شعبه‌ها" />
           <tr>
             <th scope="row">پیامک رایگان در ماه</th>
             {plans.map((plan) => (
@@ -189,7 +186,7 @@ function Comparison({ months }: { months: Period }) {
           <GroupHeading title="ظرفیت هر سالن" note="براساس پلن" />
           {(['branches', 'providers'] as const).map((key) => (
             <tr key={key}>
-              <th scope="row">{key === 'providers' ? 'خدمت‌دهندهٔ فعال' : 'شعبهٔ فعال'}</th>
+              <th scope="row">{key === 'providers' ? 'خدمت‌دهندهٔ فعال' : 'تعداد شعبه‌ها'}</th>
               {plans.map((plan) => (
                 <td key={plan.id}>{plan[key] == null ? 'نامحدود' : formatNumber(plan[key])}</td>
               ))}

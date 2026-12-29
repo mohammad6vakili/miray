@@ -4,7 +4,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { startTransition, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api, ApiError, onSessionChange, type Session, type Salon } from '@/lib/api'
+import { api, ApiError, canCreateSalon, onSessionChange, type Session, type Salon } from '@/lib/api'
+import { dashboardSalon, planDestination } from '@/lib/salon-routes'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { AppFrame } from './AppFrame'
@@ -50,23 +51,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     } catch {
       /* Storage is optional. */
     }
-    // A second tab may have switched salons while the customer was at the gateway.
-    const url = new URL(window.location.href)
-    const subscription = url.pathname === '/dashboard/subscription'
-    const returning =
-      subscription && url.searchParams.has('checkoutId') ? url.searchParams.get('salonId') : null
-    const paidSalon = next.salons.find((s) => !s.staff && s.id === returning)
-    // An owner can also work in another salon. A pricing link should open
-    // an owned workspace even when the last visit was as a team member.
-    const selectingPlan = subscription && url.searchParams.has('plan')
-    setSalonId((previous) => {
-      if (next.tenantId) return next.tenantId
-      if (paidSalon) return paidSalon.id
-      const selected = previous || restored
-      if (selectingPlan && !next.salons.some((s) => s.id === selected && !s.staff))
-        return next.salons.find((s) => !s.staff)?.id ?? selected
-      return selected
-    })
+    const currentPath = window.location.pathname
+    setSalonId((previous) => dashboardSalon(next, currentPath, previous || restored)?.id ?? '')
     setError('')
     setSession(next)
   }, [])
@@ -89,28 +75,35 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
   }, [refresh, path])
 
-  const salon = session?.salons.find((x) => x.id === salonId) || session?.salons[0] || null
+  const salon = session ? (dashboardSalon(session, path, salonId) ?? null) : null
+  const canCreate = !!session && canCreateSalon(session)
+  const canSwitch = !!session && !session.tenantId && session.salons.length > 1
   // A prepaid successor takes effect on the server even if this tab stays open.
   usePeriodEnd(salon?.expiresAt, () => refresh().catch((err) => setError(errorMessage(err))))
 
   const admin = session?.user.isAdmin
   const adminRedirect = admin && path !== '/dashboard/account'
   const needsSetup =
-    !!session && !admin && !salon && path !== '/dashboard/new' && path !== '/dashboard/account'
+    canCreate &&
+    path !== '/dashboard/new' &&
+    path !== '/dashboard/account' &&
+    (!salon || path === '/dashboard/subscription')
   const restricted =
     !!salon?.staff &&
     path !== '/dashboard' &&
     path !== '/dashboard/account' &&
     path !== '/dashboard/new' &&
     !(path === '/dashboard/staff' && salon.staff.role !== 'member')
-  const onTenantNew = !!session?.tenantId && path === '/dashboard/new'
+  const blockedSetup = !!session && !canCreate && path === '/dashboard/new'
   useEffect(() => {
     if (adminRedirect) router.replace('/admin')
     else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
-    else if (onTenantNew || restricted) router.replace('/dashboard')
-  }, [adminRedirect, needsSetup, onTenantNew, restricted, router])
+    else if (blockedSetup)
+      router.replace(planDestination(session, new URLSearchParams(window.location.search)) ?? '/dashboard')
+    else if (restricted) router.replace('/dashboard')
+  }, [session, adminRedirect, needsSetup, blockedSetup, restricted, router])
 
-  if (!session || adminRedirect || needsSetup || onTenantNew || restricted) {
+  if (!session || adminRedirect || needsSetup || blockedSetup || restricted) {
     if (!error) return <PanelLoading />
 
     return (
@@ -139,7 +132,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             ...prev,
             salons: prev.salons.some((x) => x.id === next.id)
               ? prev.salons.map((x) => (x.id === next.id ? { ...x, ...next } : x))
-              : [...prev.salons, next],
+              : [next, ...prev.salons.filter((s) => s.staff)],
           },
     )
     setSalonId(next.id)
@@ -159,7 +152,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Dashboard.Provider value={{ ...session, salon, saveSalon, saveName, refresh }}>
+    <Dashboard.Provider value={{ ...session, salon, canCreate, canSwitch, saveSalon, saveName, refresh }}>
       <SmsProvider
         key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
         salon={salon?.staff ? null : salon}

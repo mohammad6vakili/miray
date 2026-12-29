@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import sharp from 'sharp'
 import { require as loadTS } from 'tsx/cjs/api'
-import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, client, ownerFactory } from './fixture.mjs'
 
 const { branchScheduleOn, defaultSalonPreferences: defaults } = loadTS(
   '../../../packages/contracts/index.ts',
@@ -49,12 +49,12 @@ test('a special date overrides the Saturday-first weekly schedule, including bot
 
 test('salon preferences, branch calendars and gallery on a disposable database', async (t) => {
   const base = await boot(t)
-  const owner = client(base)
+  const newOwner = ownerFactory(base)
   const admin = client(base)
-  await owner.login(ownerPhone)
   await admin.login(adminPhone)
 
   async function create(slug) {
+    const { owner, phone } = await newOwner()
     const salon = await owner.send('/salons', 'POST', { slug, name: 'سالن آفتاب' })
     const path = '/salons/' + salon.id
     const settings = path + '/settings'
@@ -65,11 +65,11 @@ test('salon preferences, branch calendars and gallery on a disposable database',
     const branch = (id, body, status) => owner.send(branches + '/' + id, 'PATCH', body, status)
     const upload = (image, status) => owner.send(photos, 'POST', { image }, status)
     const remove = (image, status) => owner.send(photos, 'DELETE', { image }, status)
-    return { salon, path, settings, photos, branches, read, update, branch, upload, remove }
+    return { owner, phone, salon, path, settings, photos, branches, read, update, branch, upload, remove }
   }
 
   await t.test('contacts and toman preferences survive unrelated edits and reject stale writes', async () => {
-    const { read, update, settings } = await create('preferences')
+    const { owner, read, update, settings } = await create('preferences')
     const initial = await read()
     assert.deepEqual(initial.preferences, defaults)
     assert.equal(initial.preferences.depositToman, 0)
@@ -131,7 +131,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
   })
 
   await t.test('special days are inclusive and independent of weekly hours and other branches', async () => {
-    const { salon, path, branches, read, branch } = await create('calendar')
+    const { owner, salon, path, branches, read, branch } = await create('calendar')
     const [main] = (await read()).branches
     assert.equal(main.location, null)
     assert.deepEqual(main.exceptions, [])
@@ -213,7 +213,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
   await t.test(
     'gallery stores normalized images and only one simultaneous upload fills the last slot',
     async () => {
-      const { read, update, photos, upload, remove } = await create('gallery')
+      const { owner, read, update, photos, upload, remove } = await create('gallery')
       assert.deepEqual((await read()).gallery, [])
       const images = await Promise.all(
         ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black'].map(photo),
@@ -250,7 +250,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
     const b = await create('second')
     const tenant = client(base, 'mirror.localhost')
     const outsider = client(base)
-    await tenant.login(ownerPhone)
+    await tenant.login(a.phone)
     await outsider.login('09120000002')
     const image = await photo('#9c0041')
     const before = await b.upload(image)
@@ -266,6 +266,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
       [client(base), 401],
       [admin, 403],
       [outsider, 404],
+      [a.owner, 404],
       [tenant, 404],
     ]) {
       await caller.send(b.settings, 'GET', undefined, status)
@@ -275,7 +276,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
     assert.equal((await tenant.send(a.settings)).gallery.length, 0)
     assert.deepEqual(await b.read(), before)
     await admin.send('/admin' + b.path, 'PATCH', { suspended: true })
-    await denied(owner, 403)
+    await denied(b.owner, 403)
     assert.deepEqual((await b.read()).gallery, [stored])
   })
 })

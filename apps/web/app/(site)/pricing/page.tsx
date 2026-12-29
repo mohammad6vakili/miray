@@ -24,7 +24,7 @@ export default async function Page({
           <div className={s.hero} data-intro>
             <span className="eyebrow">تعرفه‌های میرای</span>
             <h1>پلن مناسب سالن‌تان را انتخاب کنید</h1>
-            <p>ساخت حساب و دریافت آدرس میرای رایگان است. اشتراک هر سالن جداست و خودکار تمدید نمی‌شود.</p>
+            <p>ساخت حساب رایگان است. همهٔ شعبه‌های سالن از یک اشتراک استفاده می‌کنند. تمدید خودکار نیست.</p>
           </div>
           <Pricing key={selected} initialMonths={selected} />
         </div>

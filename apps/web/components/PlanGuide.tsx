@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { PhotoThumb } from './PhotoThumb'
 import { Select } from './Controls'
-import { SalonActions } from './SiteSession'
+import { SalonActions, usePlanLink } from './SiteSession'
 import {
   featureCatalog,
   formatNumber,
@@ -36,6 +36,7 @@ const serviceOptions = capacityOptions('providers', 'نفر')
 const branchOptions = capacityOptions('branches', 'شعبه')
 
 export function PlanGuide({ months }: { months: Period }) {
+  const choose = usePlanLink()
   const [team, setTeam] = useState('1')
   const [branches, setBranches] = useState('1')
   const [needs, setNeeds] = useState<FeatureId[]>([])
@@ -86,8 +87,8 @@ export function PlanGuide({ months }: { months: Period }) {
         )
       })}
       <p>
-        ارزان‌ترین پلن متناسب با انتخاب شما را پیشنهاد می‌کنیم. هر خدمت‌دهنده در تمام شعبه‌ها یک بار شمرده
-        می‌شود. کارمندان از سهمیهٔ خدمت‌دهندگان کم نمی‌کنند.
+        شعبهٔ اصلی و شعبه‌های غیرفعال را هم حساب کنید. هر خدمت‌دهنده در کل سالن یک بار شمرده می‌شود. کارمندان
+        از سهمیهٔ خدمت‌دهندگان کم نمی‌کنند.
       </p>
       <div className={s.result}>
         <div aria-live="polite" aria-atomic="true">
@@ -97,7 +98,7 @@ export function PlanGuide({ months }: { months: Period }) {
           </span>
         </div>
         <SalonActions>
-          <Link className="more" href={'/register?plan=' + plan.id + '&months=' + months}>
+          <Link className="more" href={choose(plan.id, months)}>
             انتخاب {plan.name}
             <ArrowLeft size={17} aria-hidden />
           </Link>
