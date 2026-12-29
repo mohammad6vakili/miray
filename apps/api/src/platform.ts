@@ -1,3 +1,4 @@
+import { hashPassword } from './password.js'
 import {
   BadRequestException,
   Body,
@@ -128,17 +129,22 @@ export class AdminController {
         message: 'شمارهٔ مدیر میرای نمی‌تواند شمارهٔ صاحب سالن باشد.',
       })
     const draft = salonDraft(data, 'admin')
+    const passwordHash = data.password === undefined ? null : await hashPassword(data.password)
     return this.db.transaction(
       async (q) => {
         // Admin creation verifies the number only for this operation. It never issues a login session.
         type Owner = Pick<User, 'id' | 'phone' | 'name'>
-        const [created] = await q<Owner>(
-          'INSERT INTO users(phone,name) VALUES ($1,$2) ON CONFLICT(phone) DO NOTHING RETURNING id,phone,name',
-          [ownerPhone, draft.ownerName],
-        )
-        const ownerId =
-          created?.id ??
-          found(await q<{ id: string }>('SELECT id FROM users WHERE phone=$1', [ownerPhone])).id
+        const [created] = passwordHash
+          ? await q<Owner>(
+              'INSERT INTO users(phone,name,password_hash) VALUES ($1,$2,$3) ON CONFLICT(phone) DO NOTHING RETURNING id,phone,name',
+              [ownerPhone, draft.ownerName, passwordHash],
+            )
+          : []
+        const [existing] = created
+          ? []
+          : await q<{ id: string }>('SELECT id FROM users WHERE phone=$1', [ownerPhone])
+        const ownerId = created?.id ?? existing?.id
+        if (!ownerId) throw new BadRequestException('رمز عبور مالک جدید را وارد کنید.')
         // Take the unique ownership claim before locking an existing profile, in the same
         // order as self-registration. A name mismatch rolls back the whole operation.
         let salon = await insertSalon(q, ownerId, draft)

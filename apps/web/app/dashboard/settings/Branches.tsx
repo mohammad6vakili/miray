@@ -180,7 +180,7 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
     <section className={c.branches} aria-label="شعبه‌ها">
       <div className={c.row}>
         <div className={c.capacity}>
-          <h2>شعبه‌ها</h2>
+          <h2>ظرفیت شعبه‌ها</h2>
           <span>
             {limit === null
               ? fa(count) + ' شعبه'
@@ -228,9 +228,11 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
           />
         </label>
       )}
-      {filtered.map((branch) => (
-        <BranchCard day={day} key={branch.id} branch={branch} readOnly={salon.suspended} show={show} />
-      ))}
+      <div className={c.branchList}>
+        {filtered.map((branch) => (
+          <BranchCard day={day} key={branch.id} branch={branch} readOnly={salon.suspended} show={show} />
+        ))}
+      </div>
       {!filtered.length && <p role="status">شعبه‌ای با این مشخصات پیدا نشد.</p>}
     </section>
   )

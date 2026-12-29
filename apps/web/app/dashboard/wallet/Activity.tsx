@@ -1,23 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react'
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Check,
-  ChevronLeft,
-  Clock3,
-  Copy,
-  ExternalLink,
-  Link2,
-  ReceiptText,
-} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Clock3, ReceiptText } from 'lucide-react'
 import { BankName, MaskedCard } from '@/components/BankIdentity'
-import { AddressInput } from '@/components/Inputs'
 import { WalletFile } from '@/components/WalletFile'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import {
   persianDigits,
   withdrawalLabels,
-  type PaymentLink,
   type SalonWallet,
   type WalletEntry,
   type Withdrawal,
@@ -31,13 +19,11 @@ const tabs = {
   all: 'گردش حساب',
   deposits: 'واریزی‌ها',
   withdrawals: 'برداشت‌ها',
-  links: 'لینک‌ها',
 }
 const empty = {
   all: 'هنوز تراکنشی ثبت نشده است.',
   deposits: 'واریزی‌ها پس از تأیید درگاه اینجا نمایش داده می‌شوند.',
   withdrawals: 'هنوز درخواست برداشتی ثبت نکرده‌اید.',
-  links: 'لینک‌های پرداخت را پس از ساخت، از اینجا هم می‌توانید کپی کنید.',
 }
 const labels = {
   customer: 'واریز مشتری',
@@ -49,7 +35,7 @@ const labels = {
   withdrawal: 'واریز به حساب بانکی',
 }
 export type ActivityTab = keyof typeof tabs
-export type Detail = { type: 'entry' | 'withdrawal' | 'link'; id: string }
+export type Detail = { type: 'entry' | 'withdrawal'; id: string }
 const increase = (entry: WalletEntry) =>
   entry.kind === 'customer' || entry.kind === 'deposit' || entry.kind === 'release'
 
@@ -105,10 +91,10 @@ export function Activity({
   show: (value: Detail) => void
 }) {
   const [count, setCount] = useState(10)
-  const { entries: all = [], withdrawals = [], links = [] } = wallet ?? {}
+  const { entries: all = [], withdrawals = [] } = wallet ?? {}
   const entries =
     tab === 'deposits' ? all.filter((entry) => entry.kind === 'customer' || entry.kind === 'deposit') : all
-  const total = tab === 'withdrawals' ? withdrawals.length : tab === 'links' ? links.length : entries.length
+  const total = tab === 'withdrawals' ? withdrawals.length : entries.length
   return (
     <section className={s.panel + ' ' + w.history} aria-label="سوابق کیف پول">
       <div className={w.tabs} role="group" aria-label="نمایش سوابق">
@@ -161,47 +147,27 @@ export function Activity({
               open={() => show({ type: 'withdrawal', id: item.id })}
             />
           ))
-        : tab === 'links'
-          ? links.slice(0, count).map((item) => (
-              <Row
-                key={item.id}
-                date={item.createdAt}
-                amount={item.amount}
-                title={item.description}
-                icon={
-                  <span className={s.icon + ' ' + s.rose}>
-                    <Link2 size={18} />
+        : entries.slice(0, count).map((item) => (
+            <Row
+              key={item.id}
+              date={item.createdAt}
+              amount={item.amount}
+              title={labels[item.kind]}
+              subtitle={item.kind === 'customer' ? item.description : undefined}
+              icon={
+                increase(item) ? (
+                  <span className={s.icon + ' ' + s.active}>
+                    <ArrowDownLeft size={18} />
                   </span>
-                }
-                badge={
-                  <span className={s.badge + ' ' + w.status} data-status={item.refId ? 'paid' : 'requested'}>
-                    {item.refId ? 'پرداخت شده' : 'در انتظار پرداخت'}
+                ) : (
+                  <span className={s.icon + ' ' + (item.kind === 'hold' ? s.violet : s.rose)}>
+                    {item.kind === 'hold' ? <Clock3 size={18} /> : <ArrowUpRight size={18} />}
                   </span>
-                }
-                open={() => show({ type: 'link', id: item.id })}
-              />
-            ))
-          : entries.slice(0, count).map((item) => (
-              <Row
-                key={item.id}
-                date={item.createdAt}
-                amount={item.amount}
-                title={labels[item.kind]}
-                subtitle={item.kind === 'customer' ? item.description : undefined}
-                icon={
-                  increase(item) ? (
-                    <span className={s.icon + ' ' + s.active}>
-                      <ArrowDownLeft size={18} />
-                    </span>
-                  ) : (
-                    <span className={s.icon + ' ' + (item.kind === 'hold' ? s.violet : s.rose)}>
-                      {item.kind === 'hold' ? <Clock3 size={18} /> : <ArrowUpRight size={18} />}
-                    </span>
-                  )
-                }
-                open={() => show({ type: 'entry', id: item.id })}
-              />
-            ))}
+                )
+              }
+              open={() => show({ type: 'entry', id: item.id })}
+            />
+          ))}
       {total > count && (
         <button className={s.textAction + ' ' + s.full} onClick={() => setCount(count + 10)}>
           نمایش بیشتر
@@ -211,70 +177,27 @@ export function Activity({
   )
 }
 
-function LinkActions({ link }: { link: PaymentLink }) {
-  const address = useRef<HTMLInputElement>(null)
-  const [message, setMessage] = useState<'copied' | 'manual' | null>(null)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link.url)
-      setMessage('copied')
-    } catch {
-      address.current?.focus()
-      address.current?.select()
-      setMessage('manual')
-    }
-  }
-  return (
-    <div className={s.stack}>
-      <label className={s.field}>
-        لینک پرداخت یک‌بارمصرف
-        <AddressInput
-          ref={address}
-          value={link.url}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      </label>
-      <div className={s.actions}>
-        <button className={s.primary + ' ' + s.grow} onClick={copy}>
-          {message === 'copied' ? <Check size={17} /> : <Copy size={17} />}
-          <span aria-live="polite">{message === 'copied' ? 'کپی شد' : 'کپی لینک'}</span>
-        </button>
-        <a className={s.secondary} href={link.url} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={16} /> باز کردن
-        </a>
-      </div>
-      {message === 'manual' && <Notice>لینک را انتخاب و کپی کنید.</Notice>}
-    </div>
-  )
-}
-
 export function Details({
   detail,
   wallet,
   path,
-  linksEnabled,
   close,
 }: {
   detail: Detail
   wallet: SalonWallet
   path: string
-  linksEnabled: boolean
   close: () => void
 }) {
   const entry = detail.type === 'entry' ? wallet.entries.find((item) => item.id === detail.id) : null
-  const link = detail.type === 'link' ? wallet.links.find((item) => item.id === detail.id) : null
   const withdrawalId = detail.type === 'withdrawal' ? detail.id : entry?.referenceId
   const withdrawal = withdrawalId && wallet.withdrawals.find((item) => item.id === withdrawalId)
-  const record = entry || link || withdrawal
-  const refId = entry?.refId || link?.refId
+  const record = entry || withdrawal
+  const refId = entry?.refId
   const title = entry
     ? entry.kind === 'customer'
       ? 'رسید واریز مشتری'
       : labels[entry.kind]
-    : link
-      ? 'لینک پرداخت'
-      : 'جزئیات برداشت'
+    : 'جزئیات برداشت'
   if (!record) return null
   return (
     <Dialog title={title} close={close}>
@@ -288,16 +211,10 @@ export function Details({
             <dt>{entry ? 'زمان تراکنش' : 'زمان ثبت'}</dt>
             <dd>{dateTime(record.createdAt)}</dd>
           </div>
-          {(entry?.description || link) && (
+          {entry?.description && (
             <div>
               <dt>بابت</dt>
-              <dd>{entry?.description || link?.description}</dd>
-            </div>
-          )}
-          {link && (
-            <div>
-              <dt>وضعیت</dt>
-              <dd>{refId ? 'پرداخت شده' : 'در انتظار پرداخت'}</dd>
+              <dd>{entry.description}</dd>
             </div>
           )}
           {refId && (
@@ -368,13 +285,6 @@ export function Details({
             fileName={withdrawal.fileName}
           />
         )}
-        {link &&
-          !refId &&
-          (linksEnabled ? (
-            <LinkActions link={link} />
-          ) : (
-            <Notice>در حال حاضر امکان پرداخت از طریق این لینک وجود ندارد.</Notice>
-          ))}
       </div>
     </Dialog>
   )

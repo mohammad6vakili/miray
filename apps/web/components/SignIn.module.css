@@ -98,6 +98,28 @@
 .card form {
   margin-top: 24px;
 }
+.password {
+  margin-top: 14px;
+}
+.password label {
+  margin-bottom: 0;
+}
+.help {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.help a:hover {
+  text-decoration: underline;
+}
+.card p.saved {
+  margin-top: 12px;
+  color: #176a50;
+}
 .card label {
   font-size: 14px;
   font-weight: 600;
@@ -235,4 +257,10 @@
   .next {
     margin-top: 15px;
   }
+}
+
+.codeLabel {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
 }

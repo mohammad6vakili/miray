@@ -12,6 +12,7 @@ import {
 const ownerPages = new Set([
   '/dashboard/new',
   '/dashboard/settings',
+  '/dashboard/branches',
   '/dashboard/domain',
   '/dashboard/subscription',
   '/dashboard/sms',

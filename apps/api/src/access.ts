@@ -46,7 +46,7 @@ export async function issueSession(
 ) {
   const token = randomBytes(32).toString('base64url')
   const setup = 'needsSalon' in identity
-  const seconds = setup ? 30 * 60 : 30 * 86400
+  const seconds = setup ? 30 * 60 : 86400
   await q('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])
   await q(
     `INSERT INTO sessions(token_hash,user_id,pending_phone,host,expires_at)
@@ -56,15 +56,14 @@ export async function issueSession(
   return (res: Response) => res.cookie(sessionCookie, token, { ...cookie, maxAge: seconds * 1000 })
 }
 
-// Customer links always use Miray's main host, including links made from a custom domain.
-export function paymentOrigin(req: Request, central = false) {
+export function paymentOrigin(req: Request) {
   const host = hostOf(req)
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(host) || host.endsWith('.localhost')
   if (local) {
     const port = (req.get('x-miray-host') || req.get('host'))?.match(/:(\d+)$/)?.[1] || '3000'
-    return 'http://' + (central && host.endsWith('.localhost') ? 'localhost' : host) + ':' + port
+    return 'http://' + host + ':' + port
   }
-  return 'https://' + (central ? process.env.MIRAY_ROOT_DOMAIN || 'getmiray.ir' : host)
+  return 'https://' + host
 }
 
 export function asUser(record: Omit<User, 'isAdmin'>): User {

@@ -3,14 +3,11 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 18px;
 }
-.createPlaceholder[aria-hidden] {
-  width: 170px;
-}
 .balance .total span[aria-hidden='true'],
 .balanceFoot > span span[aria-hidden='true'] {
   opacity: 0.4;
 }
-.balance {
+section.balance {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -362,9 +359,6 @@ button.record:hover {
 }
 @media (max-width: 620px) {
   .create,
-  .createPlaceholder[aria-hidden] {
-    width: 100%;
-  }
   .history {
     padding-block: 5px;
   }

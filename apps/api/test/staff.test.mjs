@@ -30,6 +30,7 @@ const entry = (phone, branchIds, props = {}) => ({
   phone,
   branchIds,
   kind: 'provider',
+  password: salonContact.password,
   role: 'member',
   ...props,
 })
@@ -188,7 +189,10 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const registered = async () =>
         (await admin.send('/admin')).users.find((user) => user.phone === corrected.phone)
       assert.equal(await registered(), undefined)
-      const invited = await a.edit(corrected, { invited: true })
+      assert.equal(corrected.needsInitialPassword, true)
+      await a.edit(corrected, { invited: true }, 400)
+      const withPassword = await a.edit(corrected, { password: salonContact.password })
+      const invited = await a.edit(withPassword, { invited: true })
       assert.equal((await registered()).name, changed.name)
       await a.edit(invited, { phone }, 409)
       const revoked = await a.edit(invited, { invited: false })
@@ -212,8 +216,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const first = await a.add(phone)
       await a.add('09121110005')
       const staff = a.staff + '/' + first.id
-      await tenant.send('/auth/request', 'POST', { phone })
-      await tenant.send('/auth/verify', 'POST', { phone, code: '1234' }, 403)
+      await tenant.send('/auth/login', 'POST', { phone, password: salonContact.password }, 401)
       // A previous invitation created an account whose access has since been revoked.
       const earlier = await create('staff-previous', 'base')
       const prior = await earlier.invite(phone, { name: 'هانیه صادقی' })
@@ -281,8 +284,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await a.edit(revoked, { invited: true })
       await tenant.send('/me', 'GET', undefined, 403)
       assert.deepEqual((await root.send('/me')).salons, [])
-      await tenant.send('/auth/request', 'POST', { phone })
-      await tenant.send('/auth/verify', 'POST', { phone, code: '1234' })
+      await tenant.login(phone)
       assert.deepEqual((await root.send('/me')).salons, [])
       assert.deepEqual(await owner.send(a.path + '/sms/balance'), before)
     },

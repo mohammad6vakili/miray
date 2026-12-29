@@ -1,10 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Landmark, Link2 } from 'lucide-react'
+import { Landmark } from 'lucide-react'
 import { BankLogo, BankName, MaskedCard } from '@/components/BankIdentity'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { FieldError, Select, validation } from '@/components/Controls'
-import { Input, TomanInput } from '@/components/Inputs'
-import { minimumGatewayToman, persianDigits, walletMaxAmount, type SalonWallet } from '@/lib/api'
+import { FieldError, Select } from '@/components/Controls'
+import { TomanInput } from '@/components/Inputs'
+import { persianDigits, walletMaxAmount, type SalonWallet } from '@/lib/api'
 import { Dialog, Notice } from '../shared'
 import { Iban, money } from './display'
 import s from '../dashboard.module.css'
@@ -14,20 +14,17 @@ export type Mutation = (
   route: string,
   body?: object,
   method?: 'POST' | 'PATCH' | 'DELETE',
-) => Promise<(SalonWallet & { createdLinkId?: string }) | null>
+) => Promise<SalonWallet | null>
 type FormProps = { busy: boolean; mutate: Mutation; close: () => void }
 
-type PaymentProps = FormProps & {
-  kind: 'withdraw' | 'link'
+type WithdrawalProps = FormProps & {
   wallet: SalonWallet
-  done: (createdLinkId?: string) => void
+  done: () => void
 }
 
-export function PaymentForm({ kind, wallet, busy, mutate, close, done }: PaymentProps) {
-  const withdraw = kind === 'withdraw'
+export function WithdrawalForm({ wallet, busy, mutate, close, done }: WithdrawalProps) {
   const { accounts, available } = wallet
   const [accountId, setAccountId] = useState(accounts.length === 1 ? accounts[0].id : '')
-  const [description, setDescription] = useState('')
   const [amount, setAmount] = useState<number | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [review, setReview] = useState(false)
@@ -35,20 +32,18 @@ export function PaymentForm({ kind, wallet, busy, mutate, close, done }: Payment
   const request = useRef<{ key: string; id: string } | null>(null)
 
   const account = accounts.find((item) => item.id === accountId)
-  const minimum = withdraw ? 1 : minimumGatewayToman
   const amountError =
     amount === null
       ? 'مبلغ را وارد کنید.'
-      : amount < minimum
-        ? 'حداقل مبلغ ' + money(minimum) + ' است.'
+      : amount < 1
+        ? 'مبلغ را وارد کنید.'
         : amount > walletMaxAmount
           ? 'حداکثر مبلغ ' + money(walletMaxAmount) + ' است.'
-          : withdraw && amount > available
+          : amount > available
             ? 'مبلغ از موجودی قابل برداشت بیشتر است.'
             : ''
-  const accountError = withdraw && !account ? 'حساب مقصد را انتخاب کنید.' : ''
-  const descriptionError = withdraw ? '' : validation.required(description, 'شرح پرداخت', 2)
-  const valid = !amountError && !accountError && !descriptionError
+  const accountError = !account ? 'حساب مقصد را انتخاب کنید.' : ''
+  const valid = !amountError && !accountError
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -56,43 +51,38 @@ export function PaymentForm({ kind, wallet, busy, mutate, close, done }: Payment
     setSubmitted(true)
     if (valid) setReview(true)
     else if (amountError) input.current?.focus()
-    else
-      event.currentTarget
-        .querySelector<HTMLElement>('[aria-haspopup="listbox"], [name="description"]')
-        ?.focus()
+    else event.currentTarget.querySelector<HTMLElement>('[aria-haspopup="listbox"]')?.focus()
   }
 
   async function confirm() {
     if (!valid) return
-    const data = withdraw ? { accountId, amount } : { description: description.trim(), amount }
+    const data = { accountId, amount }
     const key = JSON.stringify(data)
-    // A lost response must not turn a retry of the same request into a second withdrawal or invoice.
+    // A lost response must not turn a retry of the same request into a second withdrawal.
     if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }
-    const next = await mutate(withdraw ? '/withdrawals' : '/links', {
+    const next = await mutate('/withdrawals', {
       ...data,
       requestId: request.current.id,
     })
-    if (next) done(next.createdLinkId)
+    if (next) done()
     else setReview(false)
   }
 
   return (
-    <Dialog title={withdraw ? 'درخواست برداشت' : 'ساخت لینک پرداخت'} close={close} busy={busy}>
+    <Dialog title="درخواست برداشت" close={close} busy={busy}>
       <form className={s.stack} noValidate onSubmit={submit}>
-        {withdraw && (
-          <div className={s.between + ' ' + w.available}>
-            <span>
-              قابل برداشت <b>{money(available)}</b>
-            </span>
-            {available > 0 && available <= walletMaxAmount && (
-              <button type="button" className={s.textAction} onClick={() => setAmount(available)}>
-                کل موجودی
-              </button>
-            )}
-          </div>
-        )}
+        <div className={s.between + ' ' + w.available}>
+          <span>
+            قابل برداشت <b>{money(available)}</b>
+          </span>
+          {available > 0 && available <= walletMaxAmount && (
+            <button type="button" className={s.textAction} onClick={() => setAmount(available)}>
+              کل موجودی
+            </button>
+          )}
+        </div>
         <label className={s.field}>
-          {withdraw ? 'مبلغ برداشت (تومان)' : 'مبلغ پرداخت (تومان)'}
+          مبلغ برداشت (تومان)
           <TomanInput
             className={w.toman}
             ref={input}
@@ -106,85 +96,58 @@ export function PaymentForm({ kind, wallet, busy, mutate, close, done }: Payment
           />
           <FieldError id="wallet-amount-error" message={submitted ? amountError : ''} />
         </label>
-        {withdraw ? (
-          <div className={s.field}>
-            حساب مقصد
-            <Select
-              label="حساب مقصد"
-              searchPlaceholder="جست‌وجوی بانک، شبا یا صاحب حساب"
-              value={accountId}
-              onChange={setAccountId}
-              options={accounts.map((item) => ({
-                value: item.id,
-                icon: <BankLogo bank={item.bank} />,
-                keywords: item.iban,
-                selectedLabel: item.bank,
-                label: item.bank + ' · شبای ' + persianDigits(item.iban.slice(-4)) + ' · ' + item.holder,
-              }))}
-              error={submitted ? accountError : ''}
-            />
-            {account && (
-              <div className={w.destination}>
-                <span>{account.holder}</span>
-                {account.cardLast4 && (
-                  <span>
-                    کارت <MaskedCard last4={account.cardLast4} />
-                  </span>
-                )}
-                <Iban value={account.iban} />
-              </div>
-            )}
-          </div>
-        ) : (
-          <label className={s.field}>
-            شرح پرداخت
-            <Input
-              name="description"
-              required
-              value={description}
-              onChange={(event) => setDescription(event.currentTarget.value)}
-              maxLength={120}
-              placeholder="مثلاً بیعانهٔ رزرو نوبت"
-              aria-invalid={submitted && !!descriptionError}
-              aria-describedby={submitted && descriptionError ? 'wallet-description-error' : undefined}
-            />
-            <FieldError id="wallet-description-error" message={submitted ? descriptionError : ''} />
-          </label>
-        )}
-        <Notice>
-          {withdraw
-            ? 'تا زمان واریز به حساب بانکی یا رد درخواست، این مبلغ قابل استفاده نیست.'
-            : 'مشتری فقط یک بار می‌تواند با این لینک پرداخت کند. مبلغ را شما تعیین می‌کنید.'}
-        </Notice>
+        <div className={s.field}>
+          حساب مقصد
+          <Select
+            label="حساب مقصد"
+            searchPlaceholder="جست‌وجوی بانک، شبا یا صاحب حساب"
+            value={accountId}
+            onChange={setAccountId}
+            options={accounts.map((item) => ({
+              value: item.id,
+              icon: <BankLogo bank={item.bank} />,
+              keywords: item.iban,
+              selectedLabel: item.bank,
+              label: item.bank + ' · شبای ' + persianDigits(item.iban.slice(-4)) + ' · ' + item.holder,
+            }))}
+            error={submitted ? accountError : ''}
+          />
+          {account && (
+            <div className={w.destination}>
+              <span>{account.holder}</span>
+              {account.cardLast4 && (
+                <span>
+                  کارت <MaskedCard last4={account.cardLast4} />
+                </span>
+              )}
+              <Iban value={account.iban} />
+            </div>
+          )}
+        </div>
+        <Notice>تا زمان واریز به حساب بانکی یا رد درخواست، این مبلغ قابل استفاده نیست.</Notice>
         <button className={s.primary} disabled={busy}>
-          {withdraw ? 'بررسی درخواست' : 'بررسی لینک پرداخت'}
+          بررسی درخواست
         </button>
       </form>
       {review && valid && amount !== null && (
         <ConfirmDialog
-          title={withdraw ? 'تأیید درخواست برداشت' : 'تأیید لینک پرداخت'}
-          icon={withdraw ? Landmark : Link2}
-          description={
-            withdraw
-              ? 'درخواست واریز به این حساب برای میرای ارسال شود؟'
-              : 'این مبلغ و توضیحات به مشتری نمایش داده می‌شود.'
-          }
+          title="تأیید درخواست برداشت"
+          icon={Landmark}
+          description="درخواست واریز به این حساب برای میرای ارسال شود؟"
           preview={
             <>
               <strong>{money(amount)}</strong>
               <br />
-              {withdraw && account ? (
+              {account && (
                 <>
                   <BankName bank={account.bank} /> · {account.holder}
                   <Iban value={account.iban} />
                 </>
-              ) : (
-                description.trim()
               )}
             </>
           }
           busy={busy}
-          confirmLabel={withdraw ? 'ثبت درخواست برداشت' : 'ساخت لینک پرداخت'}
+          confirmLabel="ثبت درخواست برداشت"
           onCancel={() => setReview(false)}
           onConfirm={confirm}
         />

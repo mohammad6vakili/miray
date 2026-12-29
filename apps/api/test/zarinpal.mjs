@@ -18,9 +18,7 @@ globalThis.fetch = async (input, options) => {
     assert.equal(currency, 'IRR')
     assert.ok(description.length > 0)
     const callback = new URL(callback_url)
-    if (callback.pathname.startsWith('/pay/')) {
-      assert.match(callback.pathname, /^\/pay\/[a-f0-9-]{36}$/)
-    } else if (['/dashboard/wallet', '/dashboard/account/wallet'].includes(callback.pathname)) {
+    if (['/dashboard/wallet', '/dashboard/account/wallet'].includes(callback.pathname)) {
       assert.match(callback.searchParams.get('depositId'), /^[a-f0-9-]{36}$/)
       assert.equal(callback.searchParams.has('salonId'), callback.pathname === '/dashboard/wallet')
     } else {

@@ -33,7 +33,7 @@ import receipt from '../subscription/Subscription.module.css'
 import m from './Sms.module.css'
 
 const money = (n: number) => fa(n) + ' تومان'
-const presets = [100, 250, 500, 1000]
+const presets = [200, 500, 1_000, 2_000] as const
 
 function Balance({ account, salon }: { account?: SmsAccount; salon: Salon }) {
   const { total, free, paid, allowance = 0, resetAt } = account ?? {}

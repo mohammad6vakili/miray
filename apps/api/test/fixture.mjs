@@ -9,7 +9,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 export const adminPhone = '09120000000'
 export const ownerPhone = '09120000001'
-export const salonContact = { phone: '02112345678', province: 'تهران', city: 'تهران', address: 'خیابان ونک' }
+export const testPassword = 'Miray-fixture-2026'
+export const salonContact = {
+  phone: '02112345678',
+  province: 'تهران',
+  city: 'تهران',
+  address: 'خیابان ونک',
+  password: testPassword,
+}
 export const invalidFullNames = [
   '',
   '   ',
@@ -54,6 +61,7 @@ export async function boot(t) {
         DATABASE_URL: '',
         MIRAY_DATA_DIR: dir,
         MIRAY_ADMIN_PHONE: adminPhone,
+        MIRAY_ADMIN_INITIAL_PASSWORD: testPassword,
         MIRAY_ADMIN_NAME: 'مدیر میرای',
       },
     },
@@ -122,6 +130,9 @@ export function client(base, host = 'localhost', cookies = new Map()) {
     return result
   }
   async function login(phone) {
+    const attempt = await request('/auth/login', 'POST', { phone, password: testPassword })
+    if (attempt.status === 201) return attempt.result
+    assert.equal(attempt.status, 401)
     await send('/auth/request', 'POST', { phone })
     return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
   }

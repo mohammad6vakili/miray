@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import { ConfirmDialog } from './ConfirmDialog'
 
 type Props = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'onClick'> & {
-  redirectTo: '/' | '/login'
+  redirectTo: '/' | '/login' | '/register'
   changePhone?: boolean
 }
 
@@ -41,7 +41,7 @@ export function LogoutButton({ redirectTo, changePhone, disabled, ...props }: Pr
           description={
             changePhone
               ? 'اطلاعات این فرم ذخیره نمی‌شود. برای ادامه، شمارهٔ جدید را با کد تأیید کنید.'
-              : 'از حساب میرای در این مرورگر خارج می‌شوید. برای ورود دوباره به کد تأیید نیاز دارید.'
+              : 'برای ورود دوباره، شماره موبایل و رمز عبور خود را وارد کنید.'
           }
           icon={LogOut}
           confirmLabel={changePhone ? 'تغییر شماره' : 'خروج از حساب'}

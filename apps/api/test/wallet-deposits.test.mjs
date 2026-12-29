@@ -109,6 +109,7 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   } = await owner.send(salonPath + '/staff', 'POST', {
     name: 'سارا کریمی',
     phone: '09123456787',
+    password: salonContact.password,
     branchIds: [branches[0].id],
     kind: 'provider',
     role: 'member',

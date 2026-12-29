@@ -4,6 +4,8 @@ import { Pool } from 'pg'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { root } from './env.js'
+import { hashPassword } from './password.js'
+import { fullName, phone } from './validation.js'
 
 export type Query = <Row>(sql: string, values?: unknown[]) => Promise<Row[]>
 type Execute = (sql: string) => Promise<unknown>
@@ -15,7 +17,6 @@ type Scope =
   | { slug: string }
   | { domain: string; domainPlans: string }
   | { contact: true }
-  | { paymentLinkId: string }
 
 const apiDir = join(root, 'apps/api')
 
@@ -70,14 +71,31 @@ export class Database implements OnModuleInit, OnModuleDestroy {
         await exec(
           'GRANT SELECT, INSERT, UPDATE (status, approved_at, approved_by, resolved_by, reason, file_name, attachment, updated_at) ON wallet_withdrawals TO miray_app',
         )
-        await exec('GRANT SELECT, INSERT, UPDATE (ref_id) ON payment_links TO miray_app')
-        await exec(
-          'GRANT SELECT, INSERT, UPDATE (state,ref_id) ON customer_checkouts, sms_checkouts TO miray_app',
-        )
+        await exec('GRANT SELECT ON payment_links, customer_checkouts TO miray_app')
+        await exec('GRANT SELECT, INSERT, UPDATE (state,ref_id) ON sms_checkouts TO miray_app')
         await exec('GRANT SELECT, INSERT, UPDATE ON staff TO miray_app')
         await exec('GRANT SELECT, INSERT, DELETE ON staff_branches TO miray_app')
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
         await exec('GRANT UPDATE (status) ON sms_usage TO miray_app')
+      }
+      const initialPassword = process.env.MIRAY_ADMIN_INITIAL_PASSWORD
+      if (initialPassword && process.env.MIRAY_ADMIN_PHONE) {
+        const mobile = phone(process.env.MIRAY_ADMIN_PHONE)
+        const [account] = await query<{ password_hash: string | null }>(
+          'SELECT password_hash FROM users WHERE phone=$1',
+          [mobile],
+        )
+        if (!account?.password_hash) {
+          await query(
+            `INSERT INTO users(phone,name,password_hash) VALUES ($1,$2,$3)
+             ON CONFLICT(phone) DO UPDATE SET password_hash=excluded.password_hash WHERE users.password_hash IS NULL`,
+            [
+              mobile,
+              fullName(process.env.MIRAY_ADMIN_NAME || 'مدیر میرای'),
+              await hashPassword(initialPassword),
+            ],
+          )
+        }
       }
     })
   }

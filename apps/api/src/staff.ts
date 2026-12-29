@@ -1,3 +1,4 @@
+import { hashPassword } from './password.js'
 import {
   BadRequestException,
   Body,
@@ -43,7 +44,7 @@ type Mutation = (context: Context) => Promise<void>
 const invalid = () => new BadRequestException('اطلاعات عضو تیم را بررسی کنید.')
 const forbidden = () => new ForbiddenException('اجازهٔ انجام این کار را ندارید.')
 const missing = () => new NotFoundException('عضو تیم پیدا نشد.')
-const profileKeys = ['name', 'phone', 'kind', 'role', 'specialty', 'avatar', 'branchIds']
+const profileKeys = ['name', 'phone', 'kind', 'role', 'specialty', 'avatar', 'branchIds', 'password']
 
 function staffPhone(input: unknown, ownerPhone: string) {
   const mobile = phone(input)
@@ -113,6 +114,9 @@ async function readRoster(q: Query, salon: Salon, at: Date): Promise<StaffRoster
   const members = await q<StaffMember>(
     `SELECT id, name, phone, kind, role, specialty, avatar, hours, exceptions, enabled,
             user_id IS NOT NULL AS invited, joined_at IS NOT NULL AS joined, version,
+            (user_id IS NULL AND initial_password_hash IS NULL AND NOT EXISTS
+              (SELECT 1 FROM users u WHERE u.phone=s.phone AND u.password_hash IS NOT NULL)
+            ) AS "needsInitialPassword",
             ${assignedBranches}, (${activeStaff}) AS active, $3::int IS DISTINCT FROM 0 AS "canSchedule"
        FROM staff s WHERE salon_id=$1 ORDER BY created_at, id`,
     [salon.id, branchCapacity(salon, at.getTime()), limit],
@@ -142,6 +146,7 @@ function restrictRoster(roster: StaffRoster, actor: StaffMember): StaffRoster {
       canSchedule,
       branchIds,
       phone: hidePrivate ? '' : member.phone,
+      needsInitialPassword: undefined,
       invited: self && member.invited,
       joined: self && member.joined,
       exceptions: hidePrivate ? member.exceptions.map((item) => ({ ...item, title: '' })) : member.exceptions,
@@ -172,14 +177,26 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
     }
     if (invited === member.invited) return
     if (invited) {
-      // A salon supplies a name for a new invitee, never a rename of an existing account.
-      await q('INSERT INTO users(phone,name) VALUES ($1,$2) ON CONFLICT(phone) DO NOTHING', [
-        member.phone,
-        fullName(member.name),
-      ])
+      // A new account receives the password supplied when its staff profile was saved.
+      // Existing accounts retain their credentials when joining any salon.
+      const [existing] = await q('SELECT 1 FROM users WHERE phone=$1', [member.phone])
+      if (!existing) {
+        const [draft] = await q<{ initial_password_hash: string | null }>(
+          'SELECT initial_password_hash FROM staff WHERE salon_id=$1 AND id=$2',
+          key,
+        )
+        if (!draft?.initial_password_hash)
+          throw new BadRequestException(
+            'برای دعوت این همکار، ابتدا رمز عبور اولیه را در مشخصات او وارد کنید.',
+          )
+        await q(
+          'INSERT INTO users(phone,name,password_hash) VALUES ($1,$2,$3) ON CONFLICT(phone) DO NOTHING',
+          [member.phone, fullName(member.name), draft.initial_password_hash],
+        )
+      }
       await q(
         `UPDATE staff SET user_id=(SELECT id FROM users WHERE phone=$3), invited_at=statement_timestamp(),
-                          joined_at=NULL, version=version+1 WHERE salon_id=$1 AND id=$2`,
+                          joined_at=NULL, initial_password_hash=NULL, version=version+1 WHERE salon_id=$1 AND id=$2`,
         [...key, member.phone],
       )
     } else {
@@ -221,13 +238,18 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
   requireKeys(data, profileKeys)
   if ('phone' in data && member.invited)
     throw new ConflictException('برای اصلاح شماره، ابتدا دسترسی ورود را لغو کنید.')
+  if ('password' in data && member.invited)
+    throw new ConflictException('همکار می‌تواند رمز عبورش را در حساب کاربری خودش تغییر دهد.')
+  const passwordHash = 'password' in data ? await hashPassword(data.password) : null
   const mobile = 'phone' in data ? staffPhone(data.phone, context.ownerPhone) : member.phone
   const next = await profile(data, roster, member)
   await unique(
     q(
-      `UPDATE staff SET name=$3,kind=$4,role=$5,specialty=$6,avatar=$7,phone=$8,version=version+1
+      `UPDATE staff SET name=$3,kind=$4,role=$5,specialty=$6,avatar=$7,phone=$8,
+       initial_password_hash=CASE WHEN $9::text IS NOT NULL THEN $9 WHEN phone<>$8 THEN NULL ELSE initial_password_hash END,
+       version=version+1
        WHERE salon_id=$1 AND id=$2`,
-      [...key, next.name, next.kind, next.role, next.specialty, next.avatar, mobile],
+      [...key, next.name, next.kind, next.role, next.specialty, next.avatar, mobile, passwordHash],
     ),
     'این شماره قبلاً به کارکنان سالن اضافه شده است.',
   )
@@ -305,10 +327,11 @@ export class StaffController {
         requireKeys(data, profileKeys)
         const mobile = staffPhone(data.phone, ownerPhone)
         const member = await profile(data, roster)
+        const passwordHash = await hashPassword(data.password)
         const [row] = await unique(
           q<{ id: string }>(
-            `INSERT INTO staff(salon_id,owner_id,name,phone,role,kind,specialty,avatar)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+            `INSERT INTO staff(salon_id,owner_id,name,phone,role,kind,specialty,avatar,initial_password_hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
             [
               salon.id,
               ownerId,
@@ -318,6 +341,7 @@ export class StaffController {
               member.kind,
               member.specialty,
               member.avatar,
+              passwordHash,
             ],
           ),
           'این شماره قبلاً به کارکنان سالن اضافه شده است.',

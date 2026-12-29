@@ -1,0 +1,60 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { adminPhone, boot, client, ownerPhone, salonContact, testPassword } from './fixture.mjs'
+
+test('password login, purpose-bound OTP, password rotation and 24-hour sessions', async (t) => {
+  const base = await boot(t)
+  const owner = client(base)
+  const resetter = client(base)
+  const phone = ownerPhone
+  const code = '1234'
+  const credentials = { phone, password: testPassword }
+
+  await owner.send('/auth/login', 'POST', credentials, 401)
+  await owner.send('/auth/request', 'POST', { phone, purpose: 'signup' })
+  await owner.send('/auth/reset', 'POST', { ...credentials, code }, 400)
+  await owner.send('/auth/verify', 'POST', { phone, code })
+  const profile = { ...salonContact, name: 'سالن آفتاب', slug: 'aftab', ownerName: 'پرستو کیانی' }
+  await owner.send('/salons', 'POST', { ...profile, password: '' }, 400)
+  await owner.send('/salons', 'POST', { ...profile, password: 'weak' }, 400)
+  await owner.send('/salons', 'POST', profile)
+
+  const login = await owner.raw('/auth/login', 'POST', credentials)
+  assert.equal(login.status, 201)
+  assert.match(login.headers.get('set-cookie'), /Max-Age=86400(?:;|$)/)
+  const loggedIn = await login.json()
+  const tenant = client(base, 'aftab.localhost')
+  assert.equal((await tenant.login(phone)).user.id, loggedIn.user.id)
+
+  await resetter.send('/auth/request', 'POST', { phone, purpose: 'signup' })
+  await resetter.send('/auth/verify', 'POST', { phone, code }, 409)
+  await resetter.send('/me', 'GET', undefined, 401)
+  await owner.send(
+    '/me/password',
+    'PATCH',
+    { currentPassword: 'incorrect', password: 'Miray-owner-2027' },
+    400,
+  )
+  const stale = owner.copy()
+  const password = 'Miray-owner-2027'
+  await owner.send('/me/password', 'PATCH', { currentPassword: testPassword, password })
+  assert.equal((await owner.send('/me')).user.id, loggedIn.user.id)
+  await stale.send('/me', 'GET', undefined, 401)
+  await tenant.send('/me', 'GET', undefined, 401)
+  await stale.send('/auth/login', 'POST', credentials, 401)
+
+  const resetPassword = 'Miray-owner-restored-2027'
+  await resetter.send('/auth/request', 'POST', { phone, purpose: 'reset' })
+  await resetter.send('/auth/verify', 'POST', { phone, code }, 400)
+  await resetter.send('/auth/reset', 'POST', { phone, code: '5432', password: resetPassword }, 400)
+  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword })
+  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword }, 400)
+  await owner.send('/me', 'GET', undefined, 401)
+  await resetter.send('/me', 'GET', undefined, 401)
+  await resetter.send('/auth/login', 'POST', { phone, password }, 401)
+  assert.equal(
+    (await resetter.send('/auth/login', 'POST', { phone, password: resetPassword })).user.id,
+    loggedIn.user.id,
+  )
+  assert.equal((await client(base).login(adminPhone)).user.isAdmin, true)
+})

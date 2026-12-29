@@ -17,9 +17,6 @@ import type { Request } from 'express'
 import {
   isSmsQuantity,
   smsUnitPrice,
-  type CustomerCheckout,
-  type CustomerInvoice,
-  type CustomerVerification,
   type SmsCheckout,
   type SmsVerification,
 } from '../../../packages/contracts/index.js'
@@ -29,7 +26,6 @@ import { production } from './env.js'
 import { once, paymentUrl, requestPayment, verifyPayment } from './payment-gateway.js'
 import { lockedSalon } from './subscriptions.js'
 import { field, id, type Fields } from './validation.js'
-import { moveFunds } from './wallet-ledger.js'
 
 const notFound = () => new NotFoundException('درخواست پرداخت پیدا نشد.')
 export const mismatch = () => new ConflictException('این تراکنش با درخواست پرداخت مطابقت ندارد.')
@@ -54,8 +50,6 @@ type Attempt = {
   state: 'pending' | 'failed' | 'cancelled' | 'paid' | 'review'
   ref_id: string | null
 }
-type Invoice = { id: string; amount: number; description: string; refId: string | null }
-
 // Check the stored order before any network call. Re-read it under the salon
 // lock after verification, so simultaneous callbacks settle at most once.
 export async function verify<T extends { status: string }>(
@@ -67,134 +61,6 @@ export async function verify<T extends { status: string }>(
   const result = await reconcile(await verifyPayment(first.due, authority))
   if (!('status' in result)) throw mismatch()
   return result
-}
-
-@Controller('pay/:linkId')
-export class CustomerPaymentsController {
-  private readonly starting = new Map<string, Promise<CustomerCheckout>>()
-
-  constructor(
-    @Inject(Database) private db: Database,
-    @Inject(Access) private access: Access,
-  ) {}
-
-  private async resolve(req: Request, linkId: string) {
-    if (await this.access.tenant(req)) throw notFound()
-    const [link] = await this.db.scoped({ paymentLinkId: id(linkId) })<{ salonId: string; ownerId: string }>(
-      'SELECT salon_id AS "salonId",owner_id AS "ownerId" FROM payment_links WHERE id=$1',
-      [linkId],
-    )
-    if (!link) throw notFound()
-    return link
-  }
-
-  private async invoice(q: Query, linkId: string) {
-    const [link] = await q<Invoice>(
-      `SELECT id,amount::float8 AS amount,description,ref_id AS "refId"
-      FROM payment_links WHERE id=$1`,
-      [linkId],
-    )
-    if (!link) throw notFound()
-    return link
-  }
-
-  @Get()
-  async details(@Req() req: Request, @Param('linkId') linkId: string): Promise<CustomerInvoice> {
-    const scope = await this.resolve(req, linkId)
-    const q = this.db.scoped(scope)
-    const { amount, description, refId } = await this.invoice(q, linkId)
-    const [salon] = await q<{ name: string; suspended: boolean }>(
-      'SELECT name,suspended FROM salons WHERE id=$1',
-      [scope.salonId],
-    )
-    if (!salon) throw notFound()
-    return {
-      amount,
-      description,
-      refId,
-      salonName: salon.name,
-      available: !production && !salon.suspended && !refId,
-    }
-  }
-
-  @Post('checkout')
-  async checkout(@Req() req: Request, @Param('linkId') linkId: string) {
-    ensureGateway()
-    const scope = await this.resolve(req, linkId)
-    const { salonId, ownerId } = scope
-    const checkoutId = randomUUID()
-    const prepare = (authority?: string) =>
-      this.db.transaction<CustomerCheckout | { due: number }>(async (q) => {
-        const salon = await lockedSalon(q, salonId, ownerId)
-        const link = await this.invoice(q, linkId)
-        if (link.refId) return { status: 'paid' as const, refId: link.refId }
-        if (salon.suspended) throw suspended()
-        const [existing] = await q<Attempt & { stale: boolean }>(
-          `SELECT id,authority,
-        created_at < statement_timestamp() - interval '30 minutes' AS stale
-        FROM customer_checkouts WHERE link_id=$1 AND state='pending'`,
-          [linkId],
-        )
-        if (existing && !existing.stale) return redirect(existing.id, existing.authority)
-        if (!authority) return { due: link.amount }
-        if (existing) await q("UPDATE customer_checkouts SET state='cancelled' WHERE id=$1", [existing.id])
-        await q('INSERT INTO customer_checkouts(id,salon_id,link_id,authority) VALUES($1,$2,$3,$4)', [
-          checkoutId,
-          salonId,
-          linkId,
-          authority,
-        ])
-        return redirect(checkoutId, authority)
-      }, scope)
-    return once(this.starting, linkId.toLowerCase(), async () => {
-      const order = await prepare()
-      if ('status' in order) return order
-      const url = new URL('/pay/' + linkId, paymentOrigin(req, true))
-      url.searchParams.set('checkoutId', checkoutId)
-      const ready = await prepare(await requestPayment(order.due, url.href, 'پرداخت به سالن از طریق میرای'))
-      if (!('status' in ready)) throw mismatch()
-      return ready
-    })
-  }
-
-  @Post('verify')
-  async confirm(@Req() req: Request, @Param('linkId') linkId: string, @Body() data: Fields) {
-    const { checkoutId, authority, cancelled } = callback(data)
-    const scope = await this.resolve(req, linkId)
-    const { salonId, ownerId } = scope
-    return verify<CustomerVerification>(authority, (ref) =>
-      this.db.transaction(async (q) => {
-        await lockedSalon(q, salonId, ownerId)
-        const [order] = await q<Attempt>(
-          'SELECT * FROM customer_checkouts WHERE id=$1 AND link_id=$2 AND salon_id=$3',
-          [checkoutId, linkId, salonId],
-        )
-        if (!order) throw notFound()
-        if (order.authority !== authority) throw mismatch()
-        if (order.state === 'paid' || order.state === 'review')
-          return { status: order.state, refId: order.ref_id! }
-        const link = await this.invoice(q, linkId)
-        if (!cancelled && ref === undefined) return { due: link.amount }
-        if (!ref) {
-          const status = cancelled ? 'cancelled' : 'failed'
-          await q("UPDATE customer_checkouts SET state=$2 WHERE id=$1 AND state='pending'", [
-            checkoutId,
-            status,
-          ])
-          return { status }
-        }
-        // A late success for a different, cancelled attempt is a real receipt.
-        // Surface it for review without crediting this single-use invoice twice.
-        const status = link.refId ? 'review' : 'paid'
-        await q('UPDATE customer_checkouts SET state=$2,ref_id=$3 WHERE id=$1', [checkoutId, status, ref])
-        if (status === 'paid') {
-          await q('UPDATE payment_links SET ref_id=$2 WHERE id=$1', [linkId, ref])
-          await moveFunds(q, salonId, 'customer', link.amount, link.id, link.description, ref)
-        }
-        return { status, refId: ref }
-      }, scope),
-    )
-  }
 }
 
 @Controller('salons/:id/sms')

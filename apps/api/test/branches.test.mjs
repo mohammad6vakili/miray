@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import sharp from 'sharp'
-import { adminPhone, boot, callback, client, ownerFactory } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerFactory, salonContact } from './fixture.mjs'
 
 test('migration keeps existing contacts and restricts branches to the selected salon and owner', async (t) => {
   const db = new PGlite()
@@ -93,6 +93,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     const salon = await owner.send('/salons', 'POST', {
       slug,
       ownerName,
+      password: salonContact.password,
       name: 'سالن رز',
       phone: '۰۲۱۱۲۳۴۵۶۷۸',
       province: 'تهران',

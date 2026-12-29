@@ -1,3 +1,5 @@
+import type { StaffChanges } from './useStaff'
+import { PasswordField } from '@/components/PasswordField'
 import type { BackAction } from '@/components/BackLink'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { BriefcaseBusiness, Camera, Check, Scissors, ShieldCheck, Trash2, UserRound } from 'lucide-react'
@@ -10,6 +12,7 @@ import {
   englishDigits,
   fullNameError,
   normalizeFullName,
+  passwordError,
   persianDigits,
   staffKindLabels,
   staffRoleLabels,
@@ -31,7 +34,7 @@ type Props = {
   busy: boolean
   back?: BackAction
   close: () => void
-  save: (body: Partial<StaffMember>) => void
+  save: (body: StaffChanges) => void
 }
 
 export function StaffEditor({ mode, member, roster, busy, back, close, save }: Props) {
@@ -85,7 +88,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
   const [avatar, setAvatar] = useState(member?.avatar ?? null)
   const photo = usePhotoEditor({ kind: 'staff', disabled: busy, onApply: setAvatar })
   const [removing, setRemoving] = useState(false)
-  const [pending, setPending] = useState<Partial<StaffMember>>()
+  const [pending, setPending] = useState<StaffChanges>()
   const assigned = member?.branchIds ?? []
   const branches = roster.branches.filter((branch) => branch.active || assigned.includes(branch.id))
   const [selection, setSelected] = useState<string[]>(() =>
@@ -101,7 +104,11 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
   const providerBlocked = full && needsSlot
   const [kind, setKind] = useState<StaffKind>(member?.kind ?? (providerBlocked ? 'employee' : 'provider'))
   const [role, setRole] = useState<StaffRole>(member?.role ?? 'member')
+  const [phone, setPhone] = useState(member?.phone ?? '')
+  const phoneChanged = !!member && !member.invited && normalizePhone(phone) !== member.phone
+  const passwordRequired = !member || !!member.needsInitialPassword || phoneChanged
   const fields = useValidation({
+    password: (value) => (!member?.invited && (passwordRequired || value) ? passwordError(value) : ''),
     name: fullNameError,
     phone: (value) => {
       if (member?.invited) return ''
@@ -137,7 +144,9 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
     const form = new FormData(event.currentTarget)
     const name = normalizeFullName(String(form.get('name')))
     const specialty = String(form.get('specialty')).trim()
-    const changed: Partial<StaffMember> = {}
+    const changed: StaffChanges = {}
+    const password = form.get('password')
+    if (typeof password === 'string' && password) changed.password = password
     const nextPhone = normalizePhone(String(form.get('phone')))
     if (member?.phone !== nextPhone) changed.phone = nextPhone
     if (!member || englishDigits(name) !== englishDigits(member.name)) changed.name = name
@@ -230,7 +239,8 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
               disabled={busy}
               autoComplete="off"
               maxLength={30}
-              defaultValue={member?.phone}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
               placeholder="۰۹۱۲ ۰۰۰ ۰۰۰۰"
             />
             {fields.message('phone')}
@@ -257,6 +267,21 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
           </div>
           {providerBlocked && <p className={s.subtle}>ظرفیت خدمت‌دهندگان پلن تکمیل است.</p>}
         </div>
+        {!member?.invited && (
+          <PasswordField
+            {...fields.input('password')}
+            label="رمز عبور اولیهٔ همکار"
+            required={passwordRequired}
+            autoComplete="new-password"
+            disabled={busy}
+            hint={
+              passwordRequired
+                ? 'دست‌کم ۱۲ نویسه. اگر همکار حساب دارد، با رمز همان حساب وارد می‌شود.'
+                : 'در صورت نیاز، رمز اولیهٔ تازه تعیین کنید.'
+            }
+            message={fields.message('password')}
+          />
+        )}
         <label className={s.field}>
           تخصص یا عنوان شغلی (اختیاری)
           <Input

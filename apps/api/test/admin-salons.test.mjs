@@ -172,6 +172,7 @@ test('admin salon registration on behalf of an owner', async (t) => {
     } = await manager.send(staff, 'POST', {
       name: 'سارا کریمی',
       phone: '09120000005',
+      password: salonContact.password,
       branchIds: [branches[0].id],
       kind: 'provider',
       role: 'member',

@@ -63,7 +63,7 @@ export function useWalletDeposits(path: string) {
   return { data, error, reload }
 }
 
-const presets = [100_000, 500_000, 1_000_000]
+const presets = [1_000_000, 2_500_000, 5_000_000]
 
 function DepositForm({
   path,
@@ -148,7 +148,7 @@ function DepositForm({
             مبلغ واریز (تومان)
             <TomanInput
               ref={input}
-              placeholder="مثلاً ۵۰۰٬۰۰۰"
+              placeholder="مثلاً ۱٬۰۰۰٬۰۰۰"
               value={amount}
               onValueChange={setAmount}
               disabled={busy}

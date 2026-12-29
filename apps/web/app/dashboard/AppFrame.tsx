@@ -43,7 +43,8 @@ import f from './AppFrame.module.css'
 const home = { href: '/dashboard', Icon: House, title: 'خانه', short: 'خانه' }
 const staff = { href: '/dashboard/staff', Icon: UsersRound, title: 'کارکنان', short: 'کارکنان' }
 const program = { ...home, Icon: CalendarDays, title: 'برنامهٔ من', short: 'برنامه من' }
-const settings = { href: '/dashboard/settings', Icon: Settings2, title: 'سالن و شعبه‌ها' }
+const settings = { href: '/dashboard/settings', Icon: Settings2, title: 'اطلاعات سالن' }
+const branches = { href: '/dashboard/branches', Icon: Store, title: 'شعبه‌ها' }
 const subscription = {
   href: '/dashboard/subscription',
   Icon: Crown,
@@ -58,7 +59,7 @@ const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'ساخت سالن
 
 const salonTabs = [home, staff, subscription, sms]
 const salonGroups: MenuGroup[] = [
-  { id: 'salon', title: 'مدیریت سالن', links: [settings, staff, domain] },
+  { id: 'salon', title: 'مدیریت سالن', links: [settings, branches, staff, domain] },
   { id: 'billing', title: 'مالی و اشتراک', links: [wallet, subscription, sms] },
   { id: 'account', title: 'حساب من', links: [account] },
 ]
@@ -76,7 +77,7 @@ function Navigation({ more, switchSalon }: { more: () => void; switchSalon: () =
   const groups = member
     ? [
         { id: 'work', title: 'کارهای روزانه', links: work },
-        { id: 'account', title: 'حساب من', links: canCreate ? [account, addSalon] : [account] },
+        { id: 'account', title: 'حساب من', links: canCreate ? [addSalon, account] : [account] },
       ]
     : salonGroups
   return (
@@ -88,7 +89,18 @@ function Navigation({ more, switchSalon }: { more: () => void; switchSalon: () =
         label="پنل سالن"
         className={f.nav}
         home={member ? undefined : home}
-        groups={groups}
+        groups={groups.map((group) =>
+          group.id === 'account'
+            ? {
+                ...group,
+                action: (className) => (
+                  <LogoutButton className={className} redirectTo={tenantId ? '/login' : '/'}>
+                    <LogOut size={18} aria-hidden /> خروج از حساب
+                  </LogoutButton>
+                ),
+              }
+            : group,
+        )}
         current={path}
         scrollable
       />
@@ -310,7 +322,7 @@ function ProfileMenu({
         {!more &&
           salon &&
           !salon.staff &&
-          [wallet, settings, domain].map(({ href, Icon, title }) => (
+          [wallet, settings, branches, domain].map(({ href, Icon, title }) => (
             <Link key={href} href={href} onClick={close}>
               <Icon size={19} />
               {title}
@@ -406,7 +418,7 @@ export function RegistrationFrame({ children }: { children: ReactNode }) {
           <Link href="/" aria-label="میرای" className={f.logo}>
             <Brand />
           </Link>
-          <LogoutButton className={s.textAction} redirectTo="/login" changePhone>
+          <LogoutButton className={s.textAction} redirectTo="/register" changePhone>
             تغییر شماره موبایل
           </LogoutButton>
         </div>

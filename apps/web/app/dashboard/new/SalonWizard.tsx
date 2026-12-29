@@ -1,5 +1,6 @@
 'use client'
 
+import { PasswordField } from '@/components/PasswordField'
 import { AppVersion } from '@/components/AppVersion'
 import { AddressInput, Input } from '@/components/Inputs'
 import { BackButton, BackLink } from '@/components/BackLink'
@@ -16,6 +17,7 @@ import {
   fullNameError,
   normalizeFullName,
   persianDigits,
+  passwordError,
   planTotal,
   type AdminData,
   type Period,
@@ -132,6 +134,8 @@ export function SalonWizard(props: WizardProps) {
   const [phoneTouched, setPhoneTouched] = useState(false)
   const phone = normalizePhone(phoneDraft)
   const existing = admin ? props.data.users.find((user) => user.phone === phone) : undefined
+  const needsPassword = admin ? !existing : props.needsPassword
+  const [password, setPassword] = useState('')
   const ownerName = existing?.name ?? ownerDraft ?? (admin ? '' : props.name)
   const phoneError = !admin
     ? ''
@@ -150,6 +154,7 @@ export function SalonWizard(props: WizardProps) {
   const [saving, setSaving] = useState(false)
   const fields = useValidation({
     ownerName: fullNameError,
+    password: (value) => (needsPassword ? passwordError(value) : ''),
     name: (value) => validation.required(value, 'نام سالن', 2),
     slug: (value) =>
       !value
@@ -242,6 +247,7 @@ export function SalonWizard(props: WizardProps) {
         slug,
         ownerName: owner,
         ...contact.data,
+        ...(needsPassword && { password }),
       }
       if (admin) {
         const result = await api<AdminData['salons'][number]>(endpoint, 'POST', {
@@ -349,6 +355,7 @@ export function SalonWizard(props: WizardProps) {
                         onChange={(event) => {
                           const next = event.target.value
                           if (existing && normalizePhone(next) !== phone) setOwnerDraft(undefined)
+                          if (normalizePhone(next) !== phone && password) setPassword('')
                           setPhoneDraft(next)
                         }}
                         onBlur={() => setPhoneTouched(true)}
@@ -387,6 +394,19 @@ export function SalonWizard(props: WizardProps) {
                     )}
                   </div>
                 </div>
+                {needsPassword && (
+                  <PasswordField
+                    {...fields.input('password')}
+                    label={admin ? 'رمز عبور اولیهٔ مالک' : 'رمز عبور حساب'}
+                    required
+                    autoComplete="new-password"
+                    hint="دست‌کم ۱۲ نویسه"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    disabled={saving}
+                    message={fields.message('password')}
+                  />
+                )}
                 <label className={s.field}>
                   نام سالن
                   <Input

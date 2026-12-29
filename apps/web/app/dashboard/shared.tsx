@@ -49,9 +49,10 @@ export function useSalonSetup() {
   const context = useContext(Dashboard)
   if (!context) throw new Error('Missing salon setup context')
   const { finishSetup, refresh } = context
-  if ('needsSalon' in context) return { phone: context.phone, name: '', salon: null, finishSetup, refresh }
+  if ('needsSalon' in context)
+    return { phone: context.phone, name: '', salon: null, finishSetup, refresh, needsPassword: true }
   const { user, salon } = context
-  return { phone: user.phone, name: user.name, salon, finishSetup, refresh }
+  return { phone: user.phone, name: user.name, salon, finishSetup, refresh, needsPassword: false }
 }
 
 // A subscription or free SMS month can outlast the browser's maximum timeout.

@@ -131,6 +131,14 @@ export function recommendPlan(providers: number, branches: number, features: rea
 }
 
 export type User = { id: string; phone: string; name: string; isAdmin: boolean; avatar?: string | null }
+
+export function passwordError(password: string) {
+  if (!password.trim()) return 'رمز عبور را وارد کنید.'
+  if (password.length < 12) return 'رمز عبور باید دست‌کم ۱۲ نویسه داشته باشد.'
+  if (password.length > 128) return 'رمز عبور حداکثر ۱۲۸ نویسه است.'
+  if (password.includes('\u0000')) return 'رمز عبور نویسهٔ نامعتبر دارد.'
+  return ''
+}
 // Keep Persian half-spaces within a name and collapse ordinary word separators.
 export function normalizeFullName(value: string) {
   return value.normalize('NFC').trim().replace(/\s+/gu, ' ')
@@ -279,6 +287,7 @@ export const staffKindLabels = { provider: 'خدمت‌دهنده', employee: '�
 export type StaffRole = keyof typeof staffRoleLabels
 export type StaffKind = keyof typeof staffKindLabels
 export type StaffMember = {
+  needsInitialPassword?: boolean
   id: string
   name: string
   phone: string
@@ -544,19 +553,10 @@ export type WalletDeposits = {
   gatewayAvailable: boolean
   deposits: WalletDeposit[]
 }
-export type PaymentLink = {
-  id: string
-  amount: number
-  description: string
-  createdAt: string
-  refId: string | null
-  url: string
-}
 export type SalonWallet = WalletBalance & {
   accounts: BankAccount[]
   withdrawals: Withdrawal[]
   entries: WalletEntry[]
-  links: PaymentLink[]
   gatewayAvailable: boolean
 }
 export type AdminWallet = {
@@ -565,15 +565,6 @@ export type AdminWallet = {
   withdrawals: Withdrawal[]
   entries: WalletEntry[]
 }
-export type CustomerCheckout =
-  { status: 'redirect'; checkoutId: string; url: string } | { status: 'paid'; refId: string }
-export type CustomerVerification =
-  { status: 'paid' | 'review'; refId: string } | { status: 'cancelled' | 'failed' }
-export type CustomerInvoice = Pick<PaymentLink, 'amount' | 'description' | 'refId'> & {
-  salonName: string
-  available: boolean
-}
-
 export function normalizeIban(value: string) {
   const digits = value
     .toUpperCase()

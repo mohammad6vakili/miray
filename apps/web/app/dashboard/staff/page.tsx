@@ -9,7 +9,7 @@ import { Dialog, fa, handleFailure, Notice, PageTitle, useDashboard } from '../s
 import { Roster, RosterSkeleton } from './Roster'
 import { StaffEditor } from './StaffEditor'
 import { StaffDetails, type StaffAction } from './StaffDetails'
-import { useStaff, useToday } from './useStaff'
+import { useStaff, useToday, type StaffChanges } from './useStaff'
 import s from '../dashboard.module.css'
 import c from './Staff.module.css'
 
@@ -46,7 +46,7 @@ function Staff({ salon }: { salon: Salon }) {
     const id = window.setTimeout(() => setMessage(''), 3500)
     return () => window.clearTimeout(id)
   }, [message])
-  async function submit(body: Partial<StaffMember>) {
+  async function submit(body: StaffChanges) {
     const result = await save(member, body)
     if (!result) return
     const next = result.members.find((m) => (member ? m.id === member.id : m.phone === body.phone))

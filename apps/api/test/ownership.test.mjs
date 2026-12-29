@@ -73,7 +73,7 @@ test('onboarding requires complete contact details and saves them on the primary
   const owner = client(base)
   const pending = await owner.login(ownerPhone)
   const identity = { ownerName: 'پریسا درخشان زاده', name: 'سالن یاس', slug: 'yas-rasht' }
-  const data = { ...identity, ...contact, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }
+  const data = { ...identity, ...contact, password: salonContact.password, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }
   const availability = '/salons/availability/' + data.slug
   await owner.send('/salons', 'POST', identity, 400)
   for (const key of Object.keys(contact)) {

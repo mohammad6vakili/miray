@@ -8,6 +8,7 @@ import { ChevronLeft, LockKeyhole, LogOut, Wallet } from 'lucide-react'
 import { api, fullNameError, normalizeFullName, ownedSalon } from '@/lib/api'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
+import { ChangePassword } from './ChangePassword'
 import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
@@ -95,6 +96,7 @@ export default function Account() {
           </div>
         </form>
       </section>
+      <ChangePassword />
       <div className={s.accountActions}>
         {!user.isAdmin && (
           <Link className={s.secondary} href="/dashboard/account/wallet">

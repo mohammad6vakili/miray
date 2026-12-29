@@ -85,7 +85,11 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     toast(error.message)
     throw error
   }
-  if (method === 'POST' && (path === '/auth/verify' || path === '/auth/logout' || path === '/salons')) {
+  if (
+    (method === 'POST' &&
+      ['/auth/login', '/auth/verify', '/auth/reset', '/auth/logout', '/salons'].includes(path)) ||
+    (method === 'PATCH' && path === '/me/password')
+  ) {
     try {
       localStorage.setItem(sessionEvent, String(Date.now()))
     } catch {

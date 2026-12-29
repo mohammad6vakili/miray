@@ -1,3 +1,4 @@
+import { hashPassword } from './password.js'
 import {
   Body,
   ConflictException,
@@ -66,6 +67,7 @@ export class SalonsController {
     const draft = salonDraft(data, 'owner')
     const { ownerName } = draft
     const registering = 'needsSalon' in user
+    const passwordHash = registering ? await hashPassword(data.password) : null
     const ownerId = registering ? randomUUID() : user.id
     const result = await this.db.transaction(
       async (q) => {
@@ -79,8 +81,8 @@ export class SalonsController {
           )
           if (!grant) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
           const [created] = await q(
-            'INSERT INTO users(id,phone,name) VALUES ($1,$2,$3) ON CONFLICT(phone) DO NOTHING RETURNING id',
-            [ownerId, user.phone, ownerName],
+            'INSERT INTO users(id,phone,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT(phone) DO NOTHING RETURNING id',
+            [ownerId, user.phone, ownerName, passwordHash],
           )
           // A concurrent signup or a staff invitation created this account. Never
           // attach the stale registration to it or change its owner's name.

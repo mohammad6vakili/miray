@@ -29,6 +29,13 @@
 .link + .link {
   margin-top: 2px;
 }
+button.link {
+  width: 100%;
+  color: var(--primary);
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
 .trigger {
   width: 100%;
   min-height: 35px;

@@ -62,8 +62,11 @@ test('a verified phone can register a salon but has no account until the owner n
   // Another login must not replace the name collected by the salon form.
   for (const name of [undefined, 'ناقص']) {
     const returning = client(base)
-    await returning.send('/auth/request', 'POST', { phone })
-    const loggedIn = await returning.send('/auth/verify', 'POST', { ...otp, name })
+    const loggedIn = await returning.send('/auth/login', 'POST', {
+      phone,
+      password: salonContact.password,
+      name,
+    })
     assert.equal(loggedIn.user.id, user.id)
     assert.equal(loggedIn.user.name, user.name)
   }
@@ -333,8 +336,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal((await admin.send('/me')).user.name, 'مدیر میرای')
   assert.deepEqual(await c.send(availability + 'admin-salon'), { status: 'available' })
   const tenantAdmin = client(base, 'rose.localhost')
-  await tenantAdmin.send('/auth/request', 'POST', { phone: adminPhone })
-  await tenantAdmin.send('/auth/verify', 'POST', { phone: adminPhone, code: '1234' }, 403)
+  await tenantAdmin.send('/auth/login', 'POST', { phone: adminPhone, password: salonContact.password }, 403)
   await tenantAdmin.send('/me', 'GET', undefined, 401)
   const overview = await admin.send('/admin')
   assert.ok(overview.salons.every((s) => !s.owner.isAdmin))

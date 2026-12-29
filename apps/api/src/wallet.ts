@@ -12,24 +12,21 @@ import {
   Patch,
   Post,
   Req,
-  ServiceUnavailableException,
 } from '@nestjs/common'
 import type { Request } from 'express'
 import {
   bankAccountErrors,
   findBank,
-  minimumGatewayToman,
   normalizeCardNumber,
   normalizeIban,
   walletMaxAmount,
   type AdminWallet,
   type BankAccount,
-  type PaymentLink,
   type SalonWallet,
   type WalletAttachment,
   type Withdrawal,
 } from '../../../packages/contracts/index.js'
-import { Access, paymentOrigin } from './access.js'
+import { Access } from './access.js'
 import { Database, type Query } from './database.js'
 import { production } from './env.js'
 import { lockedSalon } from './subscriptions.js'
@@ -49,18 +46,13 @@ const withdrawals = `SELECT w.id,w.salon_id AS "salonId",w.amount::float8 AS amo
   json_build_object('id',a.id,'bank',a.bank,'holder',a.holder,'iban',a.iban,'cardLast4',a.card_last4) AS account
   FROM wallet_withdrawals w JOIN bank_accounts a ON w.account_id=a.id AND w.salon_id=a.salon_id`
 
-function amount(value: unknown, minimum = 1) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum || value > walletMaxAmount)
+function amount(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > walletMaxAmount)
     throw new BadRequestException('مبلغ را به تومان و در بازهٔ مجاز وارد کنید.')
   return value
 }
 
-async function snapshot(q: Query, salonId: string, origin: string): Promise<SalonWallet> {
-  const links = await q<Omit<PaymentLink, 'url'>>(
-    `SELECT id,amount::float8 AS amount,description,
-    ref_id AS "refId",created_at AS "createdAt" FROM payment_links WHERE salon_id=$1 ORDER BY created_at DESC`,
-    [salonId],
-  )
+async function snapshot(q: Query, salonId: string): Promise<SalonWallet> {
   return {
     ...(await walletBalance(q, salonId)),
     accounts: await q(
@@ -69,7 +61,6 @@ async function snapshot(q: Query, salonId: string, origin: string): Promise<Salo
     ),
     withdrawals: await q(withdrawals + ' WHERE w.salon_id=$1 ORDER BY w.created_at DESC', [salonId]),
     entries: await q(entries + ' WHERE salon_id=$1 ORDER BY created_at DESC', [salonId]),
-    links: links.map((link) => ({ ...link, url: origin + '/pay/' + link.id })),
     gatewayAvailable: !production,
   }
 }
@@ -153,7 +144,7 @@ export class SalonWalletController {
           if (salon.suspended) throw new ForbiddenException('دسترسی این سالن موقتاً محدود است.')
           await change(q, user.id)
         }
-        return snapshot(q, salonId, paymentOrigin(req, true))
+        return snapshot(q, salonId)
       },
       { ownerId: user.id, salonId },
     )
@@ -227,33 +218,6 @@ export class SalonWalletController {
   async file(@Req() req: Request, @Param('id') salonId: string, @Param('withdrawalId') withdrawalId: string) {
     const { user } = await this.access.own(req, salonId)
     return attachment(this.db.scoped({ ownerId: user.id, salonId }), withdrawalId, salonId)
-  }
-
-  @Post('links')
-  async invoice(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
-    let createdLinkId = ''
-    const wallet = await this.wallet(req, salonId, async (q, ownerId) => {
-      if (production) throw new ServiceUnavailableException('درگاه پرداخت هنوز فعال نیست.')
-      const value = amount(data.amount, minimumGatewayToman)
-      const description = field(data.description, 'شرح پرداخت', 120, 2)
-      const requestId = requestKey(data)
-      const [existing] = await q<PaymentLink>(
-        'SELECT id,amount::float8 AS amount,description FROM payment_links WHERE salon_id=$1 AND request_id=$2',
-        [salonId, requestId],
-      )
-      if (existing) {
-        if (existing.amount !== value || existing.description !== description) throw repeated()
-        createdLinkId = existing.id
-        return
-      }
-      const [link] = await q<{ id: string }>(
-        `INSERT INTO payment_links(salon_id,owner_id,amount,description,request_id)
-        VALUES($1,$2,$3,$4,$5) RETURNING id`,
-        [salonId, ownerId, value, description, requestId],
-      )
-      createdLinkId = link.id
-    })
-    return { ...wallet, createdLinkId }
   }
 }
 

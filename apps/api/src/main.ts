@@ -12,7 +12,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import type { Request, Response } from 'express'
-import { Access } from './access.js'
+import { Access, sessionHash } from './access.js'
 import { AuthController } from './auth.js'
 import { Database } from './database.js'
 import { AdminController, PublicController } from './platform.js'
@@ -22,7 +22,7 @@ import { SmsService } from './sms.js'
 import { StaffController } from './staff.js'
 import { Subscriptions } from './subscriptions.js'
 import { SalonWalletController, AdminWalletController } from './wallet.js'
-import { CustomerPaymentsController, SmsPaymentsController } from './checkout.js'
+import { SmsPaymentsController } from './checkout.js'
 import { PersonalWalletController, SalonDepositsController, WalletDepositService } from './wallet-deposits.js'
 import { phone } from './validation.js'
 
@@ -36,7 +36,6 @@ import { phone } from './validation.js'
     AdminWalletController,
     PersonalWalletController,
     SalonDepositsController,
-    CustomerPaymentsController,
     SmsPaymentsController,
     PublicController,
     AdminController,
@@ -64,18 +63,24 @@ class RequestGuard implements CanActivate {
     if (req.body == null) req.body = {}
     if (typeof req.body !== 'object' || Array.isArray(req.body))
       throw new BadRequestException('درخواست نامعتبر است.')
-    if (/^\/api\/(?:auth\/(?:request|verify)|contact|demos)\/?$/i.test(req.path)) {
+    if (/^\/api\/(?:auth\/(?:login|request|verify|reset)|me\/password|contact|demos)\/?$/i.test(req.path)) {
       const now = Date.now()
       if (now >= this.resetAt) {
         this.attempts.clear()
         this.resetAt = now + 60_000
       }
-      const key = req.path.toLowerCase().replace(/\/$/, '') + ':' + phone(req.body.phone)
-      const count = (this.attempts.get(key) ?? 0) + 1
-      if (count > 8 || this.attempts.size >= 10_000) {
-        throw new HttpException('تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.', 429)
+      const route = req.path.toLowerCase().replace(/\/$/, '')
+      const key = route === '/api/me/password' ? sessionHash(req) : phone(req.body.phone)
+      // Bound both per-account retries and total work on this API process.
+      for (const [bucket, limit] of [
+        [route, 180],
+        [route + ':' + key, 8],
+      ] as const) {
+        const count = (this.attempts.get(bucket) ?? 0) + 1
+        if (count > limit || this.attempts.size >= 10_000)
+          throw new HttpException('تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کنید.', 429)
+        this.attempts.set(bucket, count)
       }
-      this.attempts.set(key, count)
     }
     return true
   }

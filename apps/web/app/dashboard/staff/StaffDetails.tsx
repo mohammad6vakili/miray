@@ -76,7 +76,7 @@ function InviteText({ salon, member, close, back }: Pick<Props, 'salon' | 'membe
     member.name +
     '، به تیم «' +
     salon.name +
-    '» دعوت شده‌اید. با شماره موبایلی که به سالن داده‌اید از این لینک وارد شوید و برنامهٔ کاری خود را ببینید.\n' +
+    '» دعوت شده‌اید. با شماره موبایل و رمز عبور خود از این لینک وارد شوید و برنامهٔ کاری خود را ببینید.\n' +
     url +
     '/login?invite=staff'
 

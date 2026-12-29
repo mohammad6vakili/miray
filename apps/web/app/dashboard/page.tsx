@@ -271,7 +271,7 @@ export default function Overview() {
             <span className={s.icon}>
               <Store size={20} />
             </span>
-            <Link href="/dashboard/settings" className={h.settings} aria-label="اطلاعات سالن و شعبه‌ها">
+            <Link href="/dashboard/settings" className={h.settings} aria-label="مشخصات سالن">
               اطلاعات سالن <ChevronLeft size={16} />
             </Link>
           </h2>

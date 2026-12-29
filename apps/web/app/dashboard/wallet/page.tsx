@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Clock3, Landmark, Link2, Pencil, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react'
+import { ArrowUpRight, Clock3, Landmark, Pencil, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react'
 import { BankLogo, MaskedCard } from '@/components/BankIdentity'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
@@ -9,7 +9,7 @@ import { api, ApiError, persianDigits, type BankAccount, type Salon, type SalonW
 import { errorMessage, fa, handleFailure, Notice, PageTitle, useDashboard } from '../shared'
 import { Activity, Details, type ActivityTab, type Detail } from './Activity'
 import { AccountForm } from './AccountForm'
-import { PaymentForm, type Mutation } from './Forms'
+import { WithdrawalForm, type Mutation } from './Forms'
 import { Iban, money } from './display'
 import { useWalletBalance } from './Balance'
 import { DepositButton, DepositHistory, useWalletDeposits } from './Deposits'
@@ -68,11 +68,7 @@ function useWallet(path: string, editing: boolean) {
     setLoading(false)
     setBusy(true)
     try {
-      const next = await api<SalonWallet & { createdLinkId?: string }>(
-        path + route,
-        method ?? (body ? 'POST' : 'DELETE'),
-        body,
-      )
+      const next = await api<SalonWallet>(path + route, method ?? (body ? 'POST' : 'DELETE'), body)
       setWallet(next)
       publish(next)
       setError('')
@@ -93,8 +89,7 @@ function useWallet(path: string, editing: boolean) {
   return { wallet, error, loading, load, mutate, busy }
 }
 
-type Action =
-  'withdraw' | 'add' | 'addBeforeWithdrawal' | 'link' | { kind: 'edit' | 'delete'; account: BankAccount }
+type Action = 'withdraw' | 'add' | 'addBeforeWithdrawal' | { kind: 'edit' | 'delete'; account: BankAccount }
 
 function OwnerWallet({ salon }: { salon: Salon }) {
   const path = '/salons/' + salon.id + '/wallet'
@@ -111,7 +106,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
   }
   const pending = !wallet && (!error || loading)
   const readonly = salon.suspended || !!error
-  const linksEnabled = !readonly && !!wallet?.gatewayAvailable
+  const depositsEnabled = !readonly && !!wallet?.gatewayAvailable
   const pendingAccounts = new Set(
     wallet?.withdrawals
       .filter((item) => item.status === 'requested' || item.status === 'approved')
@@ -127,20 +122,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
 
   return (
     <>
-      <PageTitle title="کیف پول سالن" description="واریز، دریافت پرداخت مشتریان و برداشت وجه">
-        {pending && !salon.suspended && (
-          <Skeleton
-            className={w.createPlaceholder}
-            height="var(--control-height)"
-            radius="var(--control-radius)"
-          />
-        )}
-        {linksEnabled && (
-          <button className={s.primary + ' ' + w.create} onClick={() => open('link')}>
-            <Link2 size={18} /> ساخت لینک پرداخت
-          </button>
-        )}
-      </PageTitle>
+      <PageTitle title="کیف پول سالن" description="مدیریت موجودی و درخواست برداشت" />
       <div className={s.stack}>
         {error && !pending && (
           <Notice kind="error">
@@ -191,7 +173,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                       >
                         <ArrowUpRight size={17} /> درخواست برداشت
                       </button>
-                      <DepositButton path={depositPath} disabled={!linksEnabled} settled={deposited} />
+                      <DepositButton path={depositPath} disabled={!depositsEnabled} settled={deposited} />
                     </div>
                   )}
                 </div>
@@ -279,17 +261,11 @@ function OwnerWallet({ salon }: { salon: Salon }) {
               </section>
             </div>
             {wallet && !wallet.gatewayAvailable && !salon.suspended && (
-              <Notice>درگاه پرداخت مشتریان در حال حاضر در دسترس نیست.</Notice>
+              <Notice>واریز آنلاین در حال حاضر در دسترس نیست.</Notice>
             )}
             <Activity wallet={wallet} tab={tab} setTab={setTab} show={setDetail} />
             {wallet && detail && (
-              <Details
-                detail={detail}
-                wallet={wallet}
-                path={path}
-                linksEnabled={linksEnabled}
-                close={() => setDetail(null)}
-              />
+              <Details detail={detail} wallet={wallet} path={path} close={() => setDetail(null)} />
             )}
             {wallet &&
               !readonly &&
@@ -311,22 +287,16 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                   }}
                 />
               )}
-            {wallet && !readonly && (action === 'withdraw' || (action === 'link' && linksEnabled)) && (
-              <PaymentForm
-                kind={action}
+            {wallet && !readonly && action === 'withdraw' && (
+              <WithdrawalForm
                 wallet={wallet}
                 busy={busy}
                 mutate={mutate}
                 close={close}
-                done={(createdLinkId) => {
+                done={() => {
                   close()
-                  if (action === 'link') {
-                    setTab('links')
-                    if (createdLinkId) setDetail({ type: 'link', id: createdLinkId })
-                  } else {
-                    setTab('withdrawals')
-                    setNotice('درخواست برداشت ثبت شد. وضعیت واریز را در «برداشت‌ها» ببینید.')
-                  }
+                  setTab('withdrawals')
+                  setNotice('درخواست برداشت ثبت شد. وضعیت واریز را در «برداشت‌ها» ببینید.')
                 }}
               />
             )}

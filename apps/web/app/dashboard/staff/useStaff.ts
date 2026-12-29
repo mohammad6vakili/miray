@@ -3,6 +3,8 @@ import { api, ApiError, type Salon, type StaffMember, type StaffRoster } from '@
 import { handleFailure, useDashboard } from '../shared'
 import { tehranDay } from '../settings/calendar'
 
+export type StaffChanges = Partial<StaffMember> & { password?: string }
+
 export function useToday() {
   const [day, setDay] = useState(() => tehranDay())
   useEffect(() => {
@@ -55,7 +57,7 @@ export function useStaff(salon: Salon) {
   }, [reload, salon.billingRevision, salon.suspended, salon.expiresAt])
   useEffect(() => () => writing.current?.abort(), [])
 
-  async function save(member: StaffMember | undefined, changes: Partial<StaffMember>) {
+  async function save(member: StaffMember | undefined, changes: StaffChanges) {
     if (writing.current) return
     reading.current?.abort()
     const request = new AbortController()

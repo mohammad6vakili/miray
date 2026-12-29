@@ -1,13 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { formatNumber } from '@/lib/numbers'
 import s from './SidebarMenu.module.css'
 
 type Item = { href: string; title: string; Icon: LucideIcon; pending?: number }
-export type MenuGroup = { id: string; title: string; links: readonly Item[] }
+export type MenuGroup = {
+  id: string
+  title: string
+  links: readonly Item[]
+  action?: (className: string) => ReactNode
+}
 type Props = {
   label: string
   home?: Item
@@ -92,6 +97,7 @@ function Section({ group, current, close }: { group: MenuGroup } & Pick<Props, '
           {group.links.map((item) => (
             <MenuLink key={item.href} item={item} current={current} close={close} />
           ))}
+          {group.action?.(s.link)}
         </div>
       </div>
     </div>
