@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { startTransition, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
 import { api, ApiError, canCreateSalon, onSessionChange, type Session, type Salon } from '@/lib/api'
@@ -9,6 +9,7 @@ import { dashboardSalon, planDestination } from '@/lib/salon-routes'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { AppFrame } from './AppFrame'
+import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
 
 const storageKey = 'miray:salon'
@@ -22,6 +23,17 @@ function remember(id: string) {
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Suspense fallback={null}>
+        <RouteProgress />
+      </Suspense>
+      <DashboardContent>{children}</DashboardContent>
+    </>
+  )
+}
+
+function DashboardContent({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [salonId, setSalonId] = useState('')
   const [error, setError] = useState('')

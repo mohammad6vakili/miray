@@ -1,3 +1,14 @@
+.routeProgress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 3px;
+  background: var(--primary);
+  transform-origin: right;
+  pointer-events: none;
+  opacity: 0;
+}
+
 .shell {
   --brand: var(--primary);
   --ink: #252129;
