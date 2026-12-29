@@ -29,6 +29,7 @@ const views = {
 type View = keyof typeof views
 const kinds = {
   customer: 'پرداخت مشتری',
+  deposit: 'واریز مستقیم سالن',
   subscription: 'اشتراک',
   sms: 'شارژ پیامک',
   hold: 'رزرو مبلغ برداشت',
@@ -37,6 +38,7 @@ const kinds = {
 } satisfies Record<WalletEntry['kind'], string>
 const effects = {
   customer: 'افزایش موجودی',
+  deposit: 'افزایش موجودی',
   subscription: 'کسر از موجودی',
   sms: 'کسر از موجودی',
   hold: 'انتقال به مبلغ رزرو شده',

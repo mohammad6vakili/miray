@@ -4,7 +4,7 @@ import { Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
-import { LockKeyhole, LogOut } from 'lucide-react'
+import { ChevronLeft, LockKeyhole, LogOut, Wallet } from 'lucide-react'
 import { api, fullNameError, normalizeFullName, ownedSalon } from '@/lib/api'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
@@ -96,6 +96,11 @@ export default function Account() {
         </form>
       </section>
       <div className={s.accountActions}>
+        {!user.isAdmin && (
+          <Link className={s.secondary} href="/dashboard/account/wallet">
+            <Wallet size={17} aria-hidden /> کیف پول شخصی <ChevronLeft size={16} aria-hidden />
+          </Link>
+        )}
         <LogoutButton className={s.danger} redirectTo={tenantId ? '/login' : '/'} disabled={busy}>
           <LogOut size={18} />
           خروج از حساب

@@ -1,0 +1,84 @@
+.dialog[open] {
+  color: var(--ink);
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.presets button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.presets button[aria-pressed='true'] {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--blush);
+}
+.receipt {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding-block: 8px;
+  text-align: center;
+}
+.history {
+  display: grid;
+  gap: 12px;
+}
+.history ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.history li,
+.balanceLine,
+.pending {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.history li {
+  min-height: 60px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.history li > div {
+  display: grid;
+  gap: 4px;
+}
+.history li > div:nth-child(2) {
+  justify-items: end;
+  margin-inline-start: auto;
+}
+.history small {
+  color: var(--muted);
+}
+.pending {
+  min-height: 60px;
+}
+.balanceLine {
+  margin-block: 12px 0;
+}
+.deposit:enabled {
+  background: white;
+  color: var(--brand);
+}
+.deposit:enabled:hover {
+  background: #ffedf4;
+}
+.deposit:disabled {
+  background: #ffffffaa;
+  color: var(--brand);
+}
+.balanceLine button:focus-visible {
+  outline-color: white;
+}
+@media (max-width: 430px) {
+  .balanceLine > button {
+    width: 100%;
+  }
+}

@@ -32,12 +32,12 @@ import { field, id, type Fields } from './validation.js'
 import { moveFunds } from './wallet-ledger.js'
 
 const notFound = () => new NotFoundException('درخواست پرداخت پیدا نشد.')
-const mismatch = () => new ConflictException('این تراکنش با درخواست پرداخت مطابقت ندارد.')
+export const mismatch = () => new ConflictException('این تراکنش با درخواست پرداخت مطابقت ندارد.')
 const suspended = () => new ForbiddenException('پرداخت برای این سالن موقتاً در دسترس نیست.')
-const ensureGateway = () => {
+export const ensureGateway = () => {
   if (production) throw new ServiceUnavailableException('درگاه پرداخت هنوز فعال نیست.')
 }
-const redirect = (checkoutId: string, authority: string) =>
+export const redirect = (checkoutId: string, authority: string) =>
   ({ status: 'redirect', checkoutId, url: paymentUrl(authority) }) as const
 
 function callback(data: Fields) {
@@ -58,7 +58,7 @@ type Invoice = { id: string; amount: number; description: string; refId: string 
 
 // Check the stored order before any network call. Re-read it under the salon
 // lock after verification, so simultaneous callbacks settle at most once.
-async function verify<T extends { status: string }>(
+export async function verify<T extends { status: string }>(
   authority: string,
   reconcile: (ref?: string | null) => Promise<T | { due: number }>,
 ) {

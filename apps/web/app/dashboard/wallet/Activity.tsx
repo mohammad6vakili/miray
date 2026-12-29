@@ -34,13 +34,14 @@ const tabs = {
   links: 'لینک‌ها',
 }
 const empty = {
-  all: 'هنوز تراکنشی ندارید. اولین پرداخت مشتری در این بخش ثبت می‌شود.',
-  deposits: 'رسید پرداخت‌های مشتریان پس از تأیید درگاه اینجا نمایش داده می‌شود.',
+  all: 'هنوز تراکنشی ثبت نشده است.',
+  deposits: 'واریزی‌ها پس از تأیید درگاه اینجا نمایش داده می‌شوند.',
   withdrawals: 'هنوز درخواست برداشتی ثبت نکرده‌اید.',
   links: 'لینک‌های پرداخت را پس از ساخت، از اینجا هم می‌توانید کپی کنید.',
 }
 const labels = {
   customer: 'واریز مشتری',
+  deposit: 'افزایش موجودی',
   subscription: 'پرداخت اشتراک',
   sms: 'شارژ پیامک',
   hold: 'ثبت درخواست برداشت',
@@ -49,7 +50,8 @@ const labels = {
 }
 export type ActivityTab = keyof typeof tabs
 export type Detail = { type: 'entry' | 'withdrawal' | 'link'; id: string }
-const increase = (entry: WalletEntry) => entry.kind === 'customer' || entry.kind === 'release'
+const increase = (entry: WalletEntry) =>
+  entry.kind === 'customer' || entry.kind === 'deposit' || entry.kind === 'release'
 
 function Row({
   title,
@@ -104,7 +106,8 @@ export function Activity({
 }) {
   const [count, setCount] = useState(10)
   const { entries: all = [], withdrawals = [], links = [] } = wallet ?? {}
-  const entries = tab === 'deposits' ? all.filter((entry) => entry.kind === 'customer') : all
+  const entries =
+    tab === 'deposits' ? all.filter((entry) => entry.kind === 'customer' || entry.kind === 'deposit') : all
   const total = tab === 'withdrawals' ? withdrawals.length : tab === 'links' ? links.length : entries.length
   return (
     <section className={s.panel + ' ' + w.history} aria-label="سوابق کیف پول">

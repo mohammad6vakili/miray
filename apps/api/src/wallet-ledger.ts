@@ -30,7 +30,7 @@ export async function moveFunds(
     throw new ConflictException('موجودی قابل استفادهٔ کیف پول کافی نیست.')
   if (['release', 'withdrawal'].includes(kind) && amount > held)
     throw new ConflictException('مبلغ این برداشت در کیف پول کنار گذاشته نشده است.')
-  if (kind === 'customer' && !Number.isSafeInteger(available + held + amount))
+  if ((kind === 'customer' || kind === 'deposit') && !Number.isSafeInteger(available + held + amount))
     throw new ConflictException('مبلغ از ظرفیت کیف پول بیشتر است.')
   await q(
     `INSERT INTO wallet_entries(salon_id,kind,amount,reference_id,description,ref_id)

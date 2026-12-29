@@ -20,11 +20,14 @@ globalThis.fetch = async (input, options) => {
     const callback = new URL(callback_url)
     if (callback.pathname.startsWith('/pay/')) {
       assert.match(callback.pathname, /^\/pay\/[a-f0-9-]{36}$/)
+    } else if (['/dashboard/wallet', '/dashboard/account/wallet'].includes(callback.pathname)) {
+      assert.match(callback.searchParams.get('depositId'), /^[a-f0-9-]{36}$/)
+      assert.equal(callback.searchParams.has('salonId'), callback.pathname === '/dashboard/wallet')
     } else {
       assert.ok(['/dashboard/subscription', '/dashboard/sms'].includes(callback.pathname))
       assert.ok(callback.searchParams.get('salonId'))
     }
-    assert.ok(callback.searchParams.get('checkoutId'))
+    assert.ok(callback.searchParams.get('checkoutId') || callback.searchParams.get('depositId'))
     const id = 'S' + String(orders.size + 1).padStart(35, '0')
     orders.set(id, { amount, callback, verifies: 0, refId: 100000 + orders.size })
     return success({ code: 100, authority: id })

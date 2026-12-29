@@ -21,7 +21,8 @@
     linear-gradient(116deg, #651035 3%, #9c0041);
   border: 0;
 }
-.balance h2 {
+.balance > h2,
+.balance > div:first-child > h2 {
   font-size: 15px;
   color: #ffebf2;
   font-weight: 500;
@@ -80,6 +81,21 @@
 }
 .balanceFoot button:disabled {
   cursor: default;
+}
+.balanceActions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.balanceFoot .withdrawAction {
+  border: 1px solid #ffffff66;
+  background: transparent;
+  color: white;
+}
+.balanceFoot .withdrawAction:enabled:hover {
+  background: #ffffff24;
 }
 .accounts > div {
   flex-wrap: wrap;
@@ -383,8 +399,8 @@ button.record:hover {
   }
 }
 @media (max-width: 460px) {
-  .balanceFoot button {
-    width: 100%;
+  .balanceActions button {
+    flex: 1 1 auto;
   }
   .accounts > div button,
   .accountList .iban {

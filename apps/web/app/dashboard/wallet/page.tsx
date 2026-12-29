@@ -12,6 +12,7 @@ import { AccountForm } from './AccountForm'
 import { PaymentForm, type Mutation } from './Forms'
 import { Iban, money } from './display'
 import { useWalletBalance } from './Balance'
+import { DepositButton, DepositHistory, useWalletDeposits } from './Deposits'
 import s from '../dashboard.module.css'
 import w from './Wallet.module.css'
 
@@ -99,9 +100,15 @@ function OwnerWallet({ salon }: { salon: Salon }) {
   const path = '/salons/' + salon.id + '/wallet'
   const [action, setAction] = useState<Action | null>(null)
   const { wallet, error, loading, load, mutate, busy } = useWallet(path, !!action)
+  const depositPath = path + '/deposits'
+  const deposits = useWalletDeposits(depositPath)
   const [tab, setTab] = useState<ActivityTab>('all')
   const [detail, setDetail] = useState<Detail | null>(null)
   const [notice, setNotice] = useState('')
+  function deposited() {
+    void load()
+    void deposits.reload()
+  }
   const pending = !wallet && (!error || loading)
   const readonly = salon.suspended || !!error
   const linksEnabled = !readonly && !!wallet?.gatewayAvailable
@@ -120,10 +127,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
 
   return (
     <>
-      <PageTitle
-        title="کیف پول سالن"
-        description="پرداخت مشتریان از درگاه میرای به این کیف پول واریز می‌شود."
-      >
+      <PageTitle title="کیف پول سالن" description="واریز، دریافت پرداخت مشتریان و برداشت وجه">
         {pending && !salon.suspended && (
           <Skeleton
             className={w.createPlaceholder}
@@ -179,13 +183,16 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                     <b>{wallet ? money(wallet.held) : <Skeleton width={54} />}</b>
                   </span>
                   {!salon.suspended && (
-                    <button
-                      className={s.secondary}
-                      disabled={readonly || !wallet?.available}
-                      onClick={() => open(wallet?.accounts.length ? 'withdraw' : 'addBeforeWithdrawal')}
-                    >
-                      <ArrowUpRight size={17} /> درخواست برداشت
-                    </button>
+                    <div className={w.balanceActions}>
+                      <button
+                        className={s.secondary + ' ' + w.withdrawAction}
+                        disabled={readonly || !wallet?.available}
+                        onClick={() => open(wallet?.accounts.length ? 'withdraw' : 'addBeforeWithdrawal')}
+                      >
+                        <ArrowUpRight size={17} /> درخواست برداشت
+                      </button>
+                      <DepositButton path={depositPath} disabled={!linksEnabled} settled={deposited} />
+                    </div>
                   )}
                 </div>
               </section>
@@ -345,6 +352,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
             )}
           </>
         )}
+        <DepositHistory path={depositPath} salonId={salon.id} {...deposits} settled={deposited} />
       </div>
     </>
   )

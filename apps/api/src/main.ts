@@ -23,6 +23,7 @@ import { StaffController } from './staff.js'
 import { Subscriptions } from './subscriptions.js'
 import { SalonWalletController, AdminWalletController } from './wallet.js'
 import { CustomerPaymentsController, SmsPaymentsController } from './checkout.js'
+import { PersonalWalletController, SalonDepositsController, WalletDepositService } from './wallet-deposits.js'
 import { phone } from './validation.js'
 
 @Module({
@@ -33,12 +34,14 @@ import { phone } from './validation.js'
     StaffController,
     SalonWalletController,
     AdminWalletController,
+    PersonalWalletController,
+    SalonDepositsController,
     CustomerPaymentsController,
     SmsPaymentsController,
     PublicController,
     AdminController,
   ],
-  providers: [Access, Database, Subscriptions, SmsService],
+  providers: [Access, Database, Subscriptions, SmsService, WalletDepositService],
 })
 class MirayApi {}
 

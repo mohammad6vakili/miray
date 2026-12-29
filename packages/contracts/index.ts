@@ -494,7 +494,7 @@ export type BankAccount = { id: string; bank: string; holder: string; iban: stri
 export type WalletEntry = {
   id: string
   salonId: string
-  kind: 'customer' | 'subscription' | 'sms' | 'hold' | 'release' | 'withdrawal'
+  kind: 'customer' | 'deposit' | 'subscription' | 'sms' | 'hold' | 'release' | 'withdrawal'
   amount: number
   referenceId: string
   description: string
@@ -521,6 +521,29 @@ export type Withdrawal = {
 export type WalletAttachment = { name: string; data: string }
 export const walletFileBytes = 2 * 1024 * 1024
 export const walletMaxAmount = 1_000_000_000
+export const walletDepositLabels = {
+  pending: 'در انتظار پرداخت',
+  paid: 'واریز موفق',
+  cancelled: 'لغو شده',
+  failed: 'تأیید نشده',
+} as const
+export type WalletDeposit = {
+  id: string
+  amount: number
+  status: keyof typeof walletDepositLabels
+  refId: string | null
+  createdAt: string
+}
+export type WalletDepositResult = Pick<WalletDeposit, 'amount' | 'refId'> & {
+  status: Exclude<WalletDeposit['status'], 'pending'>
+}
+export type WalletDepositCheckout =
+  { status: 'redirect'; checkoutId: string; url: string } | { status: 'paid'; amount: number; refId: string }
+export type WalletDeposits = {
+  available: number
+  gatewayAvailable: boolean
+  deposits: WalletDeposit[]
+}
 export type PaymentLink = {
   id: string
   amount: number

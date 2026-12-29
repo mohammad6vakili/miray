@@ -108,15 +108,13 @@ function DashboardContent({ children }: { children: ReactNode }) {
 
   const admin = session?.user.isAdmin
   const adminRedirect = admin && path !== '/dashboard/account'
+  const personal = path === '/dashboard/account' || path === '/dashboard/account/wallet'
   const needsSetup =
-    canCreate &&
-    path !== '/dashboard/new' &&
-    path !== '/dashboard/account' &&
-    (!salon || path === '/dashboard/subscription')
+    canCreate && path !== '/dashboard/new' && !personal && (!salon || path === '/dashboard/subscription')
   const restricted =
     !!salon?.staff &&
     path !== '/dashboard' &&
-    path !== '/dashboard/account' &&
+    !personal &&
     path !== '/dashboard/new' &&
     !(path === '/dashboard/staff' && salon.staff.role !== 'member')
   const blockedSetup = !!session && !canCreate && path === '/dashboard/new'
