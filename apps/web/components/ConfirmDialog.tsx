@@ -80,11 +80,11 @@ export function ConfirmDialog({
           </div>
         )}
         <div className={s.actions}>
-          <button type="button" className={s.confirm} disabled={busy} onClick={confirm}>
-            {busy ? 'در حال انجام…' : confirmLabel}
-          </button>
           <button type="button" className={s.cancel} ref={cancel} disabled={busy} onClick={dismiss}>
             انصراف
+          </button>
+          <button type="button" className={s.confirm} disabled={busy} onClick={confirm}>
+            {busy ? 'در حال انجام…' : confirmLabel}
           </button>
         </div>
       </div>

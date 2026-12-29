@@ -15,7 +15,23 @@
     border-color 0.16s;
 }
 
-.back:is(:hover, :focus-visible):not(:disabled) {
+.previous {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 16px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #dedbe0;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+  font-weight: 500;
+  touch-action: manipulation;
+}
+
+:is(.back, .previous):is(:hover, :focus-visible):not(:disabled) {
   color: var(--primary);
   border-color: #eacbd8;
   background: var(--blush);

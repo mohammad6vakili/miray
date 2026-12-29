@@ -5,7 +5,7 @@ import { AddressInput, Input } from '@/components/Inputs'
 import { BackButton, BackLink } from '@/components/BackLink'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Check, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, CircleCheck, LoaderCircle, Minus, Store } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   api,
@@ -16,6 +16,7 @@ import {
   fullNameError,
   normalizeFullName,
   persianDigits,
+  planTotal,
   type Period,
   type Plan,
   salonSlugPattern,
@@ -48,40 +49,64 @@ const steps = [
   {
     label: 'مشخصات سالن',
     title: 'سالن خود را بسازید',
-    description: 'با هر شمارهٔ موبایل یک سالن می‌سازید. می‌توانید بعداً شعبه‌های آن را اضافه کنید.',
+    description: 'با هر شمارهٔ موبایل یک سالن می‌سازید. شعبه‌ها را بعداً اضافه کنید.',
+    hint: 'نام مالک و آدرس اینترنتی',
     photo: 'studio-menu',
   },
   {
     label: 'اطلاعات تماس',
-    title: 'تماس با سالن',
-    description: 'این اطلاعات برای شعبهٔ اصلی است و بعداً در «سالن و شعبه‌ها» قابل ویرایش است.',
+    title: 'اطلاعات شعبهٔ اصلی',
+    description: 'این اطلاعات اختیاری است و بعداً در «سالن و شعبه‌ها» قابل ویرایش است.',
+    hint: 'شماره و نشانی شعبهٔ اصلی',
     photo: 'reception-menu',
   },
   {
     label: 'اشتراک',
     title: 'انتخاب اشتراک',
-    description: 'می‌توانید اشتراک را بعداً از پنل سالن بخرید.',
+    description: 'می‌توانید بعداً هم از پنل سالن اشتراک بخرید.',
+    hint: 'انتخاب پلن و مدت اشتراک',
     photo: 'manager',
   },
 ]
 
-function Progress({ step, back }: { step: number; back: (index: number) => void }) {
+function Progress({
+  step,
+  back,
+  includeContact,
+}: {
+  step: number
+  back: (index: number) => void
+  includeContact: boolean
+}) {
   return (
     <ol className={c.progress} aria-label="مراحل ساخت سالن">
-      {steps.map(({ label }, index) => {
+      {steps.map(({ label, hint }, index) => {
         const done = index < step
+        const skipped = done && index === 1 && !includeContact
         const content = (
           <>
             <span aria-hidden className={c.number}>
-              {done ? <Check size={16} /> : formatNumber(index + 1)}
+              {skipped ? <Minus size={16} /> : done ? <Check size={16} /> : formatNumber(index + 1)}
             </span>
-            {label}
+            <span>
+              {label}
+              <small>{skipped ? 'رد شده' : hint}</small>
+            </span>
           </>
         )
         return (
-          <li key={label} data-done={done} aria-current={step === index ? 'step' : undefined}>
+          <li
+            key={label}
+            data-done={done}
+            data-skipped={skipped}
+            aria-current={step === index ? 'step' : undefined}
+          >
             {done ? (
-              <button type="button" onClick={() => back(index)} aria-label={'ویرایش ' + label}>
+              <button
+                type="button"
+                onClick={() => back(index)}
+                aria-label={'ویرایش ' + label + (skipped ? ' (رد شده)' : '')}
+              >
                 {content}
               </button>
             ) : (
@@ -188,7 +213,7 @@ export default function CreateSalon() {
       goTo(1)
     } else if (step === 1) {
       if (!contactFields.validate(event.currentTarget)) return
-      setIncludeContact(true)
+      setIncludeContact(Object.values(contact).some((value) => !!value.trim()))
       goTo(2)
     } else {
       setReview(plan ? { plan, months } : null)
@@ -236,20 +261,49 @@ export default function CreateSalon() {
   return (
     <section ref={section} className={c.wizard} aria-labelledby="setup-title">
       <div className={c.card}>
-        <div className={c.content}>
-          <Progress step={step} back={goTo} />
-          <form key={step} noValidate className={c.form} data-back={backwards} onSubmit={submit}>
+        <div className={c.sidebar}>
+          <div className={c.poster} aria-hidden>
+            {steps.map(({ photo }, index) => (
+              <img key={photo} src={'/photos/' + photo + '.webp'} alt="" data-active={step === index} />
+            ))}
+            <div className={c.preview}>
+              <span className={c.store}>
+                <Store size={22} />
+              </span>
+              <div>
+                <strong>{name.trim() || 'راه‌اندازی سالن'}</strong>
+                {salonSlugPattern.test(slug) ? (
+                  <bdi dir="ltr">{slug}.getmiray.ir</bdi>
+                ) : (
+                  <bdi>
+                    مرحلهٔ {formatNumber(step + 1)} از {formatNumber(steps.length)}
+                  </bdi>
+                )}
+              </div>
+            </div>
+          </div>
+          <Progress step={step} back={goTo} includeContact={includeContact} />
+        </div>
+        <form key={step} noValidate className={c.form} data-back={backwards} onSubmit={submit}>
+          <div className={c.content}>
             <header className={c.heading}>
               <div className={s.row}>
-                {step > 0 ? (
-                  <BackButton onClick={() => goTo(step - 1)} label={'بازگشت به ' + steps[step - 1].label} />
-                ) : (
-                  salon && <BackLink href="/dashboard" label="بازگشت به سالن فعلی" />
-                )}
+                {step === 0 && salon && <BackLink href="/dashboard" label="بازگشت به سالن فعلی" />}
                 <h1 ref={heading} tabIndex={-1} id="setup-title">
                   {current.title}
                 </h1>
-                {step > 0 && <span className={c.optional}>اختیاری</span>}
+                {step === 1 && (
+                  <button
+                    className={s.textAction}
+                    type="button"
+                    onClick={() => {
+                      setIncludeContact(false)
+                      goTo(2)
+                    }}
+                  >
+                    فعلاً رد می‌کنم
+                  </button>
+                )}
               </div>
               <p>{current.description}</p>
             </header>
@@ -271,7 +325,7 @@ export default function CreateSalon() {
                   />
                   {fields.message('ownerName')}
                   <span className={s.subtle} id="owner-phone">
-                    برای حساب <bdi dir="ltr">{persianDigits(user.phone)}</bdi> ثبت می‌شود.
+                    این نام برای حساب <bdi dir="ltr">{persianDigits(user.phone)}</bdi> ثبت می‌شود.
                   </span>
                 </div>
                 <label className={s.field}>
@@ -345,73 +399,65 @@ export default function CreateSalon() {
             {step === 2 && (
               <PlanOptions plan={plan} months={months} select={setPlan} changePeriod={setMonths} />
             )}
-            <div className={c.actions}>
-              <button
-                className={s.primary}
-                type="submit"
-                disabled={saving || (step === 0 && !!slug && status !== 'available')}
-              >
-                {step < 2 ? 'ادامه' : plan ? 'ادامه برای خرید' : 'ساخت سالن بدون اشتراک'}
-                <ArrowLeft size={18} aria-hidden />
-              </button>
-              {step === 1 && (
-                <button
-                  className={s.secondary}
-                  type="button"
-                  onClick={() => {
-                    setIncludeContact(false)
-                    goTo(2)
-                  }}
-                >
-                  فعلاً رد می‌کنم
-                </button>
-              )}
-              {step === 2 && plan && (
-                <button type="button" className={s.secondary} onClick={() => setReview(null)}>
-                  بدون اشتراک
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-        <div className={c.poster} aria-hidden>
-          {steps.map(({ photo }, index) => (
-            <img key={photo} src={'/photos/' + photo + '.webp'} alt="" data-active={step === index} />
-          ))}
-          <div className={c.preview}>
-            <span className={c.store}>
-              <Store size={22} />
-            </span>
-            <div>
-              <strong>{name.trim() || 'سالن شما'}</strong>
-              {salonSlugPattern.test(slug) ? (
-                <bdi dir="ltr">{slug}.getmiray.ir</bdi>
-              ) : (
-                <bdi>پیش‌نمایش آدرس سالن</bdi>
-              )}
-            </div>
           </div>
-        </div>
+          <div className={c.actions}>
+            {step > 0 && (
+              <BackButton
+                text="مرحله قبل"
+                label={'مرحله قبل، بازگشت به ' + steps[step - 1].label}
+                onClick={() => goTo(step - 1)}
+                disabled={saving}
+              />
+            )}
+            <button
+              className={s.primary}
+              type="submit"
+              disabled={saving || (step === 0 && !!slug && status !== 'available')}
+            >
+              {step < 2 ? 'ادامه' : plan ? 'ادامه برای خرید' : 'ساخت سالن'}
+              {step < 2 || plan ? <ArrowLeft size={17} aria-hidden /> : <Check size={17} aria-hidden />}
+            </button>
+          </div>
+        </form>
       </div>
       <AppVersion className={c.version} />
       {review !== undefined && (
         <ConfirmDialog
-          title="ساخت سالن"
+          title="تأیید ساخت سالن"
           icon={Store}
-          description={
-            <>
-              سالن «{name.trim()}» به نام {normalizeFullName(ownerName)} ثبت می‌شود.{' '}
-              {review
-                ? 'پس از ساخت سالن، مبلغ پلن ' +
-                  planName(review.plan) +
-                  ' برای ' +
-                  formatNumber(review.months) +
-                  ' ماه را پیش از پرداخت بررسی می‌کنید.'
-                : 'اشتراکی خریداری نمی‌شود.'}{' '}
-              آدرس زیر بعداً قابل تغییر نیست.
-            </>
+          description="اطلاعات سالن را بررسی کنید. آدرس اینترنتی بعد از ثبت قابل تغییر نیست."
+          preview={
+            <dl className={c.summary} dir="rtl">
+              <div>
+                <dt>سالن</dt>
+                <dd>{name.trim()}</dd>
+              </div>
+              <div>
+                <dt>مالک</dt>
+                <dd>{normalizeFullName(ownerName)}</dd>
+              </div>
+              <div>
+                <dt>آدرس اینترنتی</dt>
+                <dd>
+                  <bdi dir="ltr">{slug}.getmiray.ir</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>اشتراک</dt>
+                <dd>
+                  {review
+                    ? planName(review.plan) + '، ' + formatNumber(review.months) + ' ماهه'
+                    : 'بدون اشتراک'}
+                </dd>
+              </div>
+              {review && (
+                <div>
+                  <dt>پرداخت در گام بعد</dt>
+                  <dd>{formatNumber(planTotal(review.plan, review.months))} تومان</dd>
+                </div>
+              )}
+            </dl>
           }
-          preview={<bdi dir="ltr">{slug}.getmiray.ir</bdi>}
           confirmLabel="ساخت سالن"
           onCancel={() => setReview(undefined)}
           onConfirm={createSalon}

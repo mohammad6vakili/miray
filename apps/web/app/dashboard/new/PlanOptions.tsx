@@ -7,7 +7,7 @@ import c from './Onboarding.module.css'
 type Props = {
   plan?: Plan
   months: Period
-  select: (plan: Plan) => void
+  select: (plan: Plan | undefined) => void
   changePeriod: (months: Period) => void
 }
 
@@ -27,6 +27,11 @@ export function PlanOptions({ plan, months, select, changePeriod }: Props) {
       </div>
       <PeriodPicker value={months} onChange={changePeriod} />
       <fieldset className={c.plans} aria-label="انتخاب پلن">
+        <label className={c.plan}>
+          <input type="radio" name="plan" value="none" checked={!plan} onChange={() => select(undefined)} />
+          <span className={c.planName}>فعلاً بدون اشتراک</span>
+          <span className={c.cost}>بدون پرداخت</span>
+        </label>
         {plans.map((tier) => (
           <label key={tier.id} className={c.plan}>
             <input
@@ -49,7 +54,9 @@ export function PlanOptions({ plan, months, select, changePeriod }: Props) {
         ))}
       </fieldset>
       <p className={s.subtle} role="status">
-        قیمت کل {formatNumber(months)} ماه را می‌بینید. پرداخت با تأیید شماست.
+        {plan
+          ? 'مبلغ کل ' + formatNumber(months) + ' ماه، ' + formatNumber(planTotal(plan, months)) + ' تومان'
+          : 'پس از ساخت سالن وارد داشبورد می‌شوید.'}
       </p>
     </div>
   )

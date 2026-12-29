@@ -319,6 +319,9 @@ function Checkout({
           </div>
         )}
         <div className={s.actions + ' ' + b.checkoutActions}>
+          <button type="button" className={s.secondary} onClick={close} disabled={busy}>
+            انصراف
+          </button>
           {!issue && (
             <button type="submit" className={s.primary + ' ' + s.grow} disabled={busy || !ready}>
               {!quote || quote.months !== months
@@ -332,9 +335,6 @@ function Checkout({
                       : 'پرداخت با زرین‌پال'}
             </button>
           )}
-          <button type="button" className={s.secondary} onClick={close} disabled={busy}>
-            انصراف
-          </button>
         </div>
       </form>
     </Dialog>

@@ -20,10 +20,17 @@ export type BackAction = {
   ref?: Ref<HTMLButtonElement>
 }
 
-export function BackButton({ label, ...props }: BackAction) {
+export function BackButton({ label, text, ...props }: BackAction & { text?: string }) {
   return (
-    <button type="button" className={styles.back} aria-label={label} title={label} {...props}>
-      <ArrowRight size={20} aria-hidden />
+    <button
+      type="button"
+      className={text ? styles.previous : styles.back}
+      aria-label={label}
+      title={label}
+      {...props}
+    >
+      <ArrowRight size={text ? 17 : 20} aria-hidden />
+      {text}
     </button>
   )
 }

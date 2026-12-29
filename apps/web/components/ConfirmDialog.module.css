@@ -84,9 +84,15 @@
   font-size: 14px;
   font-weight: 500;
 }
+/* Keep a structured review in the dialog's own scroll area. */
+.preview:has(> dl) {
+  max-height: none;
+  overflow: visible;
+  white-space: normal;
+}
 .actions {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 10px;
   margin-top: 19px;
 }
