@@ -146,7 +146,16 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
 
   return (
     <>
-      <Dialog title={rejecting ? 'رد درخواست برداشت' : 'درخواست برداشت'} busy={busy} onClose={onClose}>
+      <Dialog
+        title={rejecting ? 'رد درخواست برداشت' : 'درخواست برداشت'}
+        busy={busy}
+        onClose={onClose}
+        back={
+          rejecting
+            ? { label: 'بازگشت به درخواست برداشت', onClick: () => changeMode(false), disabled: reading }
+            : undefined
+        }
+      >
         <div className={s.amount}>
           <strong>{amount}</strong>
           <WithdrawalStatus status={w.status} />
@@ -271,14 +280,16 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
                 {decision === 'approved' && <Check size={16} />}
                 {buttons[decision]}
               </button>
-              <button
-                type="button"
-                className={rejecting ? styles.secondary : styles.warn}
-                disabled={busy || reading}
-                onClick={() => changeMode(!rejecting)}
-              >
-                {rejecting ? 'بازگشت' : 'رد درخواست'}
-              </button>
+              {!rejecting && (
+                <button
+                  type="button"
+                  className={styles.warn}
+                  disabled={busy || reading}
+                  onClick={() => changeMode(true)}
+                >
+                  رد درخواست
+                </button>
+              )}
             </div>
           </form>
         )}

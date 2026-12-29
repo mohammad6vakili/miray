@@ -21,6 +21,7 @@ import {
   type Session,
   type Plan,
 } from '@/lib/api'
+import { BackButton, BackLink, type BackAction, type BackDestination } from '@/components/BackLink'
 import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
 import s from './dashboard.module.css'
@@ -145,19 +146,31 @@ export const domainLabel = (salon: Salon) => {
 
 export function PageTitle({
   title,
+  back,
   description,
   children,
 }: {
   title: string
+  back?: BackDestination
   description?: string
   children?: ReactNode
 }) {
+  const heading = (
+    <div>
+      <h1>{title}</h1>
+      {description && <p>{description}</p>}
+    </div>
+  )
   return (
     <header className={s.title}>
-      <div>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
-      </div>
+      {back ? (
+        <div className={s.row}>
+          <BackLink {...back} />
+          {heading}
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </header>
   )
@@ -190,12 +203,14 @@ export function Loading() {
 
 export function Dialog({
   children,
+  back,
   title,
   close,
   busy = false,
 }: {
   children: ReactNode
   title: string
+  back?: BackAction
   close: () => void
   busy?: boolean
 }) {
@@ -203,7 +218,10 @@ export function Dialog({
   return (
     <Modal className={s.dialog} titleId={titleId} busy={busy} onClose={close}>
       <div className={s.between}>
-        <h2 id={titleId}>{title}</h2>
+        <div className={s.row}>
+          {back && <BackButton {...back} disabled={busy || back.disabled} />}
+          <h2 id={titleId}>{title}</h2>
+        </div>
         <button type="button" className={s.close} onClick={close} aria-label="بستن" disabled={busy}>
           <X size={20} />
         </button>

@@ -8,8 +8,12 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
   const admin = client(base)
   const owner = client(base)
   await admin.login(adminPhone)
-  await owner.login(ownerPhone)
-  const salon = await owner.send('/salons', 'POST', { name: 'سالن نسترن', slug: 'nastaran' })
+  const { user } = await owner.login(ownerPhone)
+  const salon = await owner.send('/salons', 'POST', {
+    ownerName: user.name,
+    name: 'سالن نسترن',
+    slug: 'nastaran',
+  })
   const path = '/salons/' + salon.id
 
   await t.test(
@@ -20,6 +24,9 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
       await tenant.send('/auth/request', 'POST', { phone: unknown })
       await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234' }, 400, 'localhost')
       await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234' }, 403)
+      await tenant.send('/auth/request', 'POST', { phone: unknown })
+      await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234', name: 'لاله میرزایی' }, 403)
+      await tenant.send('/me', 'GET', undefined, 401)
       assert.ok(!(await admin.send('/admin')).users.some((u) => u.phone === unknown))
     },
   )

@@ -24,11 +24,19 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
     'SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname=current_user',
   )
   assert.equal(role.bypass, false)
+  await assert.rejects(db.query("INSERT INTO users(phone) VALUES ('09120000004')"), (err) =>
+    ['23502', '23514'].includes(err.code),
+  )
+  for (const name of ['', '  ', 'نرگس', 'سارا -', 'نام ۱۲', '!! ??', 'مریم ‌']) {
+    await assert.rejects(db.query("INSERT INTO users(phone,name) VALUES ('09120000004',$1)", [name]), {
+      code: '23514',
+    })
+  }
   const [alice, bob, clara] = await db.query(
-    "INSERT INTO users(phone) VALUES ('09120000000'),('09120000001'),('09120000003') RETURNING id",
+    "INSERT INTO users(phone,name) VALUES ('09120000000','Alice Carter'),('09120000001','Bob Brown'),('09120000003','Clara Smith') RETURNING id",
   )
   const platform = db.scoped({ admin: true })
-  const [admin] = await db.query('INSERT INTO users(phone) VALUES ($1) RETURNING id', [
+  const [admin] = await db.query("INSERT INTO users(phone,name) VALUES ($1,'مدیر میرای') RETURNING id", [
     process.env.MIRAY_ADMIN_PHONE,
   ])
   await assert.rejects(

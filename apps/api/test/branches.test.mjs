@@ -22,7 +22,7 @@ test('migration keeps existing contacts and restricts branches to the selected s
   const rows = async (sql, params) => (await db.query(sql, params)).rows
   await scope({ admin: true })
   const [owner, other, third] = await rows(
-    "INSERT INTO users(phone) VALUES ('09120000001'), ('09120000002'), ('09120000003') RETURNING id",
+    "INSERT INTO users(phone,name) VALUES ('09120000001','ملیکا امینی'), ('09120000002','الهه رستمی'), ('09120000003','درسا حسینی') RETURNING id",
   )
   const [first, second] = await rows(
     `INSERT INTO salons(owner_id, name, slug, phone, city, address)
@@ -81,9 +81,10 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
   const admin = client(base)
   await admin.login(adminPhone)
   const create = async (slug) => {
-    const { owner, phone } = await newOwner()
+    const { owner, phone, ownerName } = await newOwner()
     const salon = await owner.send('/salons', 'POST', {
       slug,
+      ownerName,
       name: 'سالن رز',
       phone: '۰۲۱۱۲۳۴۵۶۷۸',
       city: 'تهران',

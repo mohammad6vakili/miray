@@ -39,7 +39,6 @@
 .liveCard,
 .steps button,
 .rowHeading,
-.article > a,
 .featureHead,
 .article .check {
   display: flex;
@@ -58,9 +57,6 @@
 }
 .expanded button svg:last-child {
   transform: rotate(180deg);
-}
-.article > a:hover {
-  color: var(--primary);
 }
 .coverPhoto {
   position: absolute;
@@ -772,11 +768,8 @@ a:hover > .more svg {
   width: min(88%, 710px);
   margin: 54px auto 0;
 }
-.article > a {
-  gap: 7px;
-  color: var(--muted);
-  font-size: 14px;
-  margin-bottom: 20px;
+.article > .breadcrumb {
+  margin-bottom: 14px;
 }
 .article h1 {
   font-size: clamp(25px, 2.6vw, 37px);

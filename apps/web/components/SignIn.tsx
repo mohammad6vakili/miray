@@ -1,6 +1,7 @@
 'use client'
 
 import { AppVersion } from '@/components/AppVersion'
+import { BackButton, BackLink } from '@/components/BackLink'
 import { Input } from '@/components/Inputs'
 import {
   useCallback,
@@ -11,13 +12,15 @@ import {
   type KeyboardEvent,
   type ClipboardEvent,
 } from 'react'
-import { ArrowLeft, ChevronRight, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
+import { ArrowLeft, PencilLine, RefreshCw, Smartphone, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import {
   api,
   ApiError,
   canCreateSalon,
   englishDigits,
+  fullNameError,
+  normalizeFullName,
   persianDigits,
   formatNumber,
   type Session,
@@ -53,10 +56,12 @@ export function SignIn({
   hasSessionCookie: boolean
 }) {
   const mobile = useRef<HTMLInputElement>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [phone, setPhone] = useState('')
   const [digits, setDigits] = useState(blank)
-  const [verify, setVerify] = useState(false)
+  const [step, setStep] = useState<'phone' | 'code' | 'name'>('phone')
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [redirecting, setRedirecting] = useState(hasSessionCookie)
@@ -149,10 +154,10 @@ export function SignIn({
     try {
       await api('/auth/request', 'POST', { phone })
       setDigits(blank)
-      setVerify(true)
+      setStep('code')
       resendAt.current = Date.now() + 30000
       setResendWait(30)
-      if (verify) focus(0)
+      if (step === 'code') focus(0)
     } catch {
       mobile.current?.focus()
     } finally {
@@ -160,10 +165,26 @@ export function SignIn({
     }
   }
 
+  function editPhone() {
+    setStep('phone')
+    setName('')
+    setError('')
+    setResendWait(0)
+    setDigits(blank)
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
-    if (!verify) return requestCode()
+    if (step === 'phone') return requestCode()
+    if (step === 'name') {
+      const message = fullNameError(name)
+      if (message) {
+        setError(message)
+        nameInput.current?.focus()
+        return
+      }
+    }
     const firstEmpty = digits.indexOf('')
     if (firstEmpty !== -1) {
       setError('کد تأیید را کامل وارد کنید.')
@@ -173,23 +194,39 @@ export function SignIn({
     setBusy(true)
     setError('')
     try {
-      const session = await api<Session>('/auth/verify', 'POST', { phone, code: digits.join('') })
-      enterPanel(session)
+      const result = await api<Session | { needsName: true }>('/auth/verify', 'POST', {
+        phone,
+        code: digits.join(''),
+        ...(step === 'name' && { name: normalizeFullName(name) }),
+      })
+      if ('needsName' in result) setStep('name')
+      else enterPanel(result)
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 400) {
-        setDigits(blank)
         setError(reason.message)
-        focus(0)
+        if (step === 'name' && reason.code === 'INVALID_FULL_NAME') {
+          nameInput.current?.focus()
+        } else {
+          setStep('code')
+          setDigits(blank)
+          focus(0)
+        }
       } else if (reason instanceof ApiError && reason.status === 403) {
-        setVerify(false)
-        setDigits(blank)
-        setResendWait(0)
+        editPhone()
       }
+    } finally {
       setBusy(false)
     }
   }
 
   if (redirecting) return <PanelLoading />
+
+  const title = {
+    phone: invite ? 'ورود به پنل همکاران' : register ? 'ساخت حساب میرای' : 'ورود به میرای',
+    code: 'کد تأیید را وارد کنید',
+    name: 'تکمیل ثبت‌نام',
+  }
+  const submitLabel = { phone: 'دریافت کد تأیید', code: 'تأیید و ادامه', name: 'ساخت حساب و ادامه' }
 
   return (
     <main className={s.wrap}>
@@ -197,29 +234,27 @@ export function SignIn({
         <Link href="/" aria-label="میرای" className={s.brand}>
           <Brand />
         </Link>
-        <h1>
-          {verify
-            ? 'کد تأیید را وارد کنید'
-            : invite
-              ? 'ورود به پنل همکاران'
-              : register
-                ? 'ساخت حساب میرای'
-                : 'ورود به میرای'}
-        </h1>
-        {verify ? (
-          <div className={s.number}>
-            <bdi dir="ltr">{persianDigits(phone)}</bdi>
-            <button
-              type="button"
-              className={s.edit}
+        <div className={s.heading}>
+          {step === 'phone' ? (
+            <BackLink href="/" label="بازگشت به صفحهٔ اصلی" />
+          ) : step === 'code' ? (
+            <BackButton label="بازگشت به شماره موبایل" onClick={editPhone} disabled={busy} />
+          ) : (
+            <BackButton
+              label="بازگشت به کد تأیید"
               disabled={busy}
               onClick={() => {
-                setVerify(false)
                 setError('')
-                setResendWait(0)
-                setDigits(blank)
+                setStep('code')
               }}
-            >
+            />
+          )}
+          <h1>{title[step]}</h1>
+        </div>
+        {step !== 'phone' ? (
+          <div className={s.number}>
+            <bdi dir="ltr">{persianDigits(phone)}</bdi>
+            <button type="button" className={s.edit} disabled={busy} onClick={editPhone}>
               <PencilLine size={15} aria-hidden /> ویرایش شماره
             </button>
           </div>
@@ -232,8 +267,34 @@ export function SignIn({
                 : 'اگر حساب ندارید، با همین شماره ثبت‌نام می‌کنید.'}
           </p>
         )}
-        <form onSubmit={submit} noValidate aria-busy={busy}>
-          {verify ? (
+        <form key={step} onSubmit={submit} noValidate aria-busy={busy}>
+          {step === 'name' ? (
+            <>
+              <label htmlFor="full-name">نام و نام خانوادگی</label>
+              <div className={s.entry}>
+                <UserRound size={20} aria-hidden />
+                <Input
+                  ref={nameInput}
+                  id="full-name"
+                  name="name"
+                  autoComplete="name"
+                  autoFocus
+                  placeholder="مثلاً نازنین کریمی"
+                  required
+                  maxLength={100}
+                  readOnly={busy}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'login-error' : undefined}
+                  value={name}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value
+                    setName(value)
+                    if (error) setError(fullNameError(value))
+                  }}
+                />
+              </div>
+            </>
+          ) : step === 'code' ? (
             <div className={s.code} dir="ltr" role="group" aria-label="کد تأیید چهاررقمی">
               {digits.map((digit, index) => (
                 <Input
@@ -264,7 +325,7 @@ export function SignIn({
           ) : (
             <>
               <label htmlFor="mobile">شماره موبایل</label>
-              <div className={s.phone}>
+              <div className={s.entry}>
                 <Smartphone size={20} aria-hidden />
                 <Input
                   ref={mobile}
@@ -292,10 +353,10 @@ export function SignIn({
           )}
           <FieldError message={error} id="login-error" />
           <button type="submit" className={s.next} disabled={busy}>
-            {busy ? 'کمی صبر کنید…' : verify ? 'تأیید و ادامه' : 'دریافت کد تأیید'}
+            {busy ? 'کمی صبر کنید…' : submitLabel[step]}
             <ArrowLeft size={19} aria-hidden />
           </button>
-          {verify && (
+          {step === 'code' && (
             <button className={s.resend} type="button" disabled={busy || !!resendWait} onClick={requestCode}>
               <RefreshCw size={15} aria-hidden />
               {resendWait
@@ -305,10 +366,6 @@ export function SignIn({
           )}
         </form>
       </section>
-      <Link href="/" className={s.home}>
-        <ChevronRight size={17} aria-hidden />
-        بازگشت به صفحهٔ اصلی
-      </Link>
       <AppVersion />
     </main>
   )

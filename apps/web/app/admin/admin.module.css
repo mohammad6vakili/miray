@@ -567,6 +567,10 @@
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+.dialogTitle h2 {
+  margin-inline-end: auto;
+  min-width: 0;
+}
 .dialogTitle button {
   flex-shrink: 0;
 }
@@ -874,7 +878,7 @@
   .table .action .link {
     min-height: 40px;
   }
-  .name {
+  .table .name {
     text-align: right;
     flex-direction: row-reverse;
   }

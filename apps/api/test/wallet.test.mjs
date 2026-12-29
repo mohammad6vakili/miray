@@ -37,8 +37,8 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
   const overview = () => admin.send('/admin/wallet')
 
   async function workspace(slug) {
-    const { owner, phone } = await newOwner()
-    const salon = await owner.send('/salons', 'POST', { slug, name: 'سالن ' + slug })
+    const { owner, phone, ownerName } = await newOwner()
+    const salon = await owner.send('/salons', 'POST', { slug, ownerName, name: 'سالن ' + slug })
     const root = '/salons/' + salon.id + '/wallet'
     const balance = async (available, held = 0) => {
       assert.deepEqual(await owner.send(root + '/balance'), { available, held })

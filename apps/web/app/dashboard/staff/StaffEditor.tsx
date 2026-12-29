@@ -1,3 +1,4 @@
+import type { BackAction } from '@/components/BackLink'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { BriefcaseBusiness, Camera, Check, Scissors, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -6,6 +7,8 @@ import { Input } from '@/components/Inputs'
 import { usePhotoEditor } from '@/components/PhotoEditor'
 import {
   englishDigits,
+  fullNameError,
+  normalizeFullName,
   persianDigits,
   staffKindLabels,
   staffRoleLabels,
@@ -25,19 +28,20 @@ type Props = {
   member?: StaffMember
   roster: StaffRoster
   busy: boolean
+  back?: BackAction
   close: () => void
   save: (body: Partial<StaffMember>) => void
 }
 
-export function StaffEditor({ mode, member, roster, busy, close, save }: Props) {
+export function StaffEditor({ mode, member, roster, busy, back, close, save }: Props) {
   if (mode === 'profile')
-    return <Profile member={member} roster={roster} busy={busy} close={close} save={save} />
+    return <Profile back={back} member={member} roster={roster} busy={busy} close={close} save={save} />
   if (!member) return null
   const branches = roster.branches.filter((branch) => branch.active && member.branchIds.includes(branch.id))
   const branchHours = branches.length === 1 ? branches[0].hours : null
   const title = mode === 'hours' ? 'شیفت‌های هفتگی' : 'مرخصی و ساعت ویژه'
   return (
-    <Dialog title={title + ' · ' + member.name} busy={busy} close={close}>
+    <Dialog back={back} title={title + ' · ' + member.name} busy={busy} close={close}>
       {mode === 'hours' ? (
         <HoursEditor
           hours={member.hours}
@@ -77,7 +81,7 @@ function mobile(value: string) {
     .replace(/^(?:\+98|0098)/, '0')
 }
 
-function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
+function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'>) {
   const { user } = useDashboard()
   const photoButton = useRef<HTMLButtonElement>(null)
   const branchGroup = useRef<HTMLDivElement>(null)
@@ -103,7 +107,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
   const [kind, setKind] = useState<StaffKind>(member?.kind ?? (providerBlocked ? 'employee' : 'provider'))
   const [role, setRole] = useState<StaffRole>(member?.role ?? 'member')
   const fields = useValidation({
-    name: (value) => validation.required(value, 'نام و نام خانوادگی', 2),
+    name: fullNameError,
     phone: (value) => {
       if (member?.invited) return ''
       const phone = mobile(value)
@@ -136,7 +140,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
       return
     }
     const form = new FormData(event.currentTarget)
-    const name = String(form.get('name')).trim()
+    const name = normalizeFullName(String(form.get('name')))
     const specialty = String(form.get('specialty')).trim()
     const changed: Partial<StaffMember> = {}
     const nextPhone = mobile(String(form.get('phone')))
@@ -156,7 +160,7 @@ function Profile({ member, roster, busy, close, save }: Omit<Props, 'mode'>) {
   }
 
   return (
-    <Dialog title={member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'} busy={busy} close={close}>
+    <Dialog back={back} title={member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'} busy={busy} close={close}>
       <form className={c.form} onSubmit={submit} noValidate>
         <div>
           <div className={c.upload}>

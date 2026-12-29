@@ -81,7 +81,9 @@ function AdminPanel() {
   const tab = params.get('tab')
   const page = views.find((view) => view.key === (tab === 'demos' ? 'consultations' : tab)) ?? overview
   const [data, setData] = useState<AdminData>()
-  const [detail, setDetail] = useState<Detail>()
+  const [trail, setTrail] = useState<Detail[]>([])
+  const detail = trail.at(-1)
+  const salonDetail = page.key === 'salons' ? params.get('detail') : null
   const [issue, setIssue] = useState('')
   const [denied, setDenied] = useState(false)
   const [busy, setBusy] = useState(true)
@@ -121,7 +123,7 @@ function AdminPanel() {
     const unsubscribe = onSessionChange(() => {
       setData(undefined)
       setDenied(false)
-      setDetail(undefined)
+      setTrail([])
       setMenuOpen(false)
       setNotice('')
       void refresh()
@@ -145,7 +147,7 @@ function AdminPanel() {
       }
       if (current !== sequence.current || controller.signal.aborted) return
       setData(undefined)
-      setDetail(undefined)
+      setTrail([])
       setMenuOpen(false)
       void refresh()
     }
@@ -157,7 +159,9 @@ function AdminPanel() {
   }, [data, refresh])
 
   useEffect(() => {
-    setDetail(undefined)
+    setTrail(salonDetail ? [{ type: 'salons', id: salonDetail }] : [])
+  }, [page.key, salonDetail])
+  useEffect(() => {
     setNotice('')
   }, [page.key])
   useEffect(() => {
@@ -166,16 +170,28 @@ function AdminPanel() {
     return () => window.clearTimeout(id)
   }, [notice])
 
+  function openDetail(next: Detail) {
+    setTrail((items) => {
+      const index = items.findIndex(({ type, id }) => type === next.type && id === next.id)
+      return index < 0 ? [...items, next] : items.slice(0, index + 1)
+    })
+  }
+
+  function closeDetails() {
+    setTrail([])
+    if (salonDetail) router.replace(page.href, { scroll: false })
+  }
+
   async function update(path: string, changes: object, message: string) {
     setSaving(true)
     try {
       await api('/admin/' + path, 'PATCH', changes)
-      setDetail(undefined)
+      closeDetails()
       setNotice(message)
       await refresh()
     } catch (error) {
       if (error instanceof ApiError && [401, 403, 409].includes(error.status)) {
-        setDetail(undefined)
+        closeDetails()
         await refresh()
         return
       }
@@ -289,12 +305,14 @@ function AdminPanel() {
           </div>
         )}
         {page.key === 'home' ? (
-          <Overview data={data} open={setDetail} />
+          <Overview data={data} open={openDetail} />
         ) : page.key === 'wallet' ? (
           <WalletPanel
             key={params.toString()}
             data={data}
             salonId={params.get('salon')}
+            fromSalon={params.get('from') === 'salons'}
+            initialView={params.get('view') === 'balances' ? 'balances' : 'withdrawals'}
             pendingOnly={params.get('filter') === 'pending'}
             update={update}
             busy={busy || saving}
@@ -306,7 +324,7 @@ function AdminPanel() {
             initialFilter={params.get('filter') ?? undefined}
             view={page.key}
             data={data}
-            open={setDetail}
+            open={openDetail}
           />
         )}
       </main>
@@ -321,9 +339,10 @@ function AdminPanel() {
           key={detail.type + detail.id}
           data={data}
           detail={detail}
-          open={setDetail}
+          open={openDetail}
           busy={busy || saving}
-          onClose={() => setDetail(undefined)}
+          back={trail.length > 1 ? () => setTrail((items) => items.slice(0, -1)) : undefined}
+          onClose={closeDetails}
           update={update}
         />
       )}

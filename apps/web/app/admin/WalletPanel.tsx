@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronLeft, Banknote, Hourglass, Wallet } from 'lucide-react'
+import { ChevronLeft, Banknote, Hourglass, Wallet } from 'lucide-react'
 import {
   api,
   persianDigits,
@@ -10,12 +10,14 @@ import {
   type WalletEntry,
   type Withdrawal,
 } from '@/lib/api'
+import { BackLink } from '@/components/BackLink'
 import { SalonName, mobile } from './Records'
 import { WithdrawalDialog, WithdrawalStatus, type UpdateWallet } from './WithdrawalDialog'
 import { Alert, date, dateTime, Details, Dialog, normalize, number, Table, Toolbar, type Row } from './ui'
 import styles from './admin.module.css'
 import s from './wallet.module.css'
 
+const balancesDestination = { href: '/admin?tab=wallet&view=balances', label: 'بازگشت به موجودی همه سالن‌ها' }
 const views = {
   withdrawals: 'درخواست‌های برداشت',
   balances: 'موجودی سالن‌ها',
@@ -47,17 +49,28 @@ const held = 'دارای مبلغ رزرو شده'
 type Props = {
   data: AdminData
   salonId: string | null
+  fromSalon: boolean
+  initialView: 'balances' | 'withdrawals'
   pendingOnly: boolean
   busy: boolean
   refresh: () => Promise<void>
   update: UpdateWallet
 }
 
-export function WalletPanel({ data, salonId, pendingOnly, busy, refresh, update }: Props) {
+export function WalletPanel({
+  data,
+  salonId,
+  fromSalon,
+  initialView,
+  pendingOnly,
+  busy,
+  refresh,
+  update,
+}: Props) {
   const [result, setResult] = useState<{ data: AdminData; wallet?: AdminWallet }>()
-  const [view, setView] = useState<View>(salonId ? 'entries' : 'withdrawals')
+  const [view, setView] = useState<View>(salonId ? 'entries' : initialView)
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState(pendingOnly && !salonId ? pending : '')
+  const [filter, setFilter] = useState(pendingOnly && view === 'withdrawals' ? pending : '')
   const [limit, setLimit] = useState(25)
   const [selected, setSelected] = useState<Withdrawal | WalletEntry>()
   useEffect(() => {
@@ -94,12 +107,10 @@ export function WalletPanel({ data, salonId, pendingOnly, busy, refresh, update 
   const salon = salonId ? salons.get(salonId) : undefined
   if (salonId && !salon)
     return (
-      <>
+      <div className={s.scope}>
+        <BackLink {...balancesDestination} />
         <Alert>سالن پیدا نشد.</Alert>
-        <Link href="/admin?tab=wallet" className={styles.link}>
-          بازگشت به همه سالن‌ها
-        </Link>
-      </>
+      </div>
     )
 
   const visible = (item: { salonId: string }) => !salon || item.salonId === salon.id
@@ -266,10 +277,15 @@ export function WalletPanel({ data, salonId, pendingOnly, busy, refresh, update 
     <>
       {salon && (
         <div className={s.scope}>
+          {fromSalon ? (
+            <BackLink
+              href={'/admin?tab=salons&detail=' + encodeURIComponent(salon.id)}
+              label="بازگشت به جزئیات سالن"
+            />
+          ) : (
+            <BackLink {...balancesDestination} />
+          )}
           <SalonName salon={salon} />
-          <Link className={styles.link} href="/admin?tab=wallet">
-            همه سالن‌ها <ArrowLeft size={16} />
-          </Link>
         </div>
       )}
       <section className={s.totals} aria-label={salon ? 'موجودی کیف پول سالن' : 'موجودی همه سالن‌ها'}>

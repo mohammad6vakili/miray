@@ -34,6 +34,7 @@ function Staff({ salon }: { salon: Salon }) {
     setMessage('')
     setDialog({ type, member: person })
   }
+  const backToMember = { label: 'بازگشت به پروندهٔ همکار', onClick: () => show('details') }
   const add = () => {
     setMessage('')
     setDialog({ type: 'profile' })
@@ -178,6 +179,7 @@ function Staff({ salon }: { salon: Salon }) {
                 <NoticeDialog close={close} />
               ) : dialog.type === 'profile' || dialog.type === 'hours' || dialog.type === 'exceptions' ? (
                 <StaffEditor
+                  back={member ? backToMember : undefined}
                   mode={dialog.type}
                   member={member}
                   roster={roster}
@@ -188,6 +190,7 @@ function Staff({ salon }: { salon: Salon }) {
               ) : (
                 current && (
                   <StaffDetails
+                    back={backToMember}
                     action={dialog.type}
                     member={current}
                     salon={salon}

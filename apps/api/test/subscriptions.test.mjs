@@ -65,7 +65,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   const service = new Subscriptions(db)
   const q = db.scoped({ admin: true })
   const [a, b, admin] = await q(
-    "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222'),($1) RETURNING id,phone,name",
+    "INSERT INTO users(phone,name) VALUES ('09121111111','سارا اسدی'),('09122222222','نرگس قدیری'),($1,'مدیر میرای') RETURNING id,phone,name",
     [adminPhone],
   )
   const [{ id: s }, { id: other }] = await q(
@@ -323,7 +323,9 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   )
 
   await t.test('partial credit never produces an unpayable balance or changes the price', async () => {
-    const [{ id: ownerId }] = await q("INSERT INTO users(phone) VALUES ('09123333333') RETURNING id")
+    const [{ id: ownerId }] = await q(
+      "INSERT INTO users(phone,name) VALUES ('09123333333','نیلوفر نوری') RETURNING id",
+    )
     const [{ id }] = await q(
       "INSERT INTO salons(owner_id,name,slug,billing_credit) VALUES ($1,'Credit','credit',1989980) RETURNING id",
       [ownerId],
@@ -342,7 +344,9 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
   await t.test(
     'wallet settles each plan change once and uses full subscription credit before the debit',
     async () => {
-      const [{ id: ownerId }] = await q("INSERT INTO users(phone) VALUES ('09125555555') RETURNING id")
+      const [{ id: ownerId }] = await q(
+        "INSERT INTO users(phone,name) VALUES ('09125555555','سمیه مهدوی') RETURNING id",
+      )
       const [{ id }] = await q(
         "INSERT INTO salons(owner_id,name,slug,billing_credit) VALUES ($1,'Wallet','wallet',1989980) RETURNING id",
         [ownerId],
@@ -406,9 +410,10 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     'natural expiry during payment preserves a full purchased term but never a stale upgrade',
     async () => {
       for (const [index, plan] of ['pro', 'base', 'infinite'].entries()) {
-        const [{ id: ownerId }] = await q('INSERT INTO users(phone) VALUES ($1) RETURNING id', [
-          '0912444444' + index,
-        ])
+        const [{ id: ownerId }] = await q(
+          "INSERT INTO users(phone,name) VALUES ($1,'آرزو احمدی') RETURNING id",
+          ['0912444444' + index],
+        )
         const [{ id }] = await q(
           `INSERT INTO salons(owner_id,name,slug,plan,expires_at)
         VALUES ($1,'Ending',$2,'pro',now()+interval '1 day') RETURNING id`,

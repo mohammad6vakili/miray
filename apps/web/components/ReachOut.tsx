@@ -3,7 +3,7 @@
 import { Input, Textarea } from '@/components/Inputs'
 import { PhotoThumb } from '@/components/PhotoThumb'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowUpLeft, Check, Clock3, Sunrise, Sun, Sunset } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpLeft, Check, Clock3, Sunrise, Sun, Sunset } from 'lucide-react'
 import Link from 'next/link'
 import { api, dismissToast, englishDigits, persianDigits } from '@/lib/api'
 import { teamContact } from '@/lib/navigation'
@@ -177,7 +177,7 @@ export function ReachOut({ consultation = false }: { consultation?: boolean }) {
               </div>
             )}
             <Link className={s.button} href="/">
-              بازگشت به خانه <ArrowLeft size={18} aria-hidden />
+              <ArrowRight size={18} aria-hidden /> بازگشت به خانه
             </Link>
           </section>
         ) : (

@@ -17,7 +17,7 @@ import { Access, domainEligible, paymentOrigin, salonColumns } from './access.js
 import { Database } from './database.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
-import { domain, field, parseSalonSlug, phone, unique, type Fields } from './validation.js'
+import { domain, field, fullName, parseSalonSlug, phone, unique, type Fields } from './validation.js'
 
 function alreadyOwned() {
   return new ConflictException({
@@ -59,24 +59,31 @@ export class SalonsController {
     const user = await this.creationUser(req)
     const { slug, reserved } = parseSalonSlug(data.slug)
     if (reserved) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
-    const [salon] = await unique(
-      this.db.scoped({ ownerId: user.id })<Salon>(
-        `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
-        [
-          user.id,
-          field(data.name, 'نام سالن', 100, 2),
-          slug,
-          field(data.city, 'شهر', 80, 0),
-          field(data.address, 'نشانی', 500, 0),
-          phone(data.phone, false),
-        ],
-      ),
-      'این آدرس قبلاً انتخاب شده است. آدرس دیگری وارد کنید.',
+    const ownerName = fullName(data.ownerName)
+    return this.db.transaction(
+      async (q) => {
+        const [salon] = await unique(
+          q<Salon>(
+            `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6)
+            ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
+            [
+              user.id,
+              field(data.name, 'نام سالن', 100, 2),
+              slug,
+              field(data.city, 'شهر', 80, 0),
+              field(data.address, 'نشانی', 500, 0),
+              phone(data.phone, false),
+            ],
+          ),
+          'این آدرس قبلاً انتخاب شده است. آدرس دیگری وارد کنید.',
+        )
+        // Only the winning insert can update the authenticated owner's account.
+        if (!salon) throw alreadyOwned()
+        await q('UPDATE users SET name=$1 WHERE id=$2 AND name IS DISTINCT FROM $1', [ownerName, user.id])
+        return salon
+      },
+      { ownerId: user.id },
     )
-    // Concurrent requests may pass the initial eligibility check together.
-    if (!salon) throw alreadyOwned()
-    return salon
   }
 
   @Patch(':id')

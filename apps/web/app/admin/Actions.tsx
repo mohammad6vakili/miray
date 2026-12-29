@@ -40,11 +40,12 @@ type Props = {
   data: AdminData
   detail: Detail
   open: (detail: Detail) => void
+  back?: () => void
   onClose: () => void
   update: (path: string, changes: object, message: string) => Promise<void>
 }
 
-export function Actions({ busy, data, detail: { type, id }, open, onClose, update }: Props) {
+export function Actions({ busy, data, detail: { type, id }, open, back, onClose, update }: Props) {
   const salon = data.salons.find((s) => s.id === id)
   const [plan, setPlan] = useState<Plan>(salon?.plan ?? 'base')
   const [months, setMonths] = useState(1)
@@ -108,24 +109,30 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
         >
           {label}
         </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          onClick={() => {
-            setStep(null)
-            setError('')
-          }}
-          disabled={busy}
-        >
-          بازگشت
-        </button>
       </div>
     )
   }
 
   function show(title: string, contents: ReactNode) {
     return (
-      <Dialog title={title} onClose={onClose} busy={busy}>
+      <Dialog
+        title={title}
+        onClose={onClose}
+        busy={busy}
+        back={
+          step
+            ? {
+                label: 'بازگشت به بررسی دامنه',
+                onClick: () => {
+                  setStep(null)
+                  setError('')
+                },
+              }
+            : back
+              ? { label: 'بازگشت به جزئیات قبلی', onClick: back }
+              : undefined
+        }
+      >
         {contents}
       </Dialog>
     )
@@ -192,7 +199,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       <>
         <Details
           rows={[
-            ['مالک', salon.owner.name || 'بدون نام'],
+            ['مالک', salon.owner.name],
             ['موبایل مالک', mobile(salon.owner.phone)],
             ['تلفن سالن', salon.phone && mobile(salon.phone)],
             ['نشانی', [salon.city, salon.address].filter(Boolean).join('، ')],
@@ -225,7 +232,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
               <Link
                 key="wallet"
                 className={styles.link}
-                href={{ pathname: '/admin', query: { tab: 'wallet', salon: id } }}
+                href={{ pathname: '/admin', query: { tab: 'wallet', salon: id, from: 'salons' } }}
               >
                 مشاهده گردش حساب <ChevronLeft size={15} />
               </Link>,
@@ -516,7 +523,7 @@ export function Actions({ busy, data, detail: { type, id }, open, onClose, updat
       })
     }
     return show(
-      'بررسی دامنه',
+      step === 'guide' ? 'راهنمای اتصال دامنه' : step === 'reject' ? 'رد درخواست دامنه' : 'بررسی دامنه',
       <>
         <Details
           rows={[

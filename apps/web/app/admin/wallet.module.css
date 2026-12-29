@@ -3,7 +3,6 @@
   text-align: center;
   color: var(--text-muted);
 }
-.scope,
 .amount,
 .iban {
   display: flex;
@@ -13,8 +12,14 @@
   gap: 8px;
 }
 .scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 16px;
   overflow-wrap: anywhere;
+}
+.scope > span {
+  min-width: 0;
 }
 .scope small {
   display: block;

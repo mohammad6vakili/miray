@@ -427,7 +427,7 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
-.menu button {
+.menu :where(button) {
   background: none;
   border: 0;
   padding: 0;
@@ -444,10 +444,12 @@
 .menuHead {
   border-bottom: 1px solid var(--line);
 }
-.menuHead h2 {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+.menuTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.menuTitle h2 {
   font-size: 17px;
 }
 .menuHead .logo span {
@@ -461,15 +463,6 @@
   border: 1px solid var(--line);
   border-radius: 50%;
   color: var(--ink);
-}
-.menuHead .back {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--primary);
 }
 .menuScroll {
   overflow: auto;

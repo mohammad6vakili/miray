@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ExcelJS from 'exceljs'
 import sharp from 'sharp'
-import { adminPhone, boot, client, ownerFactory, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, client, invalidFullNames, ownerFactory, ownerPhone } from './fixture.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -56,8 +56,8 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
   const admin = client(base)
   await admin.login(adminPhone)
   async function create(slug, plan, account) {
-    const { owner, phone } = account ?? (await newOwner())
-    const salon = await owner.send('/salons', 'POST', { name: 'سالن ' + slug, slug })
+    const { owner, phone, ownerName } = account ?? (await newOwner())
+    const salon = await owner.send('/salons', 'POST', { name: 'سالن ' + slug, slug, ownerName })
     const path = '/salons/' + salon.id
     const staff = path + '/staff'
     const branches = path + '/branches'
@@ -122,7 +122,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
         { phone: adminPhone },
         { phone: a.phone },
         { phone: '123' },
-        { name: ' ' },
+        ...invalidFullNames.map((name) => ({ name })),
         { kind: 'owner' },
         { role: 'admin' },
         { invited: true },
@@ -150,18 +150,19 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       assert.equal(member.active, true)
       const sibling = await b.add(phone)
       await owner.send(a.staff, 'POST', { ...profile, phone: '+۹۸۹۱۲۱۱۱۰۰۰۰' }, 409)
-      await a.edit(sibling, { name: 'Blocked' }, 404)
+      await a.edit(sibling, { name: 'نیلوفر نوری' }, 404)
+      for (const name of invalidFullNames) await a.edit(member, { name }, 400)
       await a.edit(member, { branchIds: [extra, b.main] }, 404)
       await a.edit(member, { phone: a.phone }, 400)
       await a.edit(member, { phone: adminPhone }, 400)
-      await owner.send(a.staff + '/' + member.id, 'PATCH', { name: 'Blocked' }, 400)
+      await owner.send(a.staff + '/' + member.id, 'PATCH', { name: 'نیلوفر نوری' }, 400)
       const changed = await a.edit(member, {
         name: 'سارا نوری',
         avatar: null,
         specialty: 'رنگ مو',
         branchIds: [extra],
       })
-      await a.edit(member, { name: 'Stale' }, 409)
+      await a.edit(member, { name: 'نیلوفر نوری' }, 409)
       assert.equal(changed.avatar, null)
       assert.deepEqual(changed.branchIds, [extra])
       assert.equal(changed.specialty, 'رنگ مو')
@@ -171,7 +172,11 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       assert.equal(corrected.phone, '09121110003')
       assert.equal(corrected.id, changed.id)
       await a.edit(changed, { phone }, 409)
+      const registered = async () =>
+        (await admin.send('/admin')).users.find((user) => user.phone === corrected.phone)
+      assert.equal(await registered(), undefined)
       const invited = await a.edit(corrected, { invited: true })
+      assert.equal((await registered()).name, changed.name)
       await a.edit(invited, { phone }, 409)
       const revoked = await a.edit(invited, { invited: false })
       await a.add('09121110002')
@@ -197,10 +202,14 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await tenant.send('/auth/request', 'POST', { phone })
       await tenant.send('/auth/verify', 'POST', { phone, code: '1234' }, 403)
       const oldSession = client(base)
-      assert.deepEqual((await oldSession.login(phone)).salons, [])
+      const existing = await oldSession.login(phone, 'هانیه صادقی')
+      assert.deepEqual(existing.salons, [])
+      assert.notEqual(existing.user.name, first.name)
       const pending = await a.edit(first, { invited: true })
       assert.ok(pending.invited && !pending.joined)
       const session = await tenant.login(phone)
+      assert.equal(session.user.id, existing.user.id)
+      assert.equal(session.user.name, existing.user.name)
       assert.equal(session.salons.length, 1)
       assert.equal(session.salons[0].staff.id, first.id)
       assert.equal(session.salons[0].staff.role, 'member')
@@ -282,7 +291,12 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       [a.salon.id],
     )
     assert.deepEqual(mixed.salons.flatMap((s) => s.staff?.id ?? []).sort(), [north.id, south.id].sort())
-    await owner.send('/salons', 'POST', { name: 'سالن دوم', slug: 'another' }, 409)
+    await owner.send(
+      '/salons',
+      'POST',
+      { name: 'سالن دوم', slug: 'another', ownerName: account.ownerName },
+      409,
+    )
     await owner.send(a.path + '/settings')
     await owner.send(b.path + '/settings', 'GET', undefined, 404)
     await owner.send(c.staff + '/export', 'GET', undefined, 403)
@@ -301,7 +315,12 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     await tenant.send(a.branches, 'POST', { name: 'ممنوع' }, 404)
     await tenant.send(a.staff, 'GET', undefined, 404)
     await tenant.send(c.staff, 'GET', undefined, 404)
-    await tenant.send('/salons', 'POST', { name: 'سالن دوم', slug: 'another' }, 403)
+    await tenant.send(
+      '/salons',
+      'POST',
+      { name: 'سالن دوم', slug: 'another', ownerName: account.ownerName },
+      403,
+    )
 
     await b.edit(north, { invited: false })
     await tenant.send('/me', 'GET', undefined, 403)
@@ -327,7 +346,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const peer = await a.add('09121110011', { kind: 'employee', role: 'manager' })
       const lead = client(base)
       const desk = client(base)
-      await lead.login(manager.phone)
+      assert.equal((await lead.login(manager.phone)).user.name, manager.name)
       await desk.login(reception.phone)
       const roster = await lead.send(a.staff)
       assert.deepEqual(
@@ -342,7 +361,12 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
         who.send(a.staff + '/' + member.id, 'PATCH', { version: member.version, ...payload }, expected)
       await lead.send(a.staff, 'POST', entry('09121110012', [a.main]), 403)
       await lead.send(a.staff + '/export', 'GET', undefined, 403)
-      for (const changes of [{ role: 'manager' }, { invited: true }, { enabled: false }, { name: 'تغییر' }]) {
+      for (const changes of [
+        { role: 'manager' },
+        { invited: true },
+        { enabled: false },
+        { name: 'تغییر نام' },
+      ]) {
         await patch(lead, local, changes, 403)
       }
       await patch(lead, mixed, { hours }, 403)
@@ -416,15 +440,15 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const a = await create('staff-report', 'pro')
       const { owner } = a
       const b = await create('staff-other', 'base')
-      await b.add('09121110200', { name: 'محرمانه' })
+      await b.add('09121110200', { name: 'کاربر محرمانه' })
       for (const sheet of await workbook(owner, a.staff)) {
         assert.equal(sheet.getCell('A5').value, 'هنوز موردی ثبت نشده است.')
       }
       const north = await a.addBranch('شمال')
       const profile = await a.add('09121110201', {
         branchIds: [a.main, north],
-        name: '=1+2',
-        specialty: 'رنگ مو',
+        name: 'مریم رستمی',
+        specialty: '=1+2',
       })
       const opening = week(shift('10:00', '15:00'))
       await owner.send(a.branches + '/' + a.main, 'PATCH', { hours: opening })
@@ -453,6 +477,8 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       assert.equal(people.autoFilter, 'A4:J5')
       assert.equal(people.getCell('A5').type, ExcelJS.ValueType.Number)
       assert.equal(people.getCell('B5').value, profile.name)
+      assert.equal(people.getCell('E5').type, ExcelJS.ValueType.String)
+      assert.equal(people.getCell('E5').value, '=1+2')
       for (const [key, value] of [
         ['C5', profile.phone],
         ['J5', profile.id],
@@ -491,7 +517,7 @@ test('staff row policies isolate salons and an expired term immediately cuts off
   })
   await db.onModuleInit()
   const [owner, employee, other] = await db.query(
-    "INSERT INTO users(phone) VALUES ($1), ('09121110300'), ('09121110301') RETURNING id,phone",
+    "INSERT INTO users(phone,name) VALUES ($1,'نگار رضایی'), ('09121110300','آزاده عظیمی'), ('09121110301','پریسا ملکی') RETURNING id,phone",
     [ownerPhone],
   )
   const [a, b] = await db.scoped({ admin: true })(
@@ -503,7 +529,7 @@ test('staff row policies isolate salons and an expired term immediately cuts off
   const q = db.scoped({ ownerId: owner.id, salonId: a.id })
   const [member] = await q(
     `INSERT INTO staff(salon_id,owner_id,name,phone,kind,role,user_id,invited_at)
-     VALUES ($1,$2,'Worker',$3,'employee','member',$4,now()) RETURNING id`,
+     VALUES ($1,$2,'آزاده عظیمی',$3,'employee','member',$4,now()) RETURNING id`,
     [a.id, owner.id, employee.phone, employee.id],
   )
   await q('INSERT INTO staff_branches(salon_id,staff_id,branch_id) SELECT salon_id,$1,id FROM branches', [

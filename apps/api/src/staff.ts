@@ -29,7 +29,7 @@ import { staffReport } from './reports/staff.js'
 import { assignedBranches, activeStaff, invitations, providerLimit } from './staff-access.js'
 import { loadBranches } from './salon-state.js'
 import { thumbnail } from './thumbnail.js'
-import { field, flag, id, phone, unique, type Fields } from './validation.js'
+import { field, flag, fullName, id, phone, unique, type Fields } from './validation.js'
 
 type Context = {
   q: Query
@@ -85,7 +85,7 @@ function branches(value: unknown, roster: StaffRoster, current?: StaffMember): s
 }
 
 async function profile(data: Fields, roster: StaffRoster, current?: StaffMember) {
-  const name = field('name' in data ? data.name : current?.name, 'نام و نام خانوادگی', 100, 2)
+  const name = fullName('name' in data ? data.name : current?.name)
   const role = 'role' in data ? data.role : current?.role
   const kind = 'kind' in data ? data.kind : current?.kind
   if (typeof role !== 'string' || !Object.hasOwn(staffRoleLabels, role)) throw invalid()
@@ -172,7 +172,11 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
     }
     if (invited === member.invited) return
     if (invited) {
-      await q('INSERT INTO users(phone) VALUES ($1) ON CONFLICT(phone) DO NOTHING', [member.phone])
+      // A salon supplies a name for a new invitee, never a rename of an existing account.
+      await q('INSERT INTO users(phone,name) VALUES ($1,$2) ON CONFLICT(phone) DO NOTHING', [
+        member.phone,
+        fullName(member.name),
+      ])
       await q(
         `UPDATE staff SET user_id=(SELECT id FROM users WHERE phone=$3), invited_at=statement_timestamp(),
                           joined_at=NULL, version=version+1 WHERE salon_id=$1 AND id=$2`,

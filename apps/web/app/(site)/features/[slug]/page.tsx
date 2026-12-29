@@ -1,7 +1,8 @@
 import { features } from '@/lib/content'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronLeft, Check, ArrowLeft } from 'lucide-react'
+import { BackLink } from '@/components/BackLink'
+import { Check, ArrowLeft } from 'lucide-react'
 
 type Props = { params: Promise<{ slug: string }> }
 export async function generateMetadata({ params }: Props) {
@@ -17,9 +18,10 @@ export default async function Page({ params }: Props) {
   const next = features[(features.indexOf(f) + 1) % features.length]
   return (
     <article className="wide featureDetail">
-      <Link className="breadcrumb" href="/features">
-        امکانات میرای <ChevronLeft size={16} /> {f.title}
-      </Link>
+      <div className="breadcrumb">
+        <BackLink href="/features" label="بازگشت به امکانات میرای" />
+        {f.title}
+      </div>
       <div className="detailBody">
         <div>
           <h1>{f.heading}</h1>

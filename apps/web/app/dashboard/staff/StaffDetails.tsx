@@ -1,3 +1,4 @@
+import type { BackAction } from '@/components/BackLink'
 import { useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -51,6 +52,7 @@ type Props = {
   editable: boolean
   today: string
   action: StaffAction
+  back: BackAction
   show: (action: StaffAction) => void
   close: () => void
   save: (body: Partial<StaffMember>) => Promise<void>
@@ -62,7 +64,7 @@ export function accessLabel(member: StaffMember) {
   return member.joined ? 'وارد شده' : 'دعوت شده'
 }
 
-function InviteText({ salon, member, close }: Pick<Props, 'salon' | 'member' | 'close'>) {
+function InviteText({ salon, member, close, back }: Pick<Props, 'salon' | 'member' | 'close' | 'back'>) {
   const box = useRef<HTMLParagraphElement>(null)
   const [copied, setCopied] = useState<'done' | 'manual'>()
   const local = /^(.*\.)?localhost$|^127\.0\.0\.1$/.test(location.hostname)
@@ -89,7 +91,7 @@ function InviteText({ salon, member, close }: Pick<Props, 'salon' | 'member' | '
   }
 
   return (
-    <Dialog title="ارسال دعوت‌نامه" close={close}>
+    <Dialog title="ارسال دعوت‌نامه" close={close} back={back}>
       <div className={s.stack}>
         <p>
           دسترسی برای <bdi dir="ltr">{persianDigits(member.phone)}</bdi> فعال است. این متن را برای همکارتان
@@ -137,6 +139,7 @@ export function StaffDetails({
   editable,
   today,
   action,
+  back,
   show,
   close,
   save,
@@ -149,11 +152,10 @@ export function StaffDetails({
     roster.providerLimit != null &&
     roster.members.filter((person) => person.enabled && person.kind === 'provider').length >=
       roster.providerLimit
-  const back = () => show('details')
-  if (action === 'share') return <InviteText salon={salon} member={member} close={close} />
+  if (action === 'share') return <InviteText back={back} salon={salon} member={member} close={close} />
   if (action === 'week')
     return (
-      <Dialog title={'برنامهٔ ' + member.name} close={back}>
+      <Dialog title={'برنامهٔ ' + member.name} close={close} back={back}>
         <Schedule member={member} branches={assigned} today={today} />
       </Dialog>
     )
@@ -208,7 +210,7 @@ export function StaffDetails({
         icon={confirm.icon}
         busy={busy}
         confirmLabel={confirm.label}
-        onCancel={back}
+        onCancel={back.onClick}
         onConfirm={() => save(confirm.body)}
         danger={action === 'revoke' || action === 'disable'}
       />

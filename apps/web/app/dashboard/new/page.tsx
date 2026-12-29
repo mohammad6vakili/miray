@@ -2,10 +2,10 @@
 
 import { AppVersion } from '@/components/AppVersion'
 import { AddressInput, Input } from '@/components/Inputs'
-import Link from 'next/link'
+import { BackLink } from '@/components/BackLink'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleCheck, LoaderCircle, Store } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   api,
@@ -13,6 +13,9 @@ import {
   dismissToast,
   englishDigits,
   formatNumber,
+  fullNameError,
+  normalizeFullName,
+  persianDigits,
   periods,
   plans,
   salonSlugPattern,
@@ -38,7 +41,9 @@ function normalizeSlug(value: string) {
 }
 
 export default function CreateSalon() {
-  const { salon, saveSalon, refresh } = useDashboard()
+  const { salon, user, saveSalon, saveName, refresh } = useDashboard()
+  const [ownerDraft, setOwnerDraft] = useState<string>()
+  const ownerName = ownerDraft ?? user.name ?? ''
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [check, setCheck] = useState<{ slug: string; status: AddressStatus }>()
@@ -46,6 +51,7 @@ export default function CreateSalon() {
   const [reviewing, setReviewing] = useState(false)
   const [saving, setSaving] = useState(false)
   const fields = useValidation({
+    ownerName: fullNameError,
     name: (value) => validation.required(value, 'نام سالن', 2),
     slug: (value) =>
       !value
@@ -54,6 +60,7 @@ export default function CreateSalon() {
           ? ''
           : messages.invalid,
   })
+  const ownerInput = fields.input('ownerName')
   const slugInput = fields.input('slug')
   const status = check?.slug === slug ? check.status : undefined
   const invalid =
@@ -102,9 +109,12 @@ export default function CreateSalon() {
     if (saving || status !== 'available') return
     setSaving(true)
     try {
-      const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug })
+      const owner = normalizeFullName(ownerName)
+      const result = await api<Salon>('/salons', 'POST', { name: name.trim(), slug, ownerName: owner })
+      saveName(owner)
       saveSalon(result)
     } catch (err) {
+      if (err instanceof ApiError && err.status === 400) setReviewing(false)
       // The address may have been claimed after the successful check.
       if (err instanceof ApiError && err.status === 409) {
         setReviewing(false)
@@ -124,7 +134,10 @@ export default function CreateSalon() {
         <img src="/photos/salon.webp" width={2060} height={763} alt="" />
       </div>
       <div className={s.onboardFields}>
-        <h1>سالن خود را بسازید</h1>
+        <div className={s.row}>
+          {salon && <BackLink href="/dashboard" label="بازگشت به سالن فعلی" />}
+          <h1>سالن خود را بسازید</h1>
+        </div>
         <p>
           با هر شمارهٔ موبایل یک سالن می‌سازید. شعبه‌ها را بعداً در همین سالن اضافه کنید.
           {plan &&
@@ -135,6 +148,25 @@ export default function CreateSalon() {
               ' ماه را بررسی می‌کنید.'}
         </p>
         <form noValidate className={s.stack} onSubmit={submit}>
+          <div className={s.field}>
+            <label htmlFor="owner-name">نام و نام خانوادگی مالک سالن</label>
+            <Input
+              {...ownerInput}
+              id="owner-name"
+              aria-describedby={ownerInput['aria-describedby'] ?? 'owner-phone'}
+              required
+              maxLength={100}
+              autoComplete="name"
+              placeholder="مثلاً نازنین کریمی"
+              value={ownerName}
+              disabled={saving}
+              onChange={(event) => setOwnerDraft(event.target.value)}
+            />
+            {fields.message('ownerName')}
+            <span className={s.subtle} id="owner-phone">
+              این نام در حساب شما با شمارهٔ <bdi dir="ltr">{persianDigits(user.phone)}</bdi> ذخیره می‌شود.
+            </span>
+          </div>
           <label className={s.field}>
             نام سالن
             <Input
@@ -210,7 +242,10 @@ export default function CreateSalon() {
             title="ساخت سالن"
             icon={Store}
             description={
-              <>سالن «{name.trim()}» با آدرس زیر ساخته می‌شود. بعد از ثبت، امکان تغییر این آدرس را ندارید.</>
+              <>
+                سالن «{name.trim()}» به نام {normalizeFullName(ownerName)} ثبت می‌شود. آدرس زیر بعداً قابل
+                تغییر نیست.
+              </>
             }
             preview={<bdi dir="ltr">{slug}.getmiray.ir</bdi>}
             confirmLabel="ساخت سالن"
@@ -218,11 +253,6 @@ export default function CreateSalon() {
             onConfirm={createSalon}
             busy={saving}
           />
-        )}
-        {salon && (
-          <Link className={s.textAction} href="/dashboard">
-            <ChevronRight size={17} /> بازگشت به سالن فعلی
-          </Link>
         )}
         <AppVersion className={s.formVersion} />
       </div>

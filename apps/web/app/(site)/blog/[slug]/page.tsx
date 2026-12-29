@@ -1,6 +1,5 @@
-import Link from 'next/link'
+import { BackLink } from '@/components/BackLink'
 import { notFound, permanentRedirect } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
 import { articles } from '@/lib/articles'
 type Props = { params: Promise<{ slug: string }> }
 export async function generateMetadata({ params }: Props) {
@@ -14,9 +13,10 @@ export default async function Post({ params }: Props) {
   if (!post) notFound()
   return (
     <article className="article">
-      <Link href="/blog">
-        وبلاگ میرای <ChevronLeft size={16} /> {post.topic}
-      </Link>
+      <div className="breadcrumb">
+        <BackLink href="/blog" label="بازگشت به وبلاگ میرای" />
+        {post.topic}
+      </div>
       <h1>{post.title}</h1>
       <p>{post.intro}</p>
       <div className="story">

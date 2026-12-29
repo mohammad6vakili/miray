@@ -249,7 +249,7 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
             status: role,
             terms: [u.name, u.phone, salonName].join(' '),
             action: action(u.id),
-            cells: [u.name || 'بدون نام', mobile(u.phone), role, salonName || '—'],
+            cells: [u.name, mobile(u.phone), role, salonName || '—'],
           }
         }),
       }

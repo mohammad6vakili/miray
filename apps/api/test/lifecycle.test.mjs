@@ -2,7 +2,67 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
-import { adminPhone, boot, callback, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, invalidFullNames, ownerPhone } from './fixture.mjs'
+
+test('registration waits for a valid full name without consuming the OTP or leaving a blank account', async (t) => {
+  const base = await boot(t)
+  const admin = client(base)
+  await admin.login(adminPhone)
+  const owner = client(base)
+  const phone = ownerPhone
+  const otp = { phone, code: '۱۲۳۴' }
+  const accounts = async (mobile = phone) =>
+    (await admin.send('/admin')).users.filter((user) => user.phone === mobile)
+  const register = (name, status) => owner.send('/auth/verify', 'POST', { ...otp, name }, status)
+  await owner.send('/auth/request', 'POST', { phone })
+  await owner.send('/auth/verify', 'POST', { phone, code: '4321', name: 'نگار رضایی' }, 400)
+  assert.deepEqual(await register(), { needsName: true })
+  await owner.send('/me', 'GET', undefined, 401)
+  assert.deepEqual(await accounts(), [])
+  for (const [index, name] of invalidFullNames.entries()) {
+    const rejected = client(base)
+    const incomplete = { phone: '0912123' + String(index).padStart(4, '0'), code: '1234' }
+    await rejected.send('/auth/request', 'POST', { phone: incomplete.phone })
+    await rejected.send('/auth/verify', 'POST', { ...incomplete, name }, 400)
+    await rejected.send('/me', 'GET', undefined, 401)
+    assert.deepEqual(await accounts(incomplete.phone), [])
+    assert.deepEqual(await rejected.send('/auth/verify', 'POST', incomplete), { needsName: true })
+  }
+
+  // An independent tab may still be on the registration step when the first tab finishes.
+  const second = client(base)
+  await second.send('/auth/request', 'POST', { phone })
+  assert.deepEqual(await second.send('/auth/verify', 'POST', otp), { needsName: true })
+  const { user } = await register('  سارا   نیک‌پی  ')
+  assert.equal(user.name, 'سارا نیک‌پی')
+  await register('شبنم شریفی', 400)
+  const other = await second.send('/auth/verify', 'POST', { ...otp, name: 'شبنم شریفی' })
+  assert.equal(other.user.id, user.id)
+  assert.equal(other.user.name, user.name)
+  assert.equal((await accounts()).length, 1)
+  for (const name of [undefined, 'ناقص']) {
+    const returning = client(base)
+    await returning.send('/auth/request', 'POST', { phone })
+    const loggedIn = await returning.send('/auth/verify', 'POST', { ...otp, name })
+    assert.equal(loggedIn.user.name, user.name)
+  }
+
+  const salon = { slug: 'aftab', name: 'آفتاب' }
+  await owner.send('/salons', 'POST', salon, 400)
+  for (const name of invalidFullNames) {
+    await owner.send('/me', 'PATCH', { name }, 400)
+    await owner.send('/salons', 'POST', { ...salon, ownerName: name }, 400)
+  }
+  const before = await owner.send('/me')
+  assert.equal(before.user.name, user.name)
+  assert.deepEqual(before.salons, [])
+  const updated = await owner.send('/me', 'PATCH', { name: 'Mary-Jane O’Connor' })
+  assert.equal(updated.user.name, 'Mary-Jane O’Connor')
+  const created = await owner.send('/salons', 'POST', { ...salon, ownerName: '  مهسا   سادات حسینی ' })
+  assert.equal(created.name, salon.name)
+  assert.equal((await second.send('/me')).user.name, 'مهسا سادات حسینی')
+  assert.equal((await accounts())[0].name, 'مهسا سادات حسینی')
+})
 
 test('profile photos are private to the account, normalized and removable', async (t) => {
   const base = await boot(t)
@@ -57,13 +117,13 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal((await a.send('/me')).user.name, 'مالک سالن')
   assert.deepEqual(await a.send(availability + 'rose'), { status: 'available' })
   assert.deepEqual(await a.send(availability + 'ADMIN'), { status: 'reserved' })
-  await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'Admin' }, 409)
+  await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'Admin' }, 409)
   for (const invalid of ['ab', 'rose-', '-rose', 'ro_se', 'a'.repeat(41)]) {
     await a.send(availability + invalid, 'GET', undefined, 400)
   }
-  const salon = await a.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose' })
+  const salon = await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'rose' })
   const path = '/salons/' + salon.id
-  const another = { name: 'سالن دوم', slug: 'rose-two' }
+  const another = { ownerName: 'ملیکا نوری', name: 'سالن دوم', slug: 'rose-two' }
   const blocked = await a.send(availability + another.slug, 'GET', undefined, 409)
   assert.equal(blocked.code, 'SALON_ALREADY_OWNED')
   assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
@@ -74,9 +134,13 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await a.send('/admin', 'GET', undefined, 403)
   await b.login('09120000002')
   assert.deepEqual(await b.send(availability + 'ROSE'), { status: 'taken' })
-  await b.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'rose' }, 409)
+  await b.send('/salons', 'POST', { ownerName: 'درسا حسینی', name: 'سالن دیگر', slug: 'rose' }, 409)
   assert.deepEqual(await b.send(availability + 'rose-3'), { status: 'available' })
-  const other = await b.send('/salons', 'POST', { name: 'سالن دیگر', slug: 'Rose-۳' })
+  const other = await b.send('/salons', 'POST', {
+    ownerName: 'درسا حسینی',
+    name: 'سالن دیگر',
+    slug: 'Rose-۳',
+  })
   assert.equal(other.slug, 'rose-3')
   await c.login('09120000003')
   assert.deepEqual(await c.send(availability + 'Rose-۳'), { status: 'taken' })
@@ -91,7 +155,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
     restricted.salons.map((s) => s.id),
     [salon.id],
   )
-  await tenant.send('/salons', 'POST', { name: 'سالن جدید', slug: 'extra' }, 403)
+  await tenant.send('/salons', 'POST', { ownerName: 'مهسا هاشمی', name: 'سالن جدید', slug: 'extra' }, 403)
   await tenant.send(availability + 'extra', 'GET', undefined, 403)
   await tenant.send('/me', 'GET', undefined, 401, 'localhost')
   await tenant.send('/admin', 'GET', undefined, 403)
@@ -213,7 +277,12 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal(session.user.isAdmin, true)
   assert.deepEqual(session.salons, [])
   await admin.send(availability + 'admin-salon', 'GET', undefined, 403)
-  await admin.send('/salons', 'POST', { name: 'سالن مدیر', slug: 'admin-salon', ownerId: first.user.id }, 403)
+  await admin.send(
+    '/salons',
+    'POST',
+    { ownerName: 'مدیر میرای', name: 'سالن مدیر', slug: 'admin-salon', ownerId: first.user.id },
+    403,
+  )
   await admin.send(path, 'PATCH', { name: 'تغییر از پنل مالک' }, 403)
   await admin.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 }, 403)
   await admin.send(verify, 'POST', returned, 403)

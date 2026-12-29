@@ -9,6 +9,18 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 export const adminPhone = '09120000000'
 export const ownerPhone = '09120000001'
+export const invalidFullNames = [
+  '',
+  '   ',
+  'سارا',
+  'سارا‌نوری',
+  'سارا -',
+  'نسترن ‌',
+  'سارا 👩',
+  'سارا ۱۲',
+  'نام! خانوادگی',
+  'الف ' + 'ب'.repeat(97),
+]
 
 // Each salon within a disposable database has its own mobile account.
 export function ownerFactory(base) {
@@ -16,8 +28,8 @@ export function ownerFactory(base) {
   return async () => {
     const owner = client(base)
     const phone = '09129' + String(++sequence).padStart(6, '0')
-    await owner.login(phone)
-    return { owner, phone }
+    const { user } = await owner.login(phone)
+    return { owner, phone, ownerName: user.name }
   }
 }
 
@@ -108,10 +120,13 @@ export function client(base, host = 'localhost') {
     )
     return result
   }
-  async function login(phone) {
+  async function login(phone, name = 'نگار رضایی') {
     await send('/auth/request', 'POST', { phone })
-    await send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
-    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
+    const otp = { phone, code: '۱۲۳۴' }
+    const result = await send('/auth/verify', 'POST', otp)
+    if (!result.needsName) return result
+    assert.deepEqual(result, { needsName: true })
+    return send('/auth/verify', 'POST', { ...otp, name })
   }
   return { send, login, request, raw }
 }

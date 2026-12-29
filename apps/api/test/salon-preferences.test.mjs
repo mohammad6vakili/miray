@@ -54,8 +54,8 @@ test('salon preferences, branch calendars and gallery on a disposable database',
   await admin.login(adminPhone)
 
   async function create(slug) {
-    const { owner, phone } = await newOwner()
-    const salon = await owner.send('/salons', 'POST', { slug, name: 'سالن آفتاب' })
+    const { owner, phone, ownerName } = await newOwner()
+    const salon = await owner.send('/salons', 'POST', { slug, ownerName, name: 'سالن آفتاب' })
     const path = '/salons/' + salon.id
     const settings = path + '/settings'
     const photos = settings + '/photos'

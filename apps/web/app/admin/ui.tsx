@@ -2,6 +2,7 @@ import { Input } from '@/components/Inputs'
 import { useId, useRef, type ReactNode } from 'react'
 import { Check, CircleAlert, Inbox, Search, X } from 'lucide-react'
 import { englishDigits, formatNumber } from '@/lib/api'
+import { BackButton, type BackAction } from '@/components/BackLink'
 import { Modal } from '@/components/Modal'
 import { Select } from '@/components/Controls'
 import styles from './admin.module.css'
@@ -54,11 +55,13 @@ export function Badge({
 
 export function Dialog({
   title,
+  back,
   children,
   onClose,
   busy,
 }: {
   title: string
+  back?: BackAction
   children: ReactNode
   onClose: () => void
   busy: boolean
@@ -68,6 +71,7 @@ export function Dialog({
     <Modal className={styles.dialog} titleId={titleId} busy={busy} onClose={onClose}>
       <div>
         <div className={styles.dialogTitle}>
+          {back && <BackButton {...back} disabled={busy || back.disabled} />}
           <h2 id={titleId}>{title}</h2>
           <button
             className={styles.iconButton}

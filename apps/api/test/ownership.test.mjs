@@ -15,8 +15,8 @@ test('two sessions of one mobile account can register only one salon and one pri
 
   const phone = '02112345678'
   const choices = [
-    { slug: 'yas', name: 'سالن یاس', phone },
-    { slug: 'laleh', name: 'سالن لاله', phone },
+    { slug: 'yas', name: 'سالن یاس', ownerName: 'آوا مدنی', phone },
+    { slug: 'laleh', name: 'سالن لاله', ownerName: 'نازنین پارسا', phone },
   ]
   const results = await Promise.all([
     first.request('/salons', 'POST', choices[0]),
@@ -30,7 +30,8 @@ test('two sessions of one mobile account can register only one salon and one pri
   assert.equal(results[loser].result.code, 'SALON_ALREADY_OWNED')
 
   const primary = async (session) => {
-    const { salons } = await session.send('/me')
+    const { salons, user } = await session.send('/me')
+    assert.equal(user.name, choices[winner].ownerName)
     assert.deepEqual(
       salons.map((s) => s.id),
       [salon.id],
@@ -45,12 +46,14 @@ test('two sessions of one mobile account can register only one salon and one pri
 
   // A used slug conflicts separately. The losing slug and shared contact line remain usable.
   const other = client(base)
-  await other.login('09120000002')
+  const original = await other.login('09120000002')
   const conflict = await other.send('/salons', 'POST', choices[winner], 409)
   assert.notEqual(conflict.code, 'SALON_ALREADY_OWNED')
   assert.match(conflict.message, /آدرس/)
+  assert.equal((await other.send('/me')).user.name, original.user.name)
   const another = await other.send('/salons', 'POST', choices[loser])
   assert.equal(another.slug, choices[loser].slug)
+  assert.equal((await other.send('/me')).user.name, choices[loser].ownerName)
   assert.equal(another.phone, salon.phone)
   assert.notEqual(another.id, salon.id)
 })
@@ -68,7 +71,9 @@ test('legacy ownership conflicts stop the migration without losing either salon 
   }
   const {
     rows: [first, second],
-  } = await db.query("INSERT INTO users(phone) VALUES ('09120000001'),('09120000002') RETURNING id")
+  } = await db.query(
+    "INSERT INTO users(phone,name) VALUES ('09120000001','آوا مدنی'),('09120000002','نازنین پارسا') RETURNING id",
+  )
   await db.query("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Yas','yas'),($1,'Laleh','laleh')", [
     first.id,
   ])

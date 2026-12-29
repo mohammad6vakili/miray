@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
-import { salonSlugPattern } from '../../../packages/contracts/index.js'
+import { fullNameError, normalizeFullName, salonSlugPattern } from '../../../packages/contracts/index.js'
 
 export type Fields = Record<string, unknown>
 
@@ -15,6 +15,13 @@ export function field(value: unknown, label: string, max: number, min = 1): stri
     throw new BadRequestException(label + ' را بررسی کنید.')
   }
   return text
+}
+
+export function fullName(value: unknown) {
+  const input = typeof value === 'string' ? value : ''
+  const message = fullNameError(input)
+  if (message) throw new BadRequestException({ message, code: 'INVALID_FULL_NAME' })
+  return normalizeFullName(input)
 }
 
 export function phone(value: unknown, mobile = true) {

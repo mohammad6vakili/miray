@@ -132,7 +132,6 @@ function SalonIcon({ salon }: { salon: Salon }) {
 function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: () => void }) {
   const { salon, user, canSwitch } = useDashboard()
   const { account, error } = useSmsBalance()
-  const displayName = user.name || salon?.staff?.name || persianDigits(user.phone)
   const count = account && !error ? fa(account.total) : error ? '—' : '…'
   const identity = salon && (
     <>
@@ -190,12 +189,12 @@ function Toolbar({ profile, switchSalon }: { profile: () => void; switchSalon: (
           type="button"
           onClick={profile}
           aria-haspopup="dialog"
-          aria-label={'منوی کاربر، ' + displayName}
+          aria-label={'منوی کاربر، ' + user.name}
         >
-          <Avatar user={{ ...user, name: displayName }} size={38} />
+          <Avatar user={user} size={38} />
           <span className={f.identity}>
             <strong>
-              <bdi>{displayName}</bdi>
+              <bdi>{user.name}</bdi>
             </strong>
             <small>
               {user.isAdmin
@@ -228,10 +227,10 @@ function ProfileMenu({
   return (
     <Modal titleId="profile-menu-title" busy={false} className={f.profileMenu} onClose={close}>
       <div className={f.userInfo}>
-        <Avatar user={{ ...user, name: user.name || salon?.staff?.name || '' }} size={46} />
+        <Avatar user={user} size={46} />
         <span className={f.identity}>
           <strong id="profile-menu-title">
-            {user.name || salon?.staff?.name || (more ? 'بخش‌های دیگر' : 'حساب من')}
+            <bdi>{user.name}</bdi>
           </strong>
           <small>
             <bdi dir="ltr">{persianDigits(user.phone)}</bdi>

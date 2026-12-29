@@ -85,7 +85,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     toast(error.message)
     throw error
   }
-  if (method === 'POST' && (path === '/auth/verify' || path === '/auth/logout' || path === '/salons')) {
+  const signedIn = path === '/auth/verify' && !result.needsName
+  if (method === 'POST' && (signedIn || path === '/auth/logout' || path === '/salons')) {
     try {
       localStorage.setItem(sessionEvent, String(Date.now()))
     } catch {

@@ -4,9 +4,8 @@ import { Input } from '@/components/Inputs'
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
-import { LockKeyhole, LogOut, Shield } from 'lucide-react'
-import { api, ownedSalon } from '@/lib/api'
-import { validation } from '@/components/Controls'
+import { LockKeyhole, LogOut } from 'lucide-react'
+import { api, fullNameError, normalizeFullName, ownedSalon } from '@/lib/api'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
 import a from './Account.module.css'
@@ -19,14 +18,14 @@ export default function Account() {
   // Follow profile updates from another tab until the user starts editing.
   const [draft, setDraft] = useState<string>()
   const name = draft ?? user.name ?? ''
-  const fields = useValidation({ name: (value) => validation.required(value, 'نام و نام خانوادگی', 2) })
+  const fields = useValidation({ name: fullNameError })
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<string>()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !fields.validate(event.currentTarget)) return
-    const next = name.trim()
+    const next = normalizeFullName(name)
     setBusy(true)
     try {
       await api('/me', 'PATCH', { name: next })
@@ -44,6 +43,7 @@ export default function Account() {
     <div className={s.narrow}>
       <PageTitle
         title="حساب کاربری"
+        back={user.isAdmin ? { href: '/admin', label: 'بازگشت به مدیریت میرای' } : undefined}
         description={
           user.isAdmin ? 'حساب مدیر میرای' : 'نام و عکس شما در پنل با این اطلاعات نمایش داده می‌شود.'
         }
@@ -58,7 +58,6 @@ export default function Account() {
               placeholder="نام و نام خانوادگی‌تان را بنویسید"
               autoComplete="name"
               required
-              minLength={2}
               maxLength={100}
               disabled={busy}
               value={name}
@@ -101,11 +100,6 @@ export default function Account() {
           <LogOut size={18} />
           خروج از حساب
         </LogoutButton>
-        {user.isAdmin && (
-          <Link className={s.secondary} href="/admin">
-            <Shield size={18} /> مدیریت میرای
-          </Link>
-        )}
       </div>
     </div>
   )

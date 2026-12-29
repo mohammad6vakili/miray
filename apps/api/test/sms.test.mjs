@@ -50,7 +50,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   await db.onModuleInit()
   const q = db.scoped({ admin: true })
   const [{ id: ownerId }, { id: other }] = await q(
-    "INSERT INTO users(phone) VALUES ('09121111111'),('09122222222') RETURNING id",
+    "INSERT INTO users(phone,name) VALUES ('09121111111','هلن رضایی'),('09122222222','بهار جوادی') RETURNING id",
   )
   const [{ id: salonId }, { id: second }] = await q(
     "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'One','one'),($2,'Two','two') RETURNING id",
@@ -273,7 +273,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   )
   await t.test('future renewals superseded by a grant cannot refill a later subscription', async () => {
     const [{ id: thirdOwner }, { id: admin }] = await q(
-      "INSERT INTO users(phone) VALUES ('09123333333'),($1) RETURNING id",
+      "INSERT INTO users(phone,name) VALUES ('09123333333','ندا بابایی'),($1,'مدیر میرای') RETURNING id",
       [adminPhone],
     )
     const [{ id }] = await q(

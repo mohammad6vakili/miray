@@ -126,6 +126,22 @@ export function recommendPlan(providers: number, branches: number, features: rea
 }
 
 export type User = { id: string; phone: string; name: string; isAdmin: boolean; avatar?: string | null }
+// Keep Persian half-spaces within a name and collapse ordinary word separators.
+export function normalizeFullName(value: string) {
+  return value.normalize('NFC').trim().replace(/\s+/gu, ' ')
+}
+
+export function fullNameError(value: string) {
+  const name = normalizeFullName(value)
+  if (!name) return 'نام و نام خانوادگی را وارد کنید.'
+  if (name.length > 100) return 'نام و نام خانوادگی حداکثر ۱۰۰ نویسه است.'
+  if (!/^[\p{L}\p{M}\u200c\u200d.'’‐‑ -]+$/u.test(name)) return 'نام و نام خانوادگی را با حروف وارد کنید.'
+  const parts = name.split(' ')
+  if (parts.length < 2 || parts.some((part) => !/\p{L}/u.test(part)))
+    return 'نام و نام خانوادگی را با فاصله از هم بنویسید.'
+  return ''
+}
+
 export const avatarSize = 192
 export const avatarMaxLength = 30_000 // Keep the encoded image and its JSON envelope below the proxy limit.
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/

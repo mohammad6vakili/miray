@@ -62,15 +62,16 @@
   width: fit-content;
   margin: 0 auto 26px;
 }
+.heading {
+  margin-bottom: 6px;
+}
 .card h1 {
   font-size: clamp(21px, 5vw, 24px);
   font-weight: 780;
   line-height: 1.55;
   text-align: center;
-  margin-bottom: 6px;
 }
 .card p,
-.home,
 .number {
   font-size: 14px;
   color: var(--muted);
@@ -86,10 +87,10 @@
   display: block;
   margin-bottom: 6px;
 }
-.phone {
+.entry {
   position: relative;
 }
-.phone svg {
+.entry svg {
   position: absolute;
   right: 12px;
   width: 18px;
@@ -98,16 +99,18 @@
   color: var(--muted);
   pointer-events: none;
 }
-.phone:focus-within svg {
+.entry:focus-within svg {
   color: var(--primary);
 }
-.phone input {
+.entry input {
   display: block;
   width: 100%;
   padding-right: 40px;
   min-height: var(--control-height);
   font-size: var(--field-font);
   font-weight: 500;
+}
+.entry input[type='tel'] {
   letter-spacing: 1.2px;
   font-variant-numeric: tabular-nums;
 }
@@ -128,7 +131,7 @@
   caret-color: var(--primary);
 }
 .next,
-.home,
+.heading,
 .edit,
 .resend,
 .number {
@@ -187,12 +190,6 @@
 .resend:disabled,
 .edit:disabled {
   color: var(--muted);
-}
-.home {
-  min-height: var(--control-height);
-}
-.home:hover {
-  color: var(--primary);
 }
 .resend:hover:not(:disabled),
 .edit:hover:not(:disabled) {

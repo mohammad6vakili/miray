@@ -18,7 +18,7 @@ import { Access, hash, hostOf, sessionCookie, sessionHash } from './access.js'
 import { Database } from './database.js'
 import { production } from './env.js'
 import { thumbnail } from './thumbnail.js'
-import { digits, field, phone, type Fields } from './validation.js'
+import { digits, field, fullName, phone, type Fields } from './validation.js'
 
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' }
 const challengeCookie = 'miray_otp'
@@ -60,20 +60,32 @@ export class AuthController {
     const mobile = phone(data.phone)
     if (digits(field(data.code, 'کد تأیید', 4)) !== '1234')
       throw new BadRequestException('کد تأیید درست نیست.')
-    const [challenge] = await this.db.query(
-      'DELETE FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND expires_at>now() RETURNING phone',
-      [challengeHash(req), mobile],
-    )
-    if (!challenge) throw new BadRequestException('کد منقضی شده است. دوباره کد بگیرید.')
-
-    // Tenant logins are for existing members. A denied login must not register a new platform account.
-    const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
-      tenantId
-        ? 'SELECT id,phone,name,avatar FROM users WHERE phone=$1'
-        : 'INSERT INTO users(phone) VALUES ($1) ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,name,avatar',
-      [mobile],
-    )
+    // Never create a user or open a session between verifying a new phone and
+    // submitting its owner's name. The same host-bound code retains its original expiry.
+    const account = await this.db.transaction(async (q) => {
+      const challengeId = challengeHash(req)
+      const [challenge] = await q(
+        'SELECT 1 FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND expires_at>now() FOR UPDATE',
+        [challengeId, mobile],
+      )
+      if (!challenge) throw new BadRequestException('کد منقضی شده است. دوباره کد بگیرید.')
+      const [existing] = await q<Omit<User, 'isAdmin'>>(
+        'SELECT id,phone,name,avatar FROM users WHERE phone=$1',
+        [mobile],
+      )
+      if (!existing && !tenantId && data.name === undefined) return { needsName: true } as const
+      await q('DELETE FROM otp_requests WHERE token_hash=$1', [challengeId])
+      // Tenant access is invitation-only. A login may never rename an existing account.
+      if (existing || tenantId) return existing
+      const [created] = await q<Omit<User, 'isAdmin'>>(
+        `INSERT INTO users(phone,name) VALUES ($1,$2)
+        ON CONFLICT(phone) DO UPDATE SET phone=excluded.phone RETURNING id,phone,name,avatar`,
+        [mobile, fullName(data.name)],
+      )
+      return created
+    })
     if (!account) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
+    if ('needsName' in account) return account
     const session = await this.access.describe(account, tenantId, true)
     const token = randomBytes(32).toString('base64url')
     await this.db.query('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])
@@ -101,7 +113,7 @@ export class AuthController {
   @Patch('me')
   async profile(@Req() req: Request, @Body() data: Fields) {
     const session = await this.access.session(req, { includePhotos: true })
-    const name = field(data.name, 'نام و نام خانوادگی', 100, 2)
+    const name = fullName(data.name)
     await this.db.query('UPDATE users SET name=$1 WHERE id=$2', [name, session.user.id])
     return { ...session, user: { ...session.user, name } }
   }

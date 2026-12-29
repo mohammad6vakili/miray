@@ -2,16 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpLeft,
-  ChevronDown,
-  ChevronLeft,
-  CircleUserRound,
-  Menu,
-  X,
-} from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, ChevronDown, ChevronLeft, CircleUserRound, Menu, X } from 'lucide-react'
+import { BackButton } from './BackLink'
 import { Brand } from './Brand'
 import { Modal } from './Modal'
 import { PhotoThumb } from '@/components/PhotoThumb'
@@ -156,18 +148,18 @@ function MobileMenu({ close }: { close: () => void }) {
           <button type="button" className={s.close} onClick={close} aria-label="بستن فهرست">
             <X size={22} />
           </button>
-          <h2 id="menu-title" hidden={!section}>
-            {section ? menus[section].title : 'فهرست اصلی'}
-          </h2>
-          {section ? (
-            <button type="button" className={s.back} ref={back} onClick={() => setSection(null)}>
-              <ArrowRight size={19} /> بازگشت
-            </button>
-          ) : (
-            <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.logo}>
-              <Brand />
-            </Link>
-          )}
+          <div className={s.menuTitle}>
+            {section ? (
+              <BackButton label="بازگشت به فهرست اصلی" ref={back} onClick={() => setSection(null)} />
+            ) : (
+              <Link href="/" aria-label="میرای، صفحهٔ اصلی" className={s.logo}>
+                <Brand />
+              </Link>
+            )}
+            <h2 id="menu-title" hidden={!section}>
+              {section ? menus[section].title : 'فهرست اصلی'}
+            </h2>
+          </div>
         </div>
         <div className={s.menuScroll} hidden={!!section}>
           <div className={s.menuHome}>
