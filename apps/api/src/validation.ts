@@ -23,9 +23,13 @@ export function field(value: unknown, label: string, max: number, min = 1): stri
   return text
 }
 
-export function branchAddress(data: Fields, current?: BranchAddress): BranchAddress {
+export function branchAddress(
+  data: Fields,
+  current?: BranchAddress,
+  { required = false } = {},
+): BranchAddress {
   // Allow unrelated edits to older records that predate the province field.
-  if (current && !('province' in data || 'city' in data || 'address' in data)) return current
+  if (!required && current && !('province' in data || 'city' in data || 'address' in data)) return current
   function part(key: keyof BranchAddress, label: string, max: number) {
     if (!(key in data)) return current?.[key] ?? ''
     if (typeof data[key] !== 'string') throw new BadRequestException(label + ' را بررسی کنید.')
@@ -36,7 +40,7 @@ export function branchAddress(data: Fields, current?: BranchAddress): BranchAddr
     city: part('city', 'شهر', 80),
     address: part('address', 'نشانی', 500),
   }
-  const error = Object.values(branchAddressErrors(value)).find(Boolean)
+  const error = Object.values(branchAddressErrors(value, required)).find(Boolean)
   if (error) throw new BadRequestException(error)
   return value
 }

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { readFile, readdir } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { test } from 'node:test'
-import { adminPhone, boot, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, client, ownerPhone, salonContact } from './fixture.mjs'
 
 test('two sessions of one mobile account can register only one salon and one primary branch', async (t) => {
   const base = await boot(t)
@@ -15,8 +15,8 @@ test('two sessions of one mobile account can register only one salon and one pri
 
   const phone = '02112345678'
   const choices = [
-    { slug: 'yas', name: 'سالن یاس', ownerName: 'آوا مدنی', phone },
-    { slug: 'laleh', name: 'سالن لاله', ownerName: 'نازنین پارسا', phone },
+    { ...salonContact, slug: 'yas', name: 'سالن یاس', ownerName: 'آوا مدنی', phone },
+    { ...salonContact, slug: 'laleh', name: 'سالن لاله', ownerName: 'نازنین پارسا', phone },
   ]
   const results = await Promise.all([
     first.request('/salons', 'POST', choices[0]),
@@ -67,33 +67,32 @@ test('two sessions of one mobile account can register only one salon and one pri
   assert.notEqual(another.id, salon.id)
 })
 
-test('onboarding copies only supplied contact details to the primary branch and leaves billing inactive', async (t) => {
+test('onboarding requires complete contact details and saves them on the primary branch', async (t) => {
   const base = await boot(t)
   const contact = { province: 'گیلان', city: 'رشت', address: 'خیابان گلسار، پلاک ۲۲', phone: '01333334444' }
-  for (const skip of [true, false]) {
-    const owner = client(base)
-    const pending = await owner.login(skip ? ownerPhone : '09120000002')
-    const data = {
-      ownerName: 'پریسا درخشان زاده',
-      name: 'سالن یاس',
-      slug: skip ? 'yas' : 'yas-rasht',
-      ...(!skip && { ...contact, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }),
-    }
-    if (!skip) {
-      for (const province of [undefined, 'رشت', 10]) {
-        await owner.send('/salons', 'POST', { ...data, province }, 400)
-      }
-      assert.deepEqual(await owner.send('/me'), pending)
-    }
-    const salon = await owner.send('/salons', 'POST', data)
-    const { branches } = await owner.send('/salons/' + salon.id + '/settings')
-    assert.equal(salon.plan, null)
-    assert.equal(branches.length, 1)
-    assert.equal(branches[0].primary, true)
-    for (const [key, value] of Object.entries(contact)) {
-      assert.equal(salon[key], skip ? '' : value)
-      assert.equal(branches[0][key], salon[key])
-    }
+  const owner = client(base)
+  const pending = await owner.login(ownerPhone)
+  const identity = { ownerName: 'پریسا درخشان زاده', name: 'سالن یاس', slug: 'yas-rasht' }
+  const data = { ...identity, ...contact, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }
+  const availability = '/salons/availability/' + data.slug
+  await owner.send('/salons', 'POST', identity, 400)
+  for (const key of Object.keys(contact)) {
+    await owner.send('/salons', 'POST', { ...data, [key]: undefined }, 400)
+    await owner.send('/salons', 'POST', { ...data, [key]: '   ' }, 400)
+  }
+  for (const province of ['رشت', 10]) {
+    await owner.send('/salons', 'POST', { ...data, province }, 400)
+  }
+  assert.deepEqual(await owner.send('/me'), pending)
+  assert.deepEqual(await owner.send(availability), { status: 'available' })
+  const salon = await owner.send('/salons', 'POST', data)
+  const { branches } = await owner.send('/salons/' + salon.id + '/settings')
+  assert.equal(salon.plan, null)
+  assert.equal(branches.length, 1)
+  assert.equal(branches[0].primary, true)
+  for (const [key, value] of Object.entries(contact)) {
+    assert.equal(salon[key], value)
+    assert.equal(branches[0][key], value)
   }
 })
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { adminPhone, boot, callback, client, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerPhone, salonContact } from './fixture.mjs'
 
 test('tenant login, overlapping subscription and domain updates, and admin follow-up', async (t) => {
   const base = await boot(t)
@@ -10,6 +10,7 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
   await admin.login(adminPhone)
   await owner.login(ownerPhone)
   const salon = await owner.send('/salons', 'POST', {
+    ...salonContact,
     ownerName: 'نگار رضایی',
     name: 'سالن نسترن',
     slug: 'nastaran',

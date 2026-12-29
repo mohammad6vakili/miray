@@ -7,7 +7,15 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ExcelJS from 'exceljs'
 import sharp from 'sharp'
-import { adminPhone, boot, client, invalidFullNames, ownerFactory, ownerPhone } from './fixture.mjs'
+import {
+  adminPhone,
+  boot,
+  client,
+  invalidFullNames,
+  ownerFactory,
+  ownerPhone,
+  salonContact,
+} from './fixture.mjs'
 
 process.env.TSX_TSCONFIG_PATH = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
 const { require: loadTS } = await import('tsx/cjs/api')
@@ -57,7 +65,12 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
   await admin.login(adminPhone)
   async function create(slug, plan, account) {
     const { owner, phone, ownerName } = account ?? (await newOwner())
-    const salon = await owner.send('/salons', 'POST', { name: 'سالن ' + slug, slug, ownerName })
+    const salon = await owner.send('/salons', 'POST', {
+      ...salonContact,
+      name: 'سالن ' + slug,
+      slug,
+      ownerName,
+    })
     const path = '/salons/' + salon.id
     const staff = path + '/staff'
     const branches = path + '/branches'
@@ -286,7 +299,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     await owner.send(
       '/salons',
       'POST',
-      { name: 'سالن من', slug: 'personal', ownerName: account.ownerName },
+      { ...salonContact, name: 'سالن من', slug: 'personal', ownerName: account.ownerName },
       401,
     )
     await owner.send('/me', 'GET', undefined, 401)

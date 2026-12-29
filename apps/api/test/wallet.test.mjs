@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { adminPhone, boot, callback, client, ownerFactory } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerFactory, salonContact } from './fixture.mjs'
 
 const bank = {
   bank: 'بانک پارسیان',
@@ -43,7 +43,12 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
 
   async function workspace(slug) {
     const { owner, phone, ownerName } = await newOwner()
-    const salon = await owner.send('/salons', 'POST', { slug, ownerName, name: 'سالن ' + slug })
+    const salon = await owner.send('/salons', 'POST', {
+      ...salonContact,
+      slug,
+      ownerName,
+      name: 'سالن ' + slug,
+    })
     const root = '/salons/' + salon.id + '/wallet'
     const balance = async (available, held = 0) => {
       assert.deepEqual(await owner.send(root + '/balance'), { available, held })

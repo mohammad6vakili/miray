@@ -118,6 +118,7 @@ type SelectProps = {
   placeholder?: string
   searchPlaceholder?: string
   clearable?: boolean
+  required?: boolean
 }
 
 function searchText(value: string) {
@@ -155,6 +156,7 @@ export function Select({
   placeholder = 'انتخاب کنید',
   searchPlaceholder,
   clearable,
+  required,
 }: SelectProps) {
   const id = useId()
   const trigger = useRef<HTMLInputElement | HTMLButtonElement>(null)
@@ -285,6 +287,7 @@ export function Select({
     'aria-controls': expanded ? id : undefined,
     'aria-activedescendant': expanded && items[highlight] ? id + '-' + highlight : undefined,
     'aria-invalid': !!error,
+    'aria-required': required || undefined,
     'aria-describedby': error ? id + '-error' : undefined,
     onKeyDown: keyDown,
     onBlur: () => setOpen(false),

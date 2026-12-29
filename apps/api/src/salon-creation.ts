@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common'
+import { BadRequestException, ConflictException } from '@nestjs/common'
 import type { Salon, SlugAvailability } from '../../../packages/contracts/index.js'
 import { salonColumns } from './access.js'
 import type { Database, Query } from './database.js'
@@ -31,13 +31,15 @@ export function salonDraft(data: Fields, creator: Creator) {
   const { slug, reserved } = parseSalonSlug(data.slug)
   if (reserved)
     throw new ConflictException(slugConflict(creator, 'این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.'))
+  const contactPhone = phone(data.phone, false)
+  if (!contactPhone) throw new BadRequestException('شماره تماس سالن را وارد کنید.')
   return {
     creator,
     slug,
     ownerName: fullName(data.ownerName),
-    ...branchAddress(data),
+    ...branchAddress(data, undefined, { required: true }),
     name: field(data.name, 'نام سالن', 100, 2),
-    phone: phone(data.phone, false),
+    phone: contactPhone,
   }
 }
 

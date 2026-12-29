@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import sharp from 'sharp'
 import { require as loadTS } from 'tsx/cjs/api'
-import { adminPhone, boot, client, ownerFactory } from './fixture.mjs'
+import { adminPhone, boot, client, ownerFactory, salonContact } from './fixture.mjs'
 
 const { branchScheduleOn, defaultSalonPreferences: defaults } = loadTS(
   '../../../packages/contracts/index.ts',
@@ -55,7 +55,12 @@ test('salon preferences, branch calendars and gallery on a disposable database',
 
   async function create(slug) {
     const { owner, phone, ownerName } = await newOwner()
-    const salon = await owner.send('/salons', 'POST', { slug, ownerName, name: 'سالن آفتاب' })
+    const salon = await owner.send('/salons', 'POST', {
+      ...salonContact,
+      slug,
+      ownerName,
+      name: 'سالن آفتاب',
+    })
     const path = '/salons/' + salon.id
     const settings = path + '/settings'
     const photos = settings + '/photos'

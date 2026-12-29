@@ -38,9 +38,10 @@ export function isIranianProvince(value: unknown): value is string {
 
 export type BranchAddress = { province: string; city: string; address: string }
 
-// Contact details can be skipped. When an address is supplied it must be complete.
-export function branchAddressErrors({ province, city, address }: BranchAddress) {
-  if (!province && !city.trim() && !address.trim()) return { province: '', city: '', address: '' }
+// Settings can omit the address. A supplied or required address must be complete.
+export function branchAddressErrors({ province, city, address }: BranchAddress, required = false) {
+  if (!required && !province && !city.trim() && !address.trim())
+    return { province: '', city: '', address: '' }
   return {
     province: isIranianProvince(province) ? '' : 'استان را از فهرست انتخاب کنید.',
     city: city.trim() ? '' : 'نام شهر را وارد کنید.',

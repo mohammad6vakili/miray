@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
-import { adminPhone, boot, callback, client, invalidFullNames, ownerPhone } from './fixture.mjs'
+import { adminPhone, boot, callback, client, invalidFullNames, ownerPhone, salonContact } from './fixture.mjs'
 
 test('a verified phone can register a salon but has no account until the owner name and salon are saved together', async (t) => {
   const base = await boot(t)
@@ -14,7 +14,7 @@ test('a verified phone can register a salon but has no account until the owner n
   const phone = ownerPhone
   const otp = { phone, code: '۱۲۳۴' }
   const pending = { needsSalon: true, phone }
-  const salon = { slug: 'aftab', name: 'آفتاب' }
+  const salon = { ...salonContact, slug: 'aftab', name: 'آفتاب' }
   const accounts = async () => (await admin.send('/admin')).users.filter((user) => user.phone === phone)
   await owner.send('/auth/request', 'POST', { phone })
   await owner.send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
@@ -37,7 +37,7 @@ test('a verified phone can register a salon but has no account until the owner n
   for (const name of invalidFullNames) {
     await owner.send('/salons', 'POST', { ...salon, ownerName: name }, 400)
   }
-  await owner.send('/salons', 'POST', { ...data, city: 'رشت' }, 400)
+  await owner.send('/salons', 'POST', { ...data, province: '', address: '', city: 'رشت' }, 400)
   await owner.send('/salons', 'POST', { ...data, name: '' }, 400)
   await owner.send('/salons', 'POST', { ...data, phone: '1234' }, 400)
   assert.deepEqual(await accounts(), [])
@@ -98,7 +98,12 @@ test('profile photos are private to the account, normalized and removable', asyn
   }
   await update(null, 401)
   await owner.login(ownerPhone)
-  await owner.send('/salons', 'POST', { name: 'سالن رز', slug: 'rose', ownerName: 'سارا کریمی' })
+  await owner.send('/salons', 'POST', {
+    ...salonContact,
+    name: 'سالن رز',
+    slug: 'rose',
+    ownerName: 'سارا کریمی',
+  })
   assert.equal((await owner.send('/me')).user.avatar, null)
   await update(await jpeg(192))
   const { avatar } = (await owner.send('/me')).user
@@ -142,12 +147,17 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   for (const invalid of ['ab', 'rose-', '-rose', 'ro_se', 'a'.repeat(41)]) {
     await a.send(availability + invalid, 'GET', undefined, 400)
   }
-  const salon = await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'rose' })
+  const salon = await a.send('/salons', 'POST', {
+    ...salonContact,
+    ownerName: 'مالک سالن',
+    name: 'سالن رز',
+    slug: 'rose',
+  })
   const first = await a.send('/me')
   assert.equal(first.user.phone, ownerPhone)
   assert.equal(first.user.name, 'مالک سالن')
   const path = '/salons/' + salon.id
-  const another = { ownerName: 'ملیکا نوری', name: 'سالن دوم', slug: 'rose-two' }
+  const another = { ...salonContact, ownerName: 'ملیکا نوری', name: 'سالن دوم', slug: 'rose-two' }
   const blocked = await a.send(availability + another.slug, 'GET', undefined, 409)
   assert.equal(blocked.code, 'SALON_ALREADY_OWNED')
   assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
@@ -158,9 +168,15 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   await a.send('/admin', 'GET', undefined, 403)
   await b.login('09120000002')
   assert.deepEqual(await b.send(availability + 'ROSE'), { status: 'taken' })
-  await b.send('/salons', 'POST', { ownerName: 'درسا حسینی', name: 'سالن دیگر', slug: 'rose' }, 409)
+  await b.send(
+    '/salons',
+    'POST',
+    { ...salonContact, ownerName: 'درسا حسینی', name: 'سالن دیگر', slug: 'rose' },
+    409,
+  )
   assert.deepEqual(await b.send(availability + 'rose-3'), { status: 'available' })
   const other = await b.send('/salons', 'POST', {
+    ...salonContact,
     ownerName: 'درسا حسینی',
     name: 'سالن دیگر',
     slug: 'Rose-۳',

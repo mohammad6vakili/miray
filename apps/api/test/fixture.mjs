@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 export const adminPhone = '09120000000'
 export const ownerPhone = '09120000001'
+export const salonContact = { phone: '02112345678', province: 'تهران', city: 'تهران', address: 'خیابان ونک' }
 export const invalidFullNames = [
   '',
   '   ',

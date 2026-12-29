@@ -1,6 +1,14 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { adminPhone, boot, client, invalidFullNames, ownerFactory, ownerPhone } from './fixture.mjs'
+import {
+  adminPhone,
+  boot,
+  client,
+  invalidFullNames,
+  ownerFactory,
+  ownerPhone,
+  salonContact,
+} from './fixture.mjs'
 
 test('admin salon registration on behalf of an owner', async (t) => {
   const base = await boot(t)
@@ -9,9 +17,15 @@ test('admin salon registration on behalf of an owner', async (t) => {
   const path = '/admin/salons'
   const availability = path + '/availability/'
   const create = (body, status) => admin.send(path, 'POST', body, status)
-  const data = { ownerPhone, ownerName: 'پریسا درخشان زاده', name: 'سالن رز', slug: 'rose-3' }
+  const data = {
+    ...salonContact,
+    ownerPhone,
+    ownerName: 'پریسا درخشان زاده',
+    name: 'سالن رز',
+    slug: 'rose-3',
+  }
   const { owner, phone, ownerName } = await ownerFactory(base)()
-  await owner.send('/salons', 'POST', { name: 'سالن آفتاب', slug: 'aftab', ownerName })
+  await owner.send('/salons', 'POST', { ...salonContact, name: 'سالن آفتاب', slug: 'aftab', ownerName })
 
   await t.test(
     'only a signed-in platform admin can check addresses or create on behalf of another user',
@@ -46,7 +60,7 @@ test('admin salon registration on behalf of an owner', async (t) => {
         ...invalidFullNames.map((ownerName) => ({ ownerName })),
         { name: '' },
         { slug: 'bad-' },
-        { city: 'رشت' },
+        ...Object.keys(salonContact).map((key) => ({ [key]: undefined })),
         { phone: '123' },
         { plan: 'pro' },
         { months: 1 },

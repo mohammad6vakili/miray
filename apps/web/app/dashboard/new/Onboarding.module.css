@@ -171,7 +171,7 @@
   border-color: var(--brand);
   box-shadow: 0 0 0 4px #9c004111;
 }
-.progress li[data-done='true']:not([data-skipped='true']) .number {
+.progress li[data-done='true'] .number {
   background: #f7e6ed;
   border-color: transparent;
   color: var(--brand);
@@ -215,11 +215,6 @@
   color: var(--muted);
   font-size: 14px;
   line-height: 1.85;
-}
-.heading button {
-  margin-inline-start: auto;
-  font-size: 13px;
-  white-space: nowrap;
 }
 .content textarea {
   min-height: 116px;

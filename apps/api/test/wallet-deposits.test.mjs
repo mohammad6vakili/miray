@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { adminPhone, boot, callback, client, ownerFactory } from './fixture.mjs'
+import { adminPhone, boot, callback, client, ownerFactory, salonContact } from './fixture.mjs'
 
 test('wallet deposits credit the authenticated destination once after gateway verification', async (t) => {
   const base = await boot(t)
@@ -11,7 +11,7 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   const next = ownerFactory(base)
   async function create(slug) {
     const { owner, phone, ownerName } = await next()
-    const salon = await owner.send('/salons', 'POST', { name: slug, slug, ownerName })
+    const salon = await owner.send('/salons', 'POST', { ...salonContact, name: slug, slug, ownerName })
     return { owner, phone, salon, path: '/salons/' + salon.id + '/wallet' }
   }
   const { owner, phone, salon, path } = await create('atelier')

@@ -8,12 +8,13 @@ import s from './dashboard.module.css'
 const provinces = iranianProvinces.map((name) => ({ value: name, label: name }))
 type ContactDraft = BranchAddress & { phone: string }
 
-function contactPhoneError(value: string) {
+function contactPhoneError(value: string, required: boolean) {
+  if (!value.trim()) return required ? 'شماره تماس سالن را وارد کنید.' : ''
   const phone = normalizePhone(value)
-  return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
+  return /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
 }
 
-export function useContactFields(initial?: ContactDraft) {
+export function useContactFields(initial?: ContactDraft, { required = false } = {}) {
   const [values, setValues] = useState<ContactDraft>(() => ({
     phone: initial?.phone ?? '',
     province: initial?.province ?? '',
@@ -29,13 +30,14 @@ export function useContactFields(initial?: ContactDraft) {
   }
   // A telephone or name change must not require completing an old address.
   const unchanged =
+    !required &&
     initial &&
     data.province === initial.province &&
     englishDigits(data.city) === englishDigits(initial.city) &&
     englishDigits(data.address) === englishDigits(initial.address)
   const errors = {
-    phone: contactPhoneError(data.phone),
-    ...(unchanged ? { province: '', city: '', address: '' } : branchAddressErrors(data)),
+    phone: contactPhoneError(data.phone, required),
+    ...(unchanged ? { province: '', city: '', address: '' } : branchAddressErrors(data, required)),
   }
 
   function validate(form: HTMLFormElement, focus = true) {
@@ -53,7 +55,7 @@ export function useContactFields(initial?: ContactDraft) {
     setValues((previous) => ({ ...previous, [key]: value }))
   }
 
-  return { data, values, change, errors: submitted ? errors : undefined, validate }
+  return { data, values, change, required, errors: submitted ? errors : undefined, validate }
 }
 
 type Props = {
@@ -64,12 +66,13 @@ type Props = {
 
 export function ContactFields({ fields, disabled, phoneLabel = 'شماره تماس سالن' }: Props) {
   const id = useId()
-  const { values, change, errors } = fields
+  const { values, change, required, errors } = fields
   function bind(key: keyof ContactDraft) {
     return {
       name: key,
       value: values[key],
       disabled,
+      required,
       'aria-invalid': !!errors?.[key],
       'aria-describedby': errors?.[key] ? id + key : undefined,
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -102,7 +105,8 @@ export function ContactFields({ fields, disabled, phoneLabel = 'شماره تم�
             options={provinces}
             placeholder="انتخاب استان"
             searchPlaceholder="جست‌وجوی استان"
-            clearable
+            clearable={!required}
+            required={required}
             disabled={disabled}
             error={errors?.province}
           />

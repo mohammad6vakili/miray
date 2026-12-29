@@ -4,7 +4,7 @@ import { AppVersion } from '@/components/AppVersion'
 import { AddressInput, Input } from '@/components/Inputs'
 import { BackButton, BackLink } from '@/components/BackLink'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Check, CircleAlert, CircleCheck, Minus, Store } from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, CircleCheck, Store } from 'lucide-react'
 import { Skeleton } from '@/components/Skeleton'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
@@ -58,7 +58,7 @@ const steps = [
   {
     label: 'اطلاعات تماس',
     title: 'اطلاعات شعبهٔ اصلی',
-    description: 'این اطلاعات اختیاری است و بعداً در «سالن و شعبه‌ها» قابل ویرایش است.',
+    description: 'برای ادامه، شماره تماس و نشانی کامل شعبهٔ اصلی را وارد کنید.',
     hint: 'شماره و نشانی شعبهٔ اصلی',
     photo: 'reception-menu',
   },
@@ -71,44 +71,26 @@ const steps = [
   },
 ]
 
-function Progress({
-  step,
-  back,
-  includeContact,
-}: {
-  step: number
-  back: (index: number) => void
-  includeContact: boolean
-}) {
+function Progress({ step, back }: { step: number; back: (index: number) => void }) {
   return (
     <ol className={c.progress} aria-label="مراحل ساخت سالن">
       {steps.map(({ label, hint }, index) => {
         const done = index < step
-        const skipped = done && index === 1 && !includeContact
         const content = (
           <>
             <span aria-hidden className={c.number}>
-              {skipped ? <Minus size={16} /> : done ? <Check size={16} /> : formatNumber(index + 1)}
+              {done ? <Check size={16} /> : formatNumber(index + 1)}
             </span>
             <span>
               {label}
-              <small>{skipped ? 'رد شده' : hint}</small>
+              <small>{hint}</small>
             </span>
           </>
         )
         return (
-          <li
-            key={label}
-            data-done={done}
-            data-skipped={skipped}
-            aria-current={step === index ? 'step' : undefined}
-          >
+          <li key={label} data-done={done} aria-current={step === index ? 'step' : undefined}>
             {done ? (
-              <button
-                type="button"
-                onClick={() => back(index)}
-                aria-label={'ویرایش ' + label + (skipped ? ' (رد شده)' : '')}
-              >
+              <button type="button" onClick={() => back(index)} aria-label={'ویرایش ' + label}>
                 {content}
               </button>
             ) : (
@@ -142,8 +124,7 @@ export function SalonWizard(props: WizardProps) {
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
-  const contact = useContactFields()
-  const [includeContact, setIncludeContact] = useState(false)
+  const contact = useContactFields(undefined, { required: true })
   const [plan, setPlan] = useState<Plan | undefined>(initialPlan?.plan)
   const [months, setMonths] = useState<Period>(initialPlan?.months ?? 1)
   const [ownerDraft, setOwnerDraft] = useState<string>()
@@ -245,7 +226,6 @@ export function SalonWizard(props: WizardProps) {
       goTo(1)
     } else if (step === 1) {
       if (!contact.validate(event.currentTarget)) return
-      setIncludeContact(Object.values(contact.data).some(Boolean))
       goTo(2)
     } else {
       setReview(plan ? { plan, months } : null)
@@ -261,7 +241,7 @@ export function SalonWizard(props: WizardProps) {
         name: name.trim(),
         slug,
         ownerName: owner,
-        ...(includeContact && contact.data),
+        ...contact.data,
       }
       if (admin) {
         const result = await api<AdminData['salons'][number]>(endpoint, 'POST', {
@@ -332,7 +312,7 @@ export function SalonWizard(props: WizardProps) {
               </div>
             </div>
           </div>
-          <Progress step={step} back={goTo} includeContact={includeContact} />
+          <Progress step={step} back={goTo} />
         </div>
         <form key={step} noValidate className={c.form} data-back={backwards} onSubmit={submit}>
           <div className={c.content}>
@@ -344,18 +324,6 @@ export function SalonWizard(props: WizardProps) {
                 <Heading ref={heading} tabIndex={-1} id="setup-title">
                   {admin && step === 0 ? 'مشخصات مالک و سالن' : current.title}
                 </Heading>
-                {step === 1 && (
-                  <button
-                    className={s.textAction}
-                    type="button"
-                    onClick={() => {
-                      setIncludeContact(false)
-                      goTo(2)
-                    }}
-                  >
-                    فعلاً رد می‌کنم
-                  </button>
-                )}
               </div>
               <p>{description}</p>
             </header>
