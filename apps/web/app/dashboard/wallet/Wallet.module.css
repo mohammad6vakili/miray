@@ -102,9 +102,15 @@ section.balance {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+.accountScroll {
+  margin-top: 6px;
   max-height: 225px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.accountScroll > .accountList {
+  margin-top: 0;
 }
 .accountList li {
   padding: 12px 2px;

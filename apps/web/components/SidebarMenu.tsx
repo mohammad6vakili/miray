@@ -107,7 +107,11 @@ function Section({ group, current, close }: { group: MenuGroup } & Pick<Props, '
 export function SidebarMenu({ label, home, groups, current, close, scrollable, className = '' }: Props) {
   return (
     <nav aria-label={label} className={s.menu + ' ' + className}>
-      <div data-menu-list={scrollable ? '' : undefined} className={scrollable ? 'sidebar-scroll' : undefined}>
+      <div
+        data-menu-list={scrollable ? '' : undefined}
+        data-scroll-area={scrollable ? '' : undefined}
+        className={scrollable ? 'sidebar-scroll' : undefined}
+      >
         {home && <MenuLink item={home} current={current} close={close} />}
         {groups.map((group) =>
           group.links.length ? (

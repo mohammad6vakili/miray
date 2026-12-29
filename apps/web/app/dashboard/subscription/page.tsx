@@ -262,7 +262,7 @@ function Checkout({
   return (
     <Dialog title={labels[action]} close={close} busy={busy} className={b.checkoutDialog}>
       <form className={b.checkout} data-action={action} onSubmit={submit}>
-        <div className={b.checkoutBody}>
+        <div className={b.checkoutBody} data-scroll-area>
           <div className={b.checkoutHeading}>
             <div className={s.row}>
               <img src={'/photos/' + planImages[plan] + '.webp'} width={46} height={46} alt="" />

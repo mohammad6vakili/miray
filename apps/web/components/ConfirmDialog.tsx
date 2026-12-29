@@ -75,7 +75,7 @@ export function ConfirmDialog({
           {description}
         </p>
         {preview && (
-          <div className={s.preview} dir="auto" tabIndex={0}>
+          <div className={s.preview} data-scroll-area dir="auto" tabIndex={0}>
             {preview}
           </div>
         )}

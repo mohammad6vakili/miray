@@ -196,7 +196,7 @@ export function Table({
   if (!rows.length) return <Empty filtered={filtered} onReset={reset} />
   const hasActions = rows.some((row) => row.action)
   return (
-    <div className={styles.scroll}>
+    <div className={styles.scroll} data-scroll-area>
       <table className={styles.table}>
         <thead>
           <tr>

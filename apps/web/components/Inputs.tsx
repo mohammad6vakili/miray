@@ -1,6 +1,7 @@
 'use client'
 
-import type { ComponentPropsWithRef, InputHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type ComponentPropsWithRef, type InputHTMLAttributes } from 'react'
+import { OverlayScrollbars } from 'overlayscrollbars'
 import { editToman, englishDigits, formatNumber, persianDigits } from '@/lib/numbers'
 
 type TextProps<T> = Pick<InputHTMLAttributes<T>, 'value' | 'defaultValue' | 'placeholder' | 'onChange'>
@@ -36,7 +37,17 @@ export function Input(props: InputProps) {
 }
 
 export function Textarea(props: ComponentPropsWithRef<'textarea'>) {
-  return <textarea {...props} {...localized<HTMLTextAreaElement>(props)} />
+  const area = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const field = area.current?.querySelector('textarea')
+    if (field) OverlayScrollbars(field)?.update()
+  }, [props.value])
+
+  return (
+    <span ref={area} data-scroll-area="textarea">
+      <textarea {...props} {...localized<HTMLTextAreaElement>(props)} />
+    </span>
+  )
 }
 
 // Browser addresses must keep ASCII digits when copied, including a partial selection.

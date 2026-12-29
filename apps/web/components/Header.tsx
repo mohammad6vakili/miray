@@ -89,7 +89,7 @@ function Panel({ id, expanded }: { id: MenuKey; expanded: boolean }) {
   const { feature } = menus[id]
   const role = useSiteRole()
   return (
-    <div id={id} className={s.panel} inert={!expanded}>
+    <div id={id} className={s.panel} data-scroll-area inert={!expanded}>
       <MenuGroups id={id} />
       <Link href={feature.href} className={s.feature}>
         <div>
@@ -161,7 +161,7 @@ function MobileMenu({ close }: { close: () => void }) {
             </h2>
           </div>
         </div>
-        <div className={s.menuScroll} hidden={!!section}>
+        <div className={s.menuScroll} data-scroll-area hidden={!!section}>
           <div className={s.menuHome}>
             <div className={s.menuList}>
               {[{ href: '/', title: 'صفحهٔ اصلی', photo: 'morning' }, ...links].map((item) =>
@@ -200,7 +200,7 @@ function MobileMenu({ close }: { close: () => void }) {
           </div>
         </div>
         {section && (
-          <div className={s.menuScroll}>
+          <div className={s.menuScroll} data-scroll-area>
             <MenuGroups id={section} />
           </div>
         )}

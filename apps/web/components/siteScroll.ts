@@ -43,7 +43,7 @@ export function enableSiteScroll() {
       !deltaY ||
       (deltaMode === WheelEvent.DOM_DELTA_PIXEL && (Math.abs(deltaY) < 50 || !Number.isInteger(deltaY))) ||
       (event.target instanceof Element &&
-        event.target.closest('nav, textarea, input, select, [contenteditable]'))
+        event.target.closest('nav, textarea, input, select, [contenteditable], [data-scroll-area]'))
     )
       return stop()
 

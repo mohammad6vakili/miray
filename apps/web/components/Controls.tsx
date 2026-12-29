@@ -349,6 +349,7 @@ export function Select({
         createPortal(
           <div
             className={styles.menu}
+            data-scroll-area
             ref={menu}
             role="listbox"
             id={id}

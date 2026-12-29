@@ -68,9 +68,52 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Native scrolling stays in place while the handles are drawn over the scroll areas. */
+@media (scripting: enabled) {
+  :is([data-scroll-area], [data-scroll-area='textarea'] > textarea, dialog) {
+    scrollbar-width: none;
+  }
+  :is([data-scroll-area], [data-scroll-area='textarea'] > textarea, dialog)::-webkit-scrollbar {
+    display: none;
+  }
+}
+.os-theme-miray {
+  --os-size: 9px;
+  --os-padding-axis: 3px;
+  --os-padding-perpendicular: 2px;
+  --os-track-bg: transparent;
+  --os-handle-border-radius: 10px;
+  --os-handle-bg: #55465180;
+  --os-handle-bg-hover: #554651b3;
+  --os-handle-bg-active: #9c0041;
+}
+[data-overlayscrollbars][data-overlayscrollbars-viewport] {
+  position: var(--miray-scroll-position, relative);
+}
+@media (forced-colors: active) {
+  .os-theme-miray {
+    --os-handle-bg: GrayText;
+    --os-handle-bg-hover: CanvasText;
+    --os-handle-bg-active: CanvasText;
+  }
+  .os-theme-miray .os-scrollbar-handle {
+    forced-color-adjust: none;
+  }
+}
+[data-scroll-area='textarea'] {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+[data-scroll-area='textarea'] > textarea {
+  display: block;
+  width: 100%;
+  overflow: auto;
+}
 /* Nested dialogs can unmount in either order during navigation. */
+html:has(dialog[open][aria-modal='true']),
 body:has(dialog[open][aria-modal='true']) {
-  overflow: hidden;
+  overflow: hidden !important;
 }
 button,
 input,

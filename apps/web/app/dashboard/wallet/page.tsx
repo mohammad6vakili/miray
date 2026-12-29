@@ -202,59 +202,61 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                     </div>
                   </SkeletonGroup>
                 ) : wallet.accounts.length ? (
-                  <ul className={w.accountList}>
-                    {wallet.accounts.map((account) => {
-                      const pending = pendingAccounts.has(account.id)
-                      const label =
-                        account.bank +
-                        ' به نام ' +
-                        account.holder +
-                        '، شبای منتهی به ' +
-                        persianDigits(account.iban.slice(-4))
-                      return (
-                        <li key={account.id}>
-                          <div className={w.accountHead}>
-                            <div className={w.bankLogo}>
-                              <BankLogo bank={account.bank} size={29} />
-                            </div>
-                            <div className={s.grow}>
-                              <strong>{account.bank}</strong>
-                              <div className={w.accountOwner}>
-                                {account.holder}
-                                {account.cardLast4 && <MaskedCard last4={account.cardLast4} />}
+                  <div className={w.accountScroll} data-scroll-area>
+                    <ul className={w.accountList}>
+                      {wallet.accounts.map((account) => {
+                        const pending = pendingAccounts.has(account.id)
+                        const label =
+                          account.bank +
+                          ' به نام ' +
+                          account.holder +
+                          '، شبای منتهی به ' +
+                          persianDigits(account.iban.slice(-4))
+                        return (
+                          <li key={account.id}>
+                            <div className={w.accountHead}>
+                              <div className={w.bankLogo}>
+                                <BankLogo bank={account.bank} size={29} />
                               </div>
-                            </div>
-                            {!readonly && !pending && (
-                              <div className={w.tools}>
-                                <button
-                                  className={s.close}
-                                  onClick={() => open({ kind: 'edit', account })}
-                                  title="ویرایش حساب"
-                                  aria-label={'ویرایش حساب ' + label}
-                                >
-                                  <Pencil size={16} aria-hidden />
-                                </button>
-                                <button
-                                  className={s.close}
-                                  onClick={() => open({ kind: 'delete', account })}
-                                  title="حذف حساب"
-                                  aria-label={'حذف حساب ' + label}
-                                >
-                                  <Trash2 size={16} aria-hidden />
-                                </button>
+                              <div className={s.grow}>
+                                <strong>{account.bank}</strong>
+                                <div className={w.accountOwner}>
+                                  {account.holder}
+                                  {account.cardLast4 && <MaskedCard last4={account.cardLast4} />}
+                                </div>
                               </div>
+                              {!readonly && !pending && (
+                                <div className={w.tools}>
+                                  <button
+                                    className={s.close}
+                                    onClick={() => open({ kind: 'edit', account })}
+                                    title="ویرایش حساب"
+                                    aria-label={'ویرایش حساب ' + label}
+                                  >
+                                    <Pencil size={16} aria-hidden />
+                                  </button>
+                                  <button
+                                    className={s.close}
+                                    onClick={() => open({ kind: 'delete', account })}
+                                    title="حذف حساب"
+                                    aria-label={'حذف حساب ' + label}
+                                  >
+                                    <Trash2 size={16} aria-hidden />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            <Iban value={account.iban} />
+                            {pending && (
+                              <small className={s.subtle}>
+                                ویرایش و حذف پس از تعیین تکلیف برداشت ممکن است.
+                              </small>
                             )}
-                          </div>
-                          <Iban value={account.iban} />
-                          {pending && (
-                            <small className={s.subtle}>
-                              ویرایش و حذف پس از تعیین تکلیف برداشت ممکن است.
-                            </small>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
                 ) : (
                   <p className={s.subtle}>برای برداشت از کیف پول، حساب بانکی خود را اضافه کنید.</p>
                 )}
