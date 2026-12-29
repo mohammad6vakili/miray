@@ -7,7 +7,9 @@ import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import { useWalletBalance } from '../wallet/Balance'
 import { FieldError } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import {
+  activePlan,
   api,
   ApiError,
   englishDigits,
@@ -21,7 +23,7 @@ import {
   type SmsCheckout,
   type SmsPayment,
 } from '@/lib/api'
-import { date, dateTime, Dialog, fa, handleFailure, Loading, PageTitle, useDashboard } from '../shared'
+import { date, dateTime, Dialog, fa, handleFailure, PageTitle, useDashboard } from '../shared'
 import { PaymentReturn } from '../subscription/PaymentReturn'
 import { SuccessMark } from '../subscription/PaymentSuccess'
 import success from '../subscription/PaymentSuccess.module.css'
@@ -33,17 +35,17 @@ import m from './Sms.module.css'
 const money = (n: number) => fa(n) + ' تومان'
 const presets = [100, 250, 500, 1000]
 
-function Balance({ account, salon }: { account: SmsAccount; salon: Salon }) {
-  const { total, free, paid, allowance, resetAt } = account
+function Balance({ account, salon }: { account?: SmsAccount; salon: Salon }) {
+  const { total, free, paid, allowance = 0, resetAt } = account ?? {}
   const renews =
     resetAt && salon.expiresAt && (salon.scheduled || Date.parse(resetAt) < Date.parse(salon.expiresAt))
   return (
-    <section className={s.panel + ' ' + m.balance}>
+    <section className={s.panel + ' ' + m.balance} aria-busy={!account}>
       <div className={m.heading}>
         <div>
           <h2>موجودی پیامک</h2>
           <div className={m.amount} aria-live="polite" aria-atomic="true">
-            <strong>{fa(total)}</strong> پیامک
+            <strong>{total === undefined ? <Skeleton width="2em" height="0.8em" /> : fa(total)}</strong> پیامک
           </div>
         </div>
         <span className={m.plane} aria-hidden>
@@ -54,11 +56,12 @@ function Balance({ account, salon }: { account: SmsAccount; salon: Salon }) {
         <div>
           <span>سهمیهٔ رایگان این ماه</span>
           <strong>
-            {fa(free)}
+            {free === undefined ? <Skeleton width={58} /> : fa(free)}
             {allowance > 0 && <span> از {fa(allowance)}</span>}
           </strong>
         </div>
-        {allowance > 0 && (
+        {!account && activePlan(salon) && <Skeleton className={m.meter} height={6} />}
+        {allowance > 0 && free !== undefined && (
           <div className={m.meter} aria-hidden>
             <span style={{ width: (free / allowance) * 100 + '%' }} />
           </div>
@@ -67,11 +70,20 @@ function Balance({ account, salon }: { account: SmsAccount; salon: Salon }) {
           <span>
             خریداری‌شده <span className={m.permanent}>بدون انقضا</span>
           </span>
-          <strong>{fa(paid)}</strong>
+          <strong>{paid === undefined ? <Skeleton width={40} /> : fa(paid)}</strong>
         </div>
       </div>
       <div className={m.note}>
-        {resetAt ? (
+        {!account ? (
+          <SkeletonGroup className={m.pendingNote} label="در حال دریافت موجودی پیامک">
+            <p>
+              <Skeleton width="84%" />
+            </p>
+            <span>
+              <Skeleton width="60%" />
+            </span>
+          </SkeletonGroup>
+        ) : resetAt ? (
           <>
             <p>
               {free
@@ -109,7 +121,7 @@ function TopUp({
   paid,
 }: {
   salon: Salon
-  account: SmsAccount
+  account?: SmsAccount
   paid: (message: string) => void
 }) {
   const { purchased, reload } = useSmsBalance()
@@ -121,12 +133,12 @@ function TopUp({
   const request = useRef<{ quantity: number; requestId: string }>(null)
   const quantity = readQuantity(input)
   const amount = quantity ? money(smsTotal(quantity)) : '—'
-  const disabled = salon.suspended || !account.available
+  const disabled = salon.suspended || !account?.available
   const funds = useWalletBalance()
   const payment = usePaymentMethod(
     review ? funds : undefined,
     quantity ? smsTotal(quantity) : 0,
-    account.gatewayAvailable,
+    !!account?.gatewayAvailable,
   )
 
   useEffect(() => {
@@ -239,7 +251,9 @@ function TopUp({
           <span>مبلغ پرداخت</span>
           <strong aria-live="polite">{amount}</strong>
         </div>
-        {disabled ? (
+        {!account ? (
+          <Skeleton height="var(--control-height)" radius="var(--control-radius)" />
+        ) : disabled ? (
           <p>شارژ پیامک برای این سالن موقتاً غیرفعال است.</p>
         ) : (
           <button type="submit" className={s.primary} disabled={busy}>
@@ -263,6 +277,9 @@ function TopUp({
             </div>
             <PaymentMethods payment={payment} busy={busy} />
             <div className={s.actions}>
+              <button type="button" className={s.secondary} disabled={busy} onClick={() => setReview(false)}>
+                انصراف
+              </button>
               <button
                 type="button"
                 className={s.primary + ' ' + s.grow}
@@ -275,9 +292,6 @@ function TopUp({
                     ? 'پرداخت از کیف پول'
                     : 'پرداخت با زرین‌پال'}
               </button>
-              <button type="button" className={s.secondary} disabled={busy} onClick={() => setReview(false)}>
-                انصراف
-              </button>
             </div>
           </div>
         </Dialog>
@@ -286,7 +300,7 @@ function TopUp({
   )
 }
 
-function History({ payments }: { payments: SmsPayment[] }) {
+function History({ payments }: { payments?: SmsPayment[] }) {
   return (
     <section className={s.panel + ' ' + m.history}>
       <div className={s.row}>
@@ -295,8 +309,21 @@ function History({ payments }: { payments: SmsPayment[] }) {
         </span>
         <h2>سوابق شارژ پیامک</h2>
       </div>
-      {!payments.length && <p className={m.empty}>بعد از اولین شارژ، رسید پرداخت را اینجا می‌بینید.</p>}
-      {payments.map((item) => (
+      {!payments ? (
+        <SkeletonGroup label="در حال دریافت سوابق شارژ پیامک" className={m.pendingReceipt}>
+          <div className={s.grow}>
+            <Skeleton width="min(130px, 80%)" />
+            <div className={s.subtle}>
+              <Skeleton width="min(90px, 62%)" />
+            </div>
+          </div>
+          <Skeleton width={84} />
+          <Skeleton width={16} />
+        </SkeletonGroup>
+      ) : (
+        !payments.length && <p className={m.empty}>بعد از اولین شارژ، رسید پرداخت را اینجا می‌بینید.</p>
+      )}
+      {payments?.map((item) => (
         <details key={item.id} className={receipt.record}>
           <summary>
             <div>
@@ -382,16 +409,14 @@ export default function Sms() {
           </Dialog>
         )}
         {retry}
-        {account ? (
+        {(account || !retry) && (
           <>
             <div className={m.cards}>
               <Balance account={account} salon={salon} />
               {!checking && <TopUp key={salon.id} salon={salon} account={account} paid={setMessage} />}
             </div>
-            {payments ? <History payments={payments} /> : !retry && <Loading />}
+            {(payments || !retry) && <History payments={payments} />}
           </>
-        ) : (
-          !retry && <Loading />
         )}
       </div>
     </>

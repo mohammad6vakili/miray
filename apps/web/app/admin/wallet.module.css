@@ -1,8 +1,3 @@
-.loading {
-  padding: 28px 15px;
-  text-align: center;
-  color: var(--text-muted);
-}
 .amount,
 .iban {
   display: flex;
@@ -39,7 +34,7 @@
   padding: 18px clamp(14px, 2vw, 24px);
   overflow-wrap: anywhere;
 }
-.totals span {
+.totals > div > span {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -177,6 +172,11 @@
   border-top: 1px solid #f1e3c0;
   overflow-wrap: anywhere;
 }
+@media (max-width: 740px) {
+  .pendingTable tbody tr + tr {
+    display: none;
+  }
+}
 @media (max-width: 680px) {
   .totals {
     gap: 8px;
@@ -194,7 +194,7 @@
   .totals strong {
     font-size: 16px;
   }
-  .totals span {
+  .totals > div > span {
     font-size: 12px;
   }
   .views {

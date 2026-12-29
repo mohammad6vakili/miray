@@ -1,6 +1,9 @@
 .staff {
   min-width: 0;
 }
+.pendingActions > span {
+  width: 134px;
+}
 .empty,
 .roster {
   background: white;
@@ -75,7 +78,7 @@
 }
 .tabs button:hover,
 .options button:hover,
-.person:hover {
+button.person:hover {
   background: var(--fill);
 }
 .tabs button[aria-pressed='true'],
@@ -98,13 +101,16 @@
   color: var(--muted);
   pointer-events: none;
 }
+.tools {
+  --tool-height: 40px;
+}
 .tools .search input {
   padding-inline-start: 38px;
-  min-height: 40px;
+  min-height: var(--tool-height);
   font-size: 13px;
 }
 .tools .filter {
-  min-height: 40px;
+  min-height: var(--tool-height);
   padding: 6px 12px;
   font-size: 13px;
 }
@@ -176,7 +182,7 @@
 .shift[data-leave='true'] {
   color: #925511;
 }
-.shift span {
+.todayLabel {
   display: none;
 }
 .status {
@@ -358,6 +364,12 @@
   .staff > header > div:last-child {
     gap: 6px;
   }
+  .pendingActions > span:first-child {
+    width: 42px;
+  }
+  .pendingActions > span + span {
+    width: 116px;
+  }
   .staff > header button {
     padding-inline: 11px;
     font-size: 13px;
@@ -420,10 +432,7 @@
   .tools {
     min-width: 100%;
     gap: 8px;
-  }
-  .tools .search input,
-  .tools .filter {
-    min-height: 44px;
+    --tool-height: 44px;
   }
   .cols {
     display: none;
@@ -457,7 +466,7 @@
     padding-top: 10px;
     margin-top: 8px;
   }
-  .shift span {
+  .todayLabel {
     display: inline;
     margin-inline-end: 6px;
     color: var(--muted);
@@ -474,7 +483,8 @@
   .staff > header > div:last-child {
     flex: 1 0 100%;
   }
-  .staff > header button:last-child {
+  .staff > header button:last-child,
+  .pendingActions > span:last-child {
     flex-grow: 1;
   }
   .days div {

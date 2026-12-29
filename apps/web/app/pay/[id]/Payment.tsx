@@ -1,17 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  Check,
-  CircleAlert,
-  LoaderCircle,
-  LockKeyhole,
-  ReceiptText,
-  RefreshCw,
-} from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, LockKeyhole, ReceiptText, RefreshCw } from 'lucide-react'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
+import { Skeleton } from '@/components/Skeleton'
 import {
   api,
   ApiError,
@@ -121,34 +114,30 @@ export function Payment({ id, callback }: { id: string; callback: Callback | nul
   const [title, description] = messages[stage]
   const busy = stage === 'loading' || stage === 'checking'
   const payable = stage === 'ready' || stage === 'cancelled' || stage === 'failed'
-  const Icon = busy ? LoaderCircle : stage === 'paid' ? Check : stage === 'ready' ? ReceiptText : CircleAlert
+  const Icon = stage === 'paid' ? Check : stage === 'ready' ? ReceiptText : CircleAlert
   return (
     <main className={s.shell}>
       <Brand />
       <section className={s.ticket} aria-labelledby="title" aria-busy={busy}>
         <header aria-live="polite">
           <span className={s.seal} data-state={stage}>
-            <Icon size={26} aria-hidden="true" className={busy ? s.spin : undefined} />
+            {busy ? <Skeleton height="100%" radius="50%" /> : <Icon size={26} aria-hidden="true" />}
           </span>
           <h1 id="title">{title}</h1>
           {description && <p>{description}</p>}
         </header>
-        {invoice && (
+        {(busy || invoice) && (
           <>
             <dl className={s.details}>
               <div>
                 <dt>سالن</dt>
-                <dd>
-                  <bdi>{invoice.salonName}</bdi>
-                </dd>
+                <dd>{invoice ? <bdi>{invoice.salonName}</bdi> : <Skeleton width={92} />}</dd>
               </div>
               <div>
                 <dt>شرح</dt>
-                <dd>
-                  <bdi>{invoice.description}</bdi>
-                </dd>
+                <dd>{invoice ? <bdi>{invoice.description}</bdi> : <Skeleton width={146} />}</dd>
               </div>
-              {invoice.refId && (
+              {invoice?.refId && (
                 <div>
                   <dt>کد پیگیری</dt>
                   <dd>
@@ -158,19 +147,24 @@ export function Payment({ id, callback }: { id: string; callback: Callback | nul
               )}
             </dl>
             <div className={s.total}>
-              <span>{invoice.refId ? 'مبلغ پرداختی' : 'مبلغ صورتحساب'}</span>
+              <span>{invoice?.refId ? 'مبلغ پرداختی' : 'مبلغ صورتحساب'}</span>
               <strong>
-                {formatNumber(invoice.amount)} <small>تومان</small>
+                {invoice ? (
+                  <>
+                    {formatNumber(invoice.amount)} <small>تومان</small>
+                  </>
+                ) : (
+                  <Skeleton width={126} height={18} />
+                )}
               </strong>
             </div>
           </>
         )}
+        {busy && <Skeleton height={46} radius={12} className={s.pendingAction} />}
         {payable && (
           <button className={s.action} disabled={redirecting} onClick={pay}>
             {redirecting ? (
-              <>
-                <LoaderCircle className={s.spin} size={17} /> در حال انتقال به درگاه
-              </>
+              'در حال انتقال به درگاه…'
             ) : (
               <>
                 پرداخت با زرین‌پال
@@ -197,7 +191,7 @@ export function Payment({ id, callback }: { id: string; callback: Callback | nul
           </a>
         )}
       </section>
-      {payable && (
+      {(payable || stage === 'loading') && (
         <p className={s.note}>
           <LockKeyhole size={14} />
           اطلاعات کارت را فقط در درگاه پرداخت وارد کنید.

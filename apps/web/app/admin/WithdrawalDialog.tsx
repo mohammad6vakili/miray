@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError, validation } from '@/components/Controls'
 import { Textarea } from '@/components/Inputs'
 import { WalletFile } from '@/components/WalletFile'
+import { Skeleton } from '@/components/Skeleton'
 import {
   persianDigits,
   toast,
@@ -253,7 +254,9 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
                     {attachment ? (
                       <bdi>{attachment.name}</bdi>
                     ) : reading ? (
-                      'در حال خواندن فایل…'
+                      <span role="status" aria-label="در حال خواندن فایل">
+                        <Skeleton width={100} height={14} />
+                      </span>
                     ) : (
                       'انتخاب فایل'
                     )}

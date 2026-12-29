@@ -12,6 +12,7 @@ import {
 } from '@/lib/api'
 import { BankName } from '@/components/BankIdentity'
 import { BackLink } from '@/components/BackLink'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { SalonName, mobile } from './Records'
 import { WithdrawalDialog, WithdrawalStatus, type UpdateWallet } from './WithdrawalDialog'
 import { Alert, date, dateTime, Details, Dialog, normalize, number, Table, Toolbar, type Row } from './ui'
@@ -47,6 +48,44 @@ const isPending = (w: Withdrawal) => w.status === 'requested' || w.status === 'a
 const nonzero = 'دارای موجودی'
 const held = 'دارای مبلغ رزرو شده'
 
+function WalletTableSkeleton({ headings, filter }: { headings: string[]; filter: boolean }) {
+  const rows = [94, 74].map((width) => ({
+    key: String(width),
+    cells: headings.map((heading, index) =>
+      index === 0 ? (
+        <div className={styles.name} key={heading}>
+          <Skeleton width={33} height={33} radius="50%" />
+          <span>
+            <Skeleton width={width} />
+            <small>
+              <Skeleton width={68} />
+            </small>
+          </span>
+        </div>
+      ) : (
+        <Skeleton key={heading} width={index % 2 ? 68 : width} />
+      ),
+    ),
+    action: <Skeleton width={52} />,
+  }))
+  return (
+    <SkeletonGroup className={s.pendingTable} label="در حال دریافت اطلاعات کیف پول">
+      <div className={styles.toolbar}>
+        <div className={styles.search}>
+          <Skeleton width="60%" />
+        </div>
+        {filter && (
+          <div className={styles.filter}>
+            <Skeleton height="var(--control-height)" radius="var(--control-radius)" />
+          </div>
+        )}
+        <Skeleton className={styles.count} width={51} />
+      </div>
+      <Table headings={headings} rows={rows} />
+    </SkeletonGroup>
+  )
+}
+
 type Props = {
   data: AdminData
   salonId: string | null
@@ -78,22 +117,18 @@ export function WalletPanel({
     const request = new AbortController()
     setSelected(undefined)
     api<AdminWallet>('/admin/wallet', 'GET', undefined, request.signal)
-      .then((wallet) => setResult({ data, wallet }))
+      .then((wallet) => {
+        if (!request.signal.aborted) setResult({ data, wallet })
+      })
       .catch(() => {
         if (!request.signal.aborted) setResult({ data })
       })
     return () => request.abort()
   }, [data])
 
-  if (result?.data !== data)
-    return (
-      <div className={styles.panel}>
-        <p role="status" className={s.loading}>
-          در حال دریافت اطلاعات کیف پول…
-        </p>
-      </div>
-    )
-  if (!result.wallet)
+  const wallet = result?.wallet
+  const refreshing = result?.data !== data
+  if (!wallet && !refreshing && !busy)
     return (
       <>
         <Alert>اطلاعات کیف پول دریافت نشد.</Alert>
@@ -103,7 +138,6 @@ export function WalletPanel({
       </>
     )
 
-  const wallet = result.wallet
   const salons = new Map(data.salons.map((salon) => [salon.id, salon]))
   const salon = salonId ? salons.get(salonId) : undefined
   if (salonId && !salon)
@@ -115,7 +149,7 @@ export function WalletPanel({
     )
 
   const visible = (item: { salonId: string }) => !salon || item.salonId === salon.id
-  const balances = wallet.balances
+  const balances = (wallet?.balances ?? [])
     .filter(visible)
     .sort(
       (a, b) =>
@@ -123,8 +157,8 @@ export function WalletPanel({
         b.available - a.available ||
         (salons.get(a.salonId)?.name || '').localeCompare(salons.get(b.salonId)?.name || '', 'fa'),
     )
-  const withdrawals = wallet.withdrawals.filter(visible)
-  const reviews = wallet.reviews?.filter(visible) ?? []
+  const withdrawals = wallet?.withdrawals.filter(visible) ?? []
+  const reviews = wallet?.reviews?.filter(visible) ?? []
   const available = balances.reduce((total, b) => total + b.available, 0)
   const reserved = balances.reduce((total, b) => total + b.held, 0)
   const waiting = withdrawals.filter(isPending).length
@@ -215,7 +249,12 @@ export function WalletPanel({
             <WithdrawalStatus key="status" status={w.status} />,
           ],
           action: (
-            <button type="button" disabled={busy} className={styles.link} onClick={() => setSelected(w)}>
+            <button
+              type="button"
+              disabled={busy || refreshing}
+              className={styles.link}
+              onClick={() => setSelected(w)}
+            >
               {w.status === 'requested' ? 'بررسی' : w.status === 'approved' ? 'ثبت واریز' : 'جزئیات'}
               <ChevronLeft size={15} />
             </button>
@@ -224,7 +263,7 @@ export function WalletPanel({
       }
     }
     const customer = view === 'customer'
-    const items = wallet.entries.filter(
+    const items = (wallet?.entries ?? []).filter(
       (e) =>
         visible(e) &&
         (!customer || e.kind === 'customer') &&
@@ -302,7 +341,7 @@ export function WalletPanel({
               {label}
             </span>
             <strong>
-              {number(amount)} <small>تومان</small>
+              {wallet ? number(amount) : <Skeleton width={76} height="0.8em" />} <small>تومان</small>
             </strong>
           </div>
         ))}
@@ -348,28 +387,34 @@ export function WalletPanel({
             ),
           )}
         </div>
-        <Toolbar
-          search={search}
-          setSearch={(value) => {
-            setSearch(value)
-            setLimit(25)
-          }}
-          filter={filter}
-          setFilter={(value) => {
-            setFilter(value)
-            setLimit(25)
-          }}
-          filters={filters}
-          placeholder={placeholder}
-          count={count}
-        />
-        <Table headings={headings} rows={rows} filtered={!!(query || filter)} reset={reset} />
-        {count > limit && (
-          <div className={styles.more}>
-            <button className={styles.secondary} type="button" onClick={() => setLimit(limit + 25)}>
-              نمایش بیشتر
-            </button>
-          </div>
+        {!wallet ? (
+          <WalletTableSkeleton headings={headings} filter={!!filters.length} />
+        ) : (
+          <>
+            <Toolbar
+              search={search}
+              setSearch={(value) => {
+                setSearch(value)
+                setLimit(25)
+              }}
+              filter={filter}
+              setFilter={(value) => {
+                setFilter(value)
+                setLimit(25)
+              }}
+              filters={filters}
+              placeholder={placeholder}
+              count={count}
+            />
+            <Table headings={headings} rows={rows} filtered={!!(query || filter)} reset={reset} />
+            {count > limit && (
+              <div className={styles.more}>
+                <button className={styles.secondary} type="button" onClick={() => setLimit(limit + 25)}>
+                  نمایش بیشتر
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
       {selected &&
@@ -401,7 +446,7 @@ export function WalletPanel({
           <WithdrawalDialog
             withdrawal={selected}
             salon={current}
-            busy={busy}
+            busy={busy || refreshing}
             onClose={() => setSelected(undefined)}
             update={update}
           />

@@ -19,20 +19,11 @@ import {
   Copy,
 } from 'lucide-react'
 import { api, formatBranchRegion, persianDigits, type Salon } from '@/lib/api'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { useCopyAddress } from './domain/useCopyAddress'
 import { useSmsBalance } from './sms/Balance'
 import { useWalletBalance } from './wallet/Balance'
-import {
-  date,
-  dateTime,
-  domainLabel,
-  handleFailure,
-  isActive,
-  fa,
-  Loading,
-  planName,
-  useDashboard,
-} from './shared'
+import { date, dateTime, domainLabel, handleFailure, isActive, fa, planName, useDashboard } from './shared'
 import s from './dashboard.module.css'
 import h from './Home.module.css'
 
@@ -105,7 +96,7 @@ function Membership({ salon }: { salon: Salon }) {
 }
 
 function WalletCard() {
-  const { balance, reload } = useWalletBalance()
+  const { balance, loading, reload } = useWalletBalance()
 
   return (
     <section className={h.card + ' ' + h.wallet}>
@@ -116,7 +107,7 @@ function WalletCard() {
         کیف پول سالن
       </h2>
       <div className={h.funds} aria-live="polite">
-        {balance === null ? (
+        {balance === null && !loading ? (
           <button className={s.textAction} onClick={reload}>
             <RefreshCw size={16} /> دریافت دوبارهٔ موجودی
           </button>
@@ -134,7 +125,13 @@ function WalletCard() {
             )}
           </>
         ) : (
-          <Loading />
+          <SkeletonGroup label="در حال دریافت موجودی کیف پول">
+            <span className={s.subtle}>قابل برداشت</span>
+            <strong>
+              <Skeleton width={72} />
+            </strong>{' '}
+            تومان
+          </SkeletonGroup>
         )}
       </div>
       <Link className={s.textAction} href="/dashboard/wallet">
@@ -169,7 +166,25 @@ function SmsCard({ salon }: { salon: Salon }) {
             </div>
           </div>
         ) : (
-          <Loading />
+          <SkeletonGroup className={h.balance} label="در حال دریافت موجودی پیامک">
+            <span className={h.total}>
+              <strong>
+                <Skeleton width="2em" height="0.8em" />
+              </strong>{' '}
+              پیامک
+            </span>
+            <Skeleton height={7} />
+            <div className={s.subtle}>
+              <div className={s.row}>
+                <span>
+                  <Skeleton width={22} height={12} /> رایگان
+                </span>
+                <span>
+                  <Skeleton width={22} height={12} /> خریداری‌شده
+                </span>
+              </div>
+            </div>
+          </SkeletonGroup>
         ))}
       <Link className={h.action} href="/dashboard/sms">
         {salon.suspended ? 'مشاهده سوابق' : 'شارژ پیامک'} <ChevronLeft size={17} />

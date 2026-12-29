@@ -226,8 +226,59 @@ a.sms {
 .checkoutHeading p {
   font-size: 13px;
 }
+.checkoutDialog[open] {
+  display: flex;
+  flex-direction: column;
+  height: 724px;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+.checkoutDialog > div {
+  flex: none;
+}
+.checkoutDialog[open]:has([data-action='downgrade']) {
+  height: 900px;
+}
+.checkoutDialog[open]:has([data-action='upgrade']) {
+  height: 674px;
+}
 .checkout {
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+/* Keep the title, controls and footer in place while the invoice is requoted. */
+.checkoutBody {
+  --row-space: 6px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: calc(-1 * var(--dialog-padding));
+  padding: 0 var(--dialog-padding) 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #ddd8df transparent;
+}
+.checkoutBody > * {
+  min-width: 0;
+}
+.checkoutBody .invoice {
+  gap: 10px;
+}
+.noteLoading {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+}
+.checkoutBody .invoice > div > div:not(:first-child) {
+  padding-top: var(--row-space);
+}
+.checkoutBody .invoice > div > div:not(:last-child) {
+  padding-bottom: var(--row-space);
 }
 .checkout .periods button {
   padding-inline: 4px;
@@ -235,7 +286,6 @@ a.sms {
 .invoice .total {
   color: var(--brand);
   border-top-style: dashed;
-  padding-top: 12px;
 }
 .total strong {
   font-size: 17px;
@@ -251,9 +301,22 @@ a.sms {
 }
 .checkout .checkoutActions {
   flex-wrap: nowrap;
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
 }
 .checkoutActions > * {
   min-height: 44px;
+}
+.checkoutActions button[aria-busy='true']:has(span) {
+  background: var(--fill);
+  opacity: 1;
+}
+.checkoutBody .retry {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 180px;
 }
 .retry {
   border-radius: var(--control-radius);
@@ -261,13 +324,16 @@ a.sms {
   text-align: center;
   padding: 12px 8px 4px;
 }
+.historyLoading,
 .record {
   border-top: 1px solid var(--line);
 }
+.historyLoading,
 .record:first-of-type,
 .toolbar + .empty {
   margin-top: 14px;
 }
+.historyLoading,
 .record summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -276,6 +342,17 @@ a.sms {
   cursor: pointer;
   list-style: none;
   padding-block: 14px;
+}
+.historyLoading {
+  cursor: default;
+  padding-bottom: 0;
+}
+.historyLoading > div {
+  display: grid;
+  gap: 10px;
+}
+.historyLoading > div:nth-child(2) {
+  justify-items: end;
 }
 .record summary::-webkit-details-marker {
   display: none;
@@ -352,6 +429,50 @@ a.sms {
 @media (max-width: 800px), (pointer: coarse) {
   .periods button {
     min-height: 44px;
+  }
+}
+@media (max-width: 800px) {
+  .checkoutDialog[open] {
+    height: 758px;
+  }
+}
+@media (max-height: 755px) {
+  .checkoutDialog[open] {
+    --dialog-padding: 16px;
+    height: 644px;
+  }
+  .checkoutDialog[open] > div:has(h2) {
+    padding-bottom: 8px;
+  }
+  .checkout .duration {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .checkoutBody {
+    --row-space: 4px;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .checkoutHeading {
+    gap: 5px;
+  }
+  .checkoutBody .invoice {
+    gap: 8px;
+  }
+  .checkoutBody .invoice > div:first-child {
+    padding-block: 8px;
+  }
+  .checkout .checkoutActions {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 380px) and (max-height: 755px) {
+  .checkout .duration,
+  .checkout .periods button,
+  .checkoutHeading p,
+  .checkoutBody .invoice > p {
+    font-size: 12px;
   }
 }
 @media (max-width: 530px) {

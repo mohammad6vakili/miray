@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AtSign, Globe2, PencilLine, RefreshCw, Send, MessageCircle } from 'lucide-react'
 import { api, ApiError, branchCapacity, type Salon, type SalonSettings } from '@/lib/api'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { ContactEditor } from '../ContactEditor'
-import { Dialog, handleFailure, Loading, Notice, PageTitle, useDashboard, usePeriodEnd } from '../shared'
+import { Dialog, handleFailure, Notice, PageTitle, useDashboard, usePeriodEnd } from '../shared'
 import { BranchConfirm, Branches, BranchOptions, CapacityDialog, type BranchAction } from './Branches'
 import { BranchExceptions } from './Exceptions'
 import { Preferences, PreferenceLinks, type PreferenceGroup } from './Preferences'
@@ -15,6 +16,7 @@ import { Gallery, GalleryLink } from './Gallery'
 import { Logo, ProfileEditor } from './ProfileEditor'
 import s from '../dashboard.module.css'
 import c from './Settings.module.css'
+import p from './Preferences.module.css'
 
 type Action = BranchAction | { type: 'profile' | 'gallery' | PreferenceGroup }
 type Request = { path: string; method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown; message: string }
@@ -193,6 +195,96 @@ function SettingsDialog({
   }
 }
 
+function SalonIdentity({ salon, logo }: { salon: Salon; logo: string | null }) {
+  return (
+    <div className={c.identity}>
+      <Logo logo={logo} />
+      <div>
+        <h2>{salon.name}</h2>
+        <Link href="/dashboard/domain">
+          <Globe2 size={15} />
+          <bdi dir="ltr">{salon.slug}.getmiray.ir</bdi>
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function SettingsSkeleton({ salon }: { salon: Salon }) {
+  const readOnly = salon.suspended
+  return (
+    <SkeletonGroup className={c.layout} label="در حال دریافت اطلاعات سالن و شعبه‌ها">
+      <div className={c.summary}>
+        <section className={s.panel + ' ' + c.profile}>
+          <SalonIdentity salon={salon} logo={salon.logo ?? null} />
+          {!readOnly && (
+            <>
+              <div className={c.galleryPlaceholder}>
+                <Skeleton width={92} height={14} />
+              </div>
+              <div className={c.editPlaceholder}>
+                <Skeleton height="var(--control-height)" radius="var(--control-radius)" />
+              </div>
+            </>
+          )}
+        </section>
+        <section className={s.panel + ' ' + p.panel}>
+          <h2>تنظیمات نوبت‌ها</h2>
+          {['70%', '52%'].map((width) => (
+            <div key={width} className={p.link}>
+              <Skeleton width={36} height={36} radius={11} />
+              <div className={s.grow}>
+                <div>
+                  <Skeleton width="46%" />
+                </div>
+                <Skeleton width={width} height={11} />
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
+      <section className={c.branches}>
+        <div className={c.row}>
+          <div className={c.capacity}>
+            <h2>شعبه‌ها</h2>
+            <span>
+              <Skeleton width={64} height={12} />
+            </span>
+          </div>
+          {!readOnly && (
+            <Skeleton width={126} height="var(--control-height)" radius="var(--control-radius)" />
+          )}
+        </div>
+        <div className={s.panel + ' ' + c.branch}>
+          <div className={c.row}>
+            <div className={c.name}>
+              <Skeleton width={108} height={17} />
+              <Skeleton width={56} height={23} radius={8} />
+            </div>
+          </div>
+          <div className={c.facts}>
+            {['62%', '32%', '44%'].map((width) => (
+              <div key={width} className={c.factPlaceholder}>
+                <Skeleton width={16} height={16} />
+                <Skeleton width={width} />
+              </div>
+            ))}
+          </div>
+          {!readOnly && (
+            <div className={c.actions}>
+              {Array.from({ length: 4 }, (_, i) => (
+                <div className={c.actionPlaceholder} key={i}>
+                  <Skeleton width="68%" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </SkeletonGroup>
+  )
+}
+
 function Settings({ salon }: { salon: Salon }) {
   const { saveSalon } = useDashboard()
   const [settings, setSettings] = useState<SalonSettings>()
@@ -293,7 +385,7 @@ function Settings({ salon }: { salon: Salon }) {
         </Notice>
       )}
       {!settings ? (
-        !failed && <Loading />
+        !failed && <SettingsSkeleton salon={salon} />
       ) : (
         <>
           {message && (
@@ -304,16 +396,7 @@ function Settings({ salon }: { salon: Salon }) {
           <div className={c.layout}>
             <div className={c.summary}>
               <section className={s.panel + ' ' + c.profile} aria-label="مشخصات سالن">
-                <div className={c.identity}>
-                  <Logo logo={settings.logo} />
-                  <div>
-                    <h2>{settings.salon.name}</h2>
-                    <Link href="/dashboard/domain">
-                      <Globe2 size={15} />
-                      <bdi dir="ltr">{settings.salon.slug}.getmiray.ir</bdi>
-                    </Link>
-                  </div>
-                </div>
+                <SalonIdentity salon={settings.salon} logo={settings.logo} />
                 {settings.description && <p>{settings.description}</p>}
                 {(settings.instagram || settings.telegram || settings.whatsapp) && (
                   <div className={c.channels}>

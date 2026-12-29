@@ -2,23 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  Check,
-  Crop,
-  FlipHorizontal2,
-  LoaderCircle,
-  Maximize,
-  Minus,
-  Plus,
-  RotateCcw,
-  RotateCw,
-  X,
-} from 'lucide-react'
+import { Check, Crop, FlipHorizontal2, Maximize, Minus, Plus, RotateCcw, RotateCw, X } from 'lucide-react'
 import { formatNumber } from '@/lib/numbers'
 import { flipCrop, initialCrop, maxZoom, rotateCrop, transformCrop } from '@/lib/photoCrop'
 import { photoAccept, photoError, thumbnail, type Photo } from '@/lib/thumbnail'
 import { CropImage, CropStage } from './CropStage'
 import { Modal } from './Modal'
+import { Skeleton, SkeletonGroup } from './Skeleton'
 import s from './PhotoEditor.module.css'
 
 const frames = {
@@ -134,7 +124,7 @@ function PhotoEditor({
       <div className={s.body} style={{ '--radius': radius * 100 + '%' } as CSSProperties}>
         <div className={s.header}>
           <div className={s.preview} role="img" aria-label="پیش‌نمایش عکس نهایی">
-            {source && <CropImage source={source} crop={crop} />}
+            {source ? <CropImage source={source} crop={crop} /> : <Skeleton height="100%" />}
           </div>
           <div>
             <h2 id={titleId}>{title}</h2>
@@ -147,10 +137,9 @@ function PhotoEditor({
         {source ? (
           <CropStage source={source} crop={crop} setCrop={setCrop} disabled={busy} />
         ) : (
-          <div className={s.loading} role="status">
-            <LoaderCircle size={24} />
-            در حال آماده‌سازی…
-          </div>
+          <SkeletonGroup className={s.loading} label="در حال آماده‌سازی عکس">
+            <Skeleton height="100%" radius={16} />
+          </SkeletonGroup>
         )}
         <fieldset disabled={!source || busy} className={s.controls} aria-label="تنظیمات عکس">
           <div className={s.zoom} dir="ltr">

@@ -457,16 +457,6 @@
   text-align: center;
   padding: 24px;
 }
-.spin {
-  animation: rotate 0.85s linear infinite;
-  margin: auto;
-  color: var(--brand);
-}
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .shell * {
     animation-duration: 0s;

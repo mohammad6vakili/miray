@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { CircleAlert, CircleMinus, LoaderCircle, RefreshCw } from 'lucide-react'
+import { CircleAlert, CircleMinus, RefreshCw } from 'lucide-react'
+import { Skeleton } from '@/components/Skeleton'
 import {
   api,
   ApiError,
@@ -114,15 +115,13 @@ export function PaymentReturn(props: ReturnProps) {
   return (
     <Dialog title={title} busy={busy} close={close}>
       <div className={b.result} role="status">
-        <span className={s.icon + ' ' + s.rose} aria-hidden>
-          {busy ? (
-            <LoaderCircle className={s.spin} />
-          ) : state === 'cancelled' ? (
-            <CircleMinus />
-          ) : (
-            <CircleAlert />
-          )}
-        </span>
+        {busy ? (
+          <Skeleton width={40} height={40} radius="50%" />
+        ) : (
+          <span className={s.icon + ' ' + s.rose} aria-hidden>
+            {state === 'cancelled' ? <CircleMinus /> : <CircleAlert />}
+          </span>
+        )}
         <p>{description}</p>
         {refId && (
           <strong>
@@ -130,7 +129,9 @@ export function PaymentReturn(props: ReturnProps) {
           </strong>
         )}
       </div>
-      {!busy && (
+      {busy ? (
+        <Skeleton height={44} radius={12} />
+      ) : (
         <div className={s.actions}>
           {state === 'retry' ? (
             <button type="button" className={s.primary + ' ' + s.grow} onClick={retry}>

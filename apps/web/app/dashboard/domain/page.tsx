@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
 import { AddressInput } from '@/components/Inputs'
+import { Skeleton } from '@/components/Skeleton'
 import Link from 'next/link'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpLeft, Check, Copy, Globe2, Link2, RefreshCw, Trash2, CircleX } from 'lucide-react'
@@ -222,9 +223,15 @@ export default function Domain() {
                       ? 'راهنمای اتصال را در ادامه بخوانید. پس از بررسی نهایی، وضعیت دامنه به‌روز می‌شود.'
                       : 'تیم میرای دامنه را بررسی می‌کند. تا دریافت راهنمای اتصال، تنظیمات دامنه را تغییر ندهید.'}
                   </p>
-                  <button className={s.textAction} disabled={refreshing} onClick={checkStatus}>
-                    <RefreshCw className={refreshing ? s.spin : undefined} size={16} />{' '}
-                    {refreshing ? 'در حال بررسی…' : 'بررسی وضعیت'}
+                  <button
+                    className={s.textAction}
+                    disabled={refreshing}
+                    onClick={checkStatus}
+                    aria-busy={refreshing}
+                    aria-label="بررسی وضعیت"
+                  >
+                    <RefreshCw size={16} aria-hidden />
+                    {refreshing ? <Skeleton width={82} height={13} /> : 'بررسی وضعیت'}
                   </button>
                 </div>
               )}

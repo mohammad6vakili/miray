@@ -12,7 +12,6 @@ import {
   Crown,
   FileSpreadsheet,
   Info,
-  LoaderCircle,
   MessageSquareText,
   Minus,
   ReceiptText,
@@ -44,6 +43,7 @@ import {
 } from '@/lib/api'
 import { planChoice } from '@/lib/salon-routes'
 import { PeriodPicker } from './PeriodPicker'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import { useWalletBalance } from '../wallet/Balance'
@@ -55,7 +55,6 @@ import {
   fa,
   handleFailure,
   isActive,
-  Loading,
   Notice,
   PageTitle,
   planName,
@@ -85,7 +84,7 @@ const confirmations: Record<SubscriptionAction, string> = {
 }
 const expired = 'مهلت تأیید این مبلغ تمام شد.'
 const explanations: Record<SubscriptionAction, string> = {
-  purchase: 'اشتراک پس از تسویه فعال می‌شود و تمدید خودکار ندارد.',
+  purchase: 'اشتراک پس از تسویه فعال می‌شود. تمدید دستی است.',
   renew: 'مدت انتخابی به انتهای اشتراک فعلی اضافه می‌شود.',
   upgrade:
     'پلن جدید پس از تسویه فعال می‌شود. فقط اختلاف قیمت دو پلن برای زمان باقی‌مانده محاسبه شده و تاریخ پایان تغییری نمی‌کند.',
@@ -157,7 +156,10 @@ function Checkout({
   const { refresh } = useDashboard()
   const action = subscriptionAction(salon, plan)
   const months = action === 'upgrade' ? 0 : period
-  const [quote, setQuote] = useState<SubscriptionQuote>()
+  const [result, setQuote] = useState<SubscriptionQuote>()
+  // Hide the old amount immediately, even before the effect for the new period runs.
+  const quote =
+    result?.months === months && result.plan === plan && result.action === action ? result : undefined
   const [attempt, setAttempt] = useState(0)
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -168,7 +170,7 @@ function Checkout({
   const wallet = payment.method === 'wallet'
   const due = quote ? (wallet ? quote.walletDue : quote.due) : 0
   const creditUsed = quote ? quote.amount - due : 0
-  const ready = quote && quote.months === months && (!due || payment.ready)
+  const ready = quote && (!due || payment.ready)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -211,11 +213,14 @@ function Checkout({
 
   async function retry() {
     setBusy(true)
+    setQuote(undefined)
+    setIssue('')
     try {
       await refresh()
       setAttempt((n) => n + 1)
     } catch (err) {
       handleFailure(err)
+      setIssue('دریافت مبلغ انجام نشد.')
     } finally {
       setBusy(false)
     }
@@ -255,84 +260,113 @@ function Checkout({
   }
 
   return (
-    <Dialog title={labels[action]} close={close} busy={busy}>
-      <form className={s.stack + ' ' + b.checkout} onSubmit={submit}>
-        <div className={b.checkoutHeading}>
-          <div className={s.row}>
-            <img src={'/photos/' + planImages[plan] + '.webp'} width={46} height={46} alt="" />
-            <div>
-              <h3>پلن {planName(plan)}</h3>
-              <span className={s.subtle}>{salon.name}</span>
+    <Dialog title={labels[action]} close={close} busy={busy} className={b.checkoutDialog}>
+      <form className={b.checkout} data-action={action} onSubmit={submit}>
+        <div className={b.checkoutBody}>
+          <div className={b.checkoutHeading}>
+            <div className={s.row}>
+              <img src={'/photos/' + planImages[plan] + '.webp'} width={46} height={46} alt="" />
+              <div>
+                <h3>پلن {planName(plan)}</h3>
+                <span className={s.subtle}>{salon.name}</span>
+              </div>
             </div>
+            <p>{explanations[action]}</p>
           </div>
-          <p>{explanations[action]}</p>
-        </div>
-        {action !== 'upgrade' && (
-          <div className={s.field}>
-            مدت اشتراک
-            <PeriodPicker value={period} onChange={changePeriod} disabled={busy} />
-          </div>
-        )}
-        {action === 'downgrade' && <LostAccess salon={salon} target={plan} />}
-        {action === 'purchase' && salon.domain && !includesFeature(plan, 'domain') && (
-          <Notice>در این پلن دامنهٔ اختصاصی غیرفعال می‌ماند. آدرس رایگان میرای در دسترس است.</Notice>
-        )}
-        {issue ? (
-          <div className={b.retry}>
-            <p>{issue}</p>
-            <button type="button" className={s.textAction} disabled={busy} onClick={retry}>
-              <RefreshCw size={16} /> محاسبهٔ دوباره
-            </button>
-          </div>
-        ) : !quote || quote.months !== months ? (
-          <Loading />
-        ) : (
-          <div className={b.invoice} aria-live="polite">
-            <div className={s.review}>
-              <div>
-                <span>شروع</span>
-                <strong>
-                  {action === 'purchase' || action === 'upgrade' ? 'پس از تأیید' : dateTime(quote.startsAt)}
-                </strong>
-              </div>
-              <div>
-                <span>{action === 'purchase' ? 'پایان تقریبی' : 'پایان'}</span>
-                <strong>{action === 'purchase' ? date(quote.expiresAt) : dateTime(quote.expiresAt)}</strong>
-              </div>
-              <div>
-                <span>{action === 'upgrade' ? 'اختلاف قیمت' : 'ارزش دوره'}</span>
-                <strong>{money(quote.amount)}</strong>
-              </div>
-              {creditUsed > 0 && (
+          {action !== 'upgrade' && (
+            <div className={s.field + ' ' + b.duration}>
+              مدت اشتراک
+              <PeriodPicker value={period} onChange={changePeriod} disabled={busy} />
+            </div>
+          )}
+          {action === 'downgrade' && <LostAccess salon={salon} target={plan} />}
+          {action === 'purchase' && salon.domain && !includesFeature(plan, 'domain') && (
+            <Notice>در این پلن دامنهٔ اختصاصی غیرفعال می‌ماند. آدرس رایگان میرای در دسترس است.</Notice>
+          )}
+          {issue ? (
+            <div className={b.retry} role="alert">
+              <p>{issue}</p>
+              <button type="button" className={s.textAction} disabled={busy} onClick={retry}>
+                <RefreshCw size={16} /> محاسبهٔ دوباره
+              </button>
+            </div>
+          ) : (
+            <div className={b.invoice} aria-live="polite" aria-busy={!quote}>
+              <div className={s.review}>
                 <div>
-                  <span>از اعتبار اشتراک</span>
-                  <strong>{money(creditUsed)}</strong>
+                  <span>شروع</span>
+                  <strong>
+                    {action === 'purchase' || action === 'upgrade' ? (
+                      'پس از تأیید'
+                    ) : quote ? (
+                      dateTime(quote.startsAt)
+                    ) : (
+                      <Skeleton width={118} />
+                    )}
+                  </strong>
                 </div>
-              )}
-              <div className={b.total}>
-                <b>مبلغ نهایی</b>
-                <strong>{money(due)}</strong>
+                <div>
+                  <span>{action === 'purchase' ? 'پایان تقریبی' : 'پایان'}</span>
+                  <strong>
+                    {!quote ? (
+                      <Skeleton width={action === 'purchase' ? 86 : 118} />
+                    ) : action === 'purchase' ? (
+                      date(quote.expiresAt)
+                    ) : (
+                      dateTime(quote.expiresAt)
+                    )}
+                  </strong>
+                </div>
+                <div>
+                  <span>{action === 'upgrade' ? 'اختلاف قیمت' : 'ارزش دوره'}</span>
+                  <strong>{quote ? money(quote.amount) : <Skeleton width={100} />}</strong>
+                </div>
+                {(quote ? creditUsed > 0 : salon.credit > 0) && (
+                  <div>
+                    <span>از اعتبار اشتراک</span>
+                    <strong>{quote ? money(creditUsed) : <Skeleton width={94} />}</strong>
+                  </div>
+                )}
+                <div className={b.total}>
+                  <b>مبلغ نهایی</b>
+                  <strong>{quote ? money(due) : <Skeleton width={112} />}</strong>
+                </div>
               </div>
+              {(!quote || due > 0) && <PaymentMethods payment={payment} busy={busy} pending={!quote} />}
+              {quote ? (
+                <p className={s.subtle}>{quoteNote(quote, wallet)}</p>
+              ) : (
+                <SkeletonGroup className={b.noteLoading} label="در حال محاسبهٔ مبلغ اشتراک">
+                  <Skeleton width="94%" height={11} />
+                  <Skeleton width="62%" height={11} />
+                </SkeletonGroup>
+              )}
             </div>
-            {due > 0 && <PaymentMethods payment={payment} busy={busy} />}
-            <p className={s.subtle}>{quoteNote(quote, wallet)}</p>
-          </div>
-        )}
+          )}
+        </div>
         <div className={s.actions + ' ' + b.checkoutActions}>
           <button type="button" className={s.secondary} onClick={close} disabled={busy}>
             انصراف
           </button>
           {!issue && (
-            <button type="submit" className={s.primary + ' ' + s.grow} disabled={busy || !ready}>
-              {!quote || quote.months !== months
-                ? 'در حال محاسبه…'
-                : busy
-                  ? 'در حال ثبت…'
-                  : !due
-                    ? confirmations[action]
-                    : wallet
-                      ? 'پرداخت از کیف پول'
-                      : 'پرداخت با زرین‌پال'}
+            <button
+              type="submit"
+              className={s.primary + ' ' + s.grow}
+              disabled={busy || !ready}
+              aria-busy={!quote || busy}
+              aria-label={!quote ? 'در حال محاسبهٔ مبلغ' : undefined}
+            >
+              {!quote ? (
+                <Skeleton width={116} height={14} />
+              ) : busy ? (
+                'در حال ثبت…'
+              ) : !due ? (
+                confirmations[action]
+              ) : wallet ? (
+                'پرداخت از کیف پول'
+              ) : (
+                'پرداخت با زرین‌پال'
+              )}
             </button>
           )}
         </div>
@@ -378,14 +412,11 @@ function History({ salon }: { salon: Salon }) {
             className={s.textAction}
             disabled={downloading}
             aria-busy={downloading}
+            aria-label={downloading ? 'در حال دریافت اکسل' : undefined}
             onClick={download}
           >
-            {downloading ? (
-              <LoaderCircle className={s.spin} size={16} aria-hidden />
-            ) : (
-              <FileSpreadsheet size={16} aria-hidden />
-            )}
-            {downloading ? 'در حال دریافت…' : 'دریافت اکسل'}
+            <FileSpreadsheet size={16} aria-hidden />
+            {downloading ? <Skeleton width={74} height={13} /> : 'دریافت اکسل'}
           </button>
         )}
       </div>
@@ -394,7 +425,19 @@ function History({ salon }: { salon: Salon }) {
           <RefreshCw size={15} /> دریافت دوبارهٔ سوابق
         </button>
       )}
-      {!items && !error && <Loading />}
+      {!items && !error && (
+        <SkeletonGroup className={b.historyLoading} label="در حال دریافت سوابق اشتراک">
+          <div>
+            <Skeleton width="min(130px, 95%)" />
+            <Skeleton width="min(96px, 75%)" height={12} />
+          </div>
+          <div>
+            <Skeleton width={90} />
+            <Skeleton width={54} height={18} radius={12} />
+          </div>
+          <Skeleton width={16} height={16} />
+        </SkeletonGroup>
+      )}
       {items?.length === 0 && (
         <p className={b.empty}>پس از خرید، جزئیات پرداخت و تاریخ هر دوره را اینجا می‌بینید.</p>
       )}

@@ -14,7 +14,7 @@
 .options {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }
 .option {
   display: grid;
@@ -46,7 +46,7 @@
   padding: 0;
   margin: 0;
 }
-.option span {
+.option > span {
   grid-column: 1 / -1;
   font-size: 12px;
   font-weight: 400;
@@ -70,22 +70,35 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-.warning,
-.retry {
+.feedback {
+  margin-block-start: 10px;
+  line-height: 1.85;
+  min-height: 1.85em;
   color: var(--muted);
   font-size: 12px;
-  margin-top: 7px;
 }
-.warning a,
+.feedback a,
 .retry {
   color: var(--brand);
   font-weight: 600;
 }
 .retry {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
   border: 0;
   background: none;
-  padding: 6px 0;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+@media (max-width: 370px) {
+  .option {
+    gap: 3px 5px;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .option > span {
+    font-size: 11px;
+  }
 }

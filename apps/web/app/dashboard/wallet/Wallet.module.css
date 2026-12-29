@@ -3,6 +3,12 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 18px;
 }
+.createPlaceholder[aria-hidden] {
+  width: 170px;
+}
+.balance span[aria-hidden='true'] {
+  opacity: 0.4;
+}
 .balance {
   display: flex;
   flex-direction: column;
@@ -106,6 +112,9 @@
 }
 .accountHead {
   gap: 10px;
+}
+.pendingAccount {
+  padding-block: 13px;
 }
 .bankLogo {
   display: grid;
@@ -281,7 +290,7 @@
 .record + .record {
   border-top: 1px solid var(--line);
 }
-.record:hover {
+button.record:hover {
   background: #fdf9fb;
 }
 .record > span:first-child {
@@ -339,7 +348,8 @@
   }
 }
 @media (max-width: 620px) {
-  .create {
+  .create,
+  .createPlaceholder[aria-hidden] {
     width: 100%;
   }
   .history {
@@ -356,6 +366,9 @@
     grid-template-areas: 'title amount arrow' 'date status arrow';
     gap: 5px 6px;
     font-size: 13px;
+  }
+  div.record {
+    min-height: 78px;
   }
   .record > span:first-child,
   .record > .title span {

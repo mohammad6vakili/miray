@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Clock3, Landmark, Link2, Pencil, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react'
 import { BankLogo, MaskedCard } from '@/components/BankIdentity'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { api, ApiError, persianDigits, type BankAccount, type Salon, type SalonWallet } from '@/lib/api'
-import { errorMessage, fa, handleFailure, Loading, Notice, PageTitle, useDashboard } from '../shared'
+import { errorMessage, fa, handleFailure, Notice, PageTitle, useDashboard } from '../shared'
 import { Activity, Details, type ActivityTab, type Detail } from './Activity'
 import { AccountForm } from './AccountForm'
 import { PaymentForm, type Mutation } from './Forms'
@@ -101,6 +102,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
   const [tab, setTab] = useState<ActivityTab>('all')
   const [detail, setDetail] = useState<Detail | null>(null)
   const [notice, setNotice] = useState('')
+  const pending = !wallet && (!error || loading)
   const readonly = salon.suspended || !!error
   const linksEnabled = !readonly && !!wallet?.gatewayAvailable
   const pendingAccounts = new Set(
@@ -122,6 +124,13 @@ function OwnerWallet({ salon }: { salon: Salon }) {
         title="کیف پول سالن"
         description="پرداخت مشتریان از درگاه میرای به این کیف پول واریز می‌شود."
       >
+        {pending && !salon.suspended && (
+          <Skeleton
+            className={w.createPlaceholder}
+            height="var(--control-height)"
+            radius="var(--control-radius)"
+          />
+        )}
         {linksEnabled && (
           <button className={s.primary + ' ' + w.create} onClick={() => open('link')}>
             <Link2 size={18} /> ساخت لینک پرداخت
@@ -129,7 +138,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
         )}
       </PageTitle>
       <div className={s.stack}>
-        {error && (
+        {error && !pending && (
           <Notice kind="error">
             {error}{' '}
             <button className={s.textAction} onClick={load} disabled={loading}>
@@ -137,11 +146,10 @@ function OwnerWallet({ salon }: { salon: Salon }) {
             </button>
           </Notice>
         )}
-        {!wallet && !error && <Loading />}
-        {wallet && (
+        {(wallet || pending) && (
           <>
             {notice && <Notice kind="success">{notice}</Notice>}
-            <div className={w.top}>
+            <div className={w.top} aria-busy={loading || pending}>
               <section className={s.panel + ' ' + w.balance}>
                 <div className={s.between}>
                   <h2 className={s.row}>
@@ -150,24 +158,31 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                   <button
                     className={w.refresh}
                     aria-label="به‌روزرسانی کیف پول"
-                    disabled={loading}
+                    aria-busy={loading || pending}
+                    disabled={loading || pending}
                     onClick={load}
                   >
-                    <RefreshCw size={17} className={loading ? s.spin : undefined} />
+                    {loading || pending ? (
+                      <Skeleton width={17} height={17} radius="50%" />
+                    ) : (
+                      <RefreshCw size={17} />
+                    )}
                   </button>
                 </div>
                 <div className={w.total} aria-live="polite">
-                  <strong>{fa(wallet.available)}</strong> تومان
+                  <strong>{wallet ? fa(wallet.available) : <Skeleton width="3.5em" height="0.8em" />}</strong>{' '}
+                  تومان
                 </div>
                 <div className={w.balanceFoot}>
                   <span>
-                    <Clock3 size={16} /> رزرو شده برای برداشت <b>{money(wallet.held)}</b>
+                    <Clock3 size={16} /> رزرو شده برای برداشت{' '}
+                    <b>{wallet ? money(wallet.held) : <Skeleton width={54} />}</b>
                   </span>
                   {!salon.suspended && (
                     <button
                       className={s.secondary}
-                      disabled={readonly || !wallet.available}
-                      onClick={() => open(wallet.accounts.length ? 'withdraw' : 'addBeforeWithdrawal')}
+                      disabled={readonly || !wallet?.available}
+                      onClick={() => open(wallet?.accounts.length ? 'withdraw' : 'addBeforeWithdrawal')}
                     >
                       <ArrowUpRight size={17} /> درخواست برداشت
                     </button>
@@ -180,12 +195,24 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                     <Landmark size={19} /> حساب‌های بانکی
                   </h2>
                   {!readonly && (
-                    <button className={s.textAction} onClick={() => open('add')}>
+                    <button className={s.textAction} disabled={!wallet} onClick={() => open('add')}>
                       <Plus size={17} /> افزودن حساب
                     </button>
                   )}
                 </div>
-                {wallet.accounts.length ? (
+                {!wallet ? (
+                  <SkeletonGroup className={w.accountList} label="در حال دریافت حساب‌های بانکی">
+                    <div className={w.accountHead + ' ' + w.pendingAccount}>
+                      <Skeleton width={43} height={43} radius={13} />
+                      <div className={s.grow}>
+                        <Skeleton width="42%" />
+                        <div className={w.accountOwner}>
+                          <Skeleton width="72%" />
+                        </div>
+                      </div>
+                    </div>
+                  </SkeletonGroup>
+                ) : wallet.accounts.length ? (
                   <ul className={w.accountList}>
                     {wallet.accounts.map((account) => {
                       const pending = pendingAccounts.has(account.id)
@@ -244,11 +271,11 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 )}
               </section>
             </div>
-            {!wallet.gatewayAvailable && !salon.suspended && (
+            {wallet && !wallet.gatewayAvailable && !salon.suspended && (
               <Notice>درگاه پرداخت مشتریان در حال حاضر در دسترس نیست.</Notice>
             )}
             <Activity wallet={wallet} tab={tab} setTab={setTab} show={setDetail} />
-            {detail && (
+            {wallet && detail && (
               <Details
                 detail={detail}
                 wallet={wallet}
@@ -257,7 +284,8 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 close={() => setDetail(null)}
               />
             )}
-            {!readonly &&
+            {wallet &&
+              !readonly &&
               (action === 'add' ||
                 action === 'addBeforeWithdrawal' ||
                 (action && typeof action === 'object' && action.kind === 'edit')) && (
@@ -276,7 +304,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                   }}
                 />
               )}
-            {!readonly && (action === 'withdraw' || (action === 'link' && linksEnabled)) && (
+            {wallet && !readonly && (action === 'withdraw' || (action === 'link' && linksEnabled)) && (
               <PaymentForm
                 kind={action}
                 wallet={wallet}
@@ -295,7 +323,7 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 }}
               />
             )}
-            {!readonly && action && typeof action === 'object' && action.kind === 'delete' && (
+            {wallet && !readonly && action && typeof action === 'object' && action.kind === 'delete' && (
               <ConfirmDialog
                 title="حذف حساب بانکی"
                 danger

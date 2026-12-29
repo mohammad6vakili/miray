@@ -30,6 +30,7 @@ import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
+import { Skeleton } from '@/components/Skeleton'
 import { SidebarMenu, type MenuGroup } from '@/components/SidebarMenu'
 import { hasFeature, persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
 import { Avatar } from './account/Avatar'
@@ -179,7 +180,6 @@ function SalonIdentity({ salon, switchSalon }: { salon: Salon; switchSalon: () =
 
 function WalletLink() {
   const { balance } = useWalletBalance()
-  const amount = balance ? fa(balance.available) : balance === null ? 'نامشخص' : '…'
   return (
     <Link className={f.wallet} href={wallet.href} title="مشاهدهٔ کیف پول سالن">
       <span className={f.walletIcon}>
@@ -187,9 +187,16 @@ function WalletLink() {
       </span>
       <span className={f.funds}>
         <span>موجودی کیف پول</span>
-        <strong>
-          {amount}
-          {balance && <small> تومان</small>}
+        <strong aria-busy={balance === undefined}>
+          {balance === undefined ? (
+            <Skeleton width={65} height={12} />
+          ) : balance === null ? (
+            'نامشخص'
+          ) : (
+            <>
+              {fa(balance.available)} <small>تومان</small>
+            </>
+          )}
         </strong>
       </span>
       <ChevronLeft size={16} aria-hidden />
@@ -200,7 +207,7 @@ function WalletLink() {
 function Toolbar({ profile }: { profile: () => void }) {
   const { salon, user } = useDashboard()
   const { account, error } = useSmsBalance()
-  const count = account && !error ? fa(account.total) : error ? '—' : '…'
+  const count = account && !error ? fa(account.total) : error ? '—' : null
   return (
     <header className={f.toolbar}>
       <div className={f.toolbarInner}>
@@ -223,10 +230,14 @@ function Toolbar({ profile }: { profile: () => void }) {
             <Link
               href="/dashboard/sms"
               className={f.credit}
-              aria-label={'موجودی پیامک، ' + count + ' پیامک، مدیریت شارژ'}
+              aria-label={
+                count === null
+                  ? 'در حال دریافت موجودی پیامک'
+                  : 'موجودی پیامک، ' + count + ' پیامک، مدیریت شارژ'
+              }
             >
               <MessageSquareText size={18} />
-              <span>{count} پیامک</span>
+              <span>{count ?? <Skeleton width={24} height={12} />} پیامک</span>
               {!salon.suspended && <Plus size={16} />}
             </Link>
           </>

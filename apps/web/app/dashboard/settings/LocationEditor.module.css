@@ -110,15 +110,10 @@
 }
 .loading {
   position: absolute;
-  inset-block-start: 10px;
-  inset-inline-start: 10px;
+  inset: 0;
+  display: flex;
+  border-radius: 16px;
   background: white;
-  color: var(--muted);
-  padding: 4px 10px;
-  border-radius: 10px;
-  font-size: 12px;
-  pointer-events: none;
-  box-shadow: 0 2px 8px #19122f0d;
 }
 .offline {
   position: absolute;

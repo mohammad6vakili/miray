@@ -13,6 +13,7 @@ import {
 import { BankName, MaskedCard } from '@/components/BankIdentity'
 import { AddressInput } from '@/components/Inputs'
 import { WalletFile } from '@/components/WalletFile'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import {
   persianDigits,
   withdrawalLabels,
@@ -96,16 +97,15 @@ export function Activity({
   setTab,
   show,
 }: {
-  wallet: SalonWallet
+  wallet: SalonWallet | null
   tab: ActivityTab
   setTab: (next: ActivityTab) => void
   show: (value: Detail) => void
 }) {
   const [count, setCount] = useState(10)
-  const entries =
-    tab === 'deposits' ? wallet.entries.filter((entry) => entry.kind === 'customer') : wallet.entries
-  const total =
-    tab === 'withdrawals' ? wallet.withdrawals.length : tab === 'links' ? wallet.links.length : entries.length
+  const { entries: all = [], withdrawals = [], links = [] } = wallet ?? {}
+  const entries = tab === 'deposits' ? all.filter((entry) => entry.kind === 'customer') : all
+  const total = tab === 'withdrawals' ? withdrawals.length : tab === 'links' ? links.length : entries.length
   return (
     <section className={s.panel + ' ' + w.history} aria-label="سوابق کیف پول">
       <div className={w.tabs} role="group" aria-label="نمایش سوابق">
@@ -122,14 +122,27 @@ export function Activity({
           </button>
         ))}
       </div>
-      {!total && (
-        <div className={w.empty}>
-          <ReceiptText size={26} strokeWidth={1.6} />
-          <p>{empty[tab]}</p>
-        </div>
+      {!wallet ? (
+        <SkeletonGroup label="در حال دریافت سوابق کیف پول">
+          {['65%', '48%'].map((width) => (
+            <div key={width} className={w.record}>
+              <Skeleton width={36} height={36} radius={11} />
+              <Skeleton className={w.title} width={'min(' + width + ', 190px)'} />
+              <Skeleton className={w.date} width={92} />
+              <Skeleton className={w.amount} width={76} />
+            </div>
+          ))}
+        </SkeletonGroup>
+      ) : (
+        !total && (
+          <div className={w.empty}>
+            <ReceiptText size={26} strokeWidth={1.6} />
+            <p>{empty[tab]}</p>
+          </div>
+        )
       )}
       {tab === 'withdrawals'
-        ? wallet.withdrawals.slice(0, count).map((item) => (
+        ? withdrawals.slice(0, count).map((item) => (
             <Row
               key={item.id}
               date={item.createdAt}
@@ -146,7 +159,7 @@ export function Activity({
             />
           ))
         : tab === 'links'
-          ? wallet.links.slice(0, count).map((item) => (
+          ? links.slice(0, count).map((item) => (
               <Row
                 key={item.id}
                 date={item.createdAt}

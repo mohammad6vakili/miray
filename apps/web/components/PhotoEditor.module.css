@@ -102,17 +102,7 @@
   height: calc(var(--size) * 1.16);
 }
 .loading {
-  align-content: center;
-  gap: 12px;
-  color: white;
-}
-.loading svg {
-  animation: spin 1s linear infinite;
-}
-@keyframes spin {
-  to {
-    rotate: 360deg;
-  }
+  background: var(--fill);
 }
 .stage {
   cursor: grab;

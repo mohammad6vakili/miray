@@ -58,3 +58,9 @@
     opacity: 0;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open][aria-modal],
+  dialog.sheet[open][aria-modal]::backdrop {
+    animation: none;
+  }
+}

@@ -122,13 +122,9 @@
   color: var(--muted);
   font-size: 12px;
 }
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.ticket .pendingAction {
+  display: block;
+  margin-top: 24px;
 }
 @keyframes pop {
   from {

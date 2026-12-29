@@ -28,7 +28,8 @@ import { Brand } from '@/components/Brand'
 import { BackLink } from '@/components/BackLink'
 import { SalonWizard } from '../dashboard/new/SalonWizard'
 import { SidebarMenu } from '@/components/SidebarMenu'
-import { PanelLoading } from '@/components/PanelLoading'
+import { AdminSkeleton } from './AdminSkeleton'
+import { Skeleton } from '@/components/Skeleton'
 import { date, Alert, Dialog } from './ui'
 import { Records, Overview, type RecordView, type Detail } from './Records'
 import { Actions } from './Actions'
@@ -204,7 +205,7 @@ function AdminPanel() {
     }
   }
 
-  if (!data && !denied && !issue) return <PanelLoading />
+  if (!data && !denied && !issue) return <AdminSkeleton overview={page.key === 'home'} />
 
   if (!data)
     return (
@@ -306,7 +307,7 @@ function AdminPanel() {
             onClick={refresh}
             disabled={busy}
           >
-            <RefreshCw size={17} />
+            {busy ? <Skeleton width={17} height={17} radius="50%" /> : <RefreshCw size={17} />}
           </button>
         </header>
         {notice && !creating && (

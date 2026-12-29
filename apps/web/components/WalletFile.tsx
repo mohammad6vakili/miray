@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileText, Paperclip, X } from 'lucide-react'
 import { api, toast, type WalletAttachment } from '@/lib/api'
+import { Skeleton } from './Skeleton'
 import s from './WalletFile.module.css'
 
 // Load private documents only on demand, through the caller's authenticated route.
@@ -56,10 +57,17 @@ function Attachment({ path, fileName }: { path: string; fileName: string }) {
           </div>
         </>
       ) : (
-        <button className={s.row} type="button" disabled={busy} onClick={load} aria-busy={busy}>
+        <button
+          className={s.row}
+          type="button"
+          disabled={busy}
+          onClick={load}
+          aria-busy={busy}
+          aria-label={busy ? 'در حال دریافت پیوست' : undefined}
+        >
           <Paperclip size={17} aria-hidden />
           <bdi title={fileName}>{fileName}</bdi>
-          <strong>{busy ? 'در حال دریافت…' : 'مشاهده پیوست'}</strong>
+          <strong>{busy ? <Skeleton width={82} height={12} /> : 'مشاهده پیوست'}</strong>
         </button>
       )}
     </div>

@@ -4,7 +4,8 @@ import { AppVersion } from '@/components/AppVersion'
 import { AddressInput, Input } from '@/components/Inputs'
 import { BackButton, BackLink } from '@/components/BackLink'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Check, CircleAlert, CircleCheck, LoaderCircle, Minus, Store } from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, CircleCheck, Minus, Store } from 'lucide-react'
+import { Skeleton } from '@/components/Skeleton'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   api,
@@ -460,13 +461,24 @@ export function SalonWizard(props: WizardProps) {
                     .getmiray.ir
                   </span>
                   {fields.message('slug')}
-                  <div className={s.slugFeedback} id="slug-feedback" role="status" data-status={status}>
+                  <div
+                    className={s.slugFeedback}
+                    id="slug-feedback"
+                    role="status"
+                    data-status={status}
+                    aria-label={status === 'checking' ? messages.checking : undefined}
+                  >
                     {!slugInput['aria-invalid'] && (
                       <>
-                        {status === 'checking' && <LoaderCircle className={s.spin} size={15} aria-hidden />}
                         {status === 'available' && <CircleCheck size={15} aria-hidden />}
                         {invalid && <CircleAlert size={15} aria-hidden />}
-                        {status ? messages[status] : 'با حروف انگلیسی و عدد بنویسید. این آدرس ثابت است.'}
+                        {status === 'checking' ? (
+                          <Skeleton width="50%" height={12} />
+                        ) : status ? (
+                          messages[status]
+                        ) : (
+                          'با حروف انگلیسی و عدد بنویسید. این آدرس ثابت است.'
+                        )}
                         {status === 'failed' && (
                           <button
                             type="button"

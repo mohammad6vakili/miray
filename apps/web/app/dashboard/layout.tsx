@@ -16,6 +16,7 @@ import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { WalletBalanceProvider } from './wallet/Balance'
 import { AppFrame, RegistrationFrame } from './AppFrame'
+import { DashboardSkeleton } from './DashboardSkeleton'
 import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
 
@@ -145,7 +146,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
   }
 
   if (!session || adminRedirect || needsSetup || blockedSetup || restricted) {
-    if (!error) return <PanelLoading />
+    if (!error) return state ? <PanelLoading /> : <DashboardSkeleton path={path} />
 
     return (
       <main className={s.shell}>

@@ -48,8 +48,18 @@
   white-space: pre-line;
   font-size: 14px;
 }
-.profile button {
+.profile button,
+.editPlaceholder {
   width: 100%;
+}
+.editPlaceholder {
+  display: flex;
+  min-width: 164px;
+}
+.galleryPlaceholder {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
 }
 .identity {
   display: grid;
@@ -208,6 +218,10 @@
 .facts > div {
   align-items: flex-start;
 }
+.facts .factPlaceholder {
+  align-items: center;
+  min-height: 1.75em;
+}
 .facts svg {
   color: #857b89;
   width: 16px;
@@ -227,7 +241,10 @@
   padding-block: 5px;
   gap: 6px;
 }
-.actions button {
+.actions button,
+.actionPlaceholder {
+  display: flex;
+  align-items: center;
   flex: 1;
   padding: 7px 4px;
   min-height: 40px;
@@ -240,7 +257,8 @@
     grid-template-columns: 1fr 1fr;
     gap: 0 4px;
   }
-  .actions button {
+  .actions button,
+  .actionPlaceholder {
     justify-content: flex-start;
     padding-inline: 0;
   }
@@ -316,7 +334,8 @@
     width: 100%;
     justify-content: start;
   }
-  .profile button {
+  .profile button,
+  .editPlaceholder {
     width: auto;
   }
 }
@@ -324,7 +343,10 @@
   .layout .profile {
     gap: 14px;
   }
-  .profile button {
+  .profile button,
+  .editPlaceholder,
+  .galleryPlaceholder {
+    justify-content: center;
     order: 2;
     width: 100%;
   }
@@ -340,7 +362,8 @@
   .branches {
     gap: 12px;
   }
-  .actions button {
+  .actions button,
+  .actionPlaceholder {
     font-size: 13px;
     min-height: 44px;
   }

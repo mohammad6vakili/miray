@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { PanelLoading } from '@/components/PanelLoading'
+import { AdminSkeleton } from './AdminSkeleton'
 import { Admin } from './Admin'
 
 export const metadata = {
@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function Page() {
   return (
-    <Suspense fallback={<PanelLoading />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <Admin />
     </Suspense>
   )

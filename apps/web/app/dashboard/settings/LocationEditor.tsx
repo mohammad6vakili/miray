@@ -3,6 +3,7 @@ import { Crosshair, LocateFixed, MapPin, RefreshCw, Trash2 } from 'lucide-react'
 import type { DomEvent, Handler, LatLng, Map as LeafletMap, Marker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import type { Branch, BranchLocation } from '@/lib/api'
 import { Dialog } from '../shared'
 import s from '../dashboard.module.css'
@@ -188,15 +189,15 @@ export function LocationEditor({ branch, busy, close, save }: Props) {
             role="region"
             aria-label="نقشهٔ انتخاب موقعیت شعبه"
             aria-describedby={hint}
-            inert={tiles === 'unavailable'}
+            inert={tiles !== 'ready'}
           />
           <span hidden id={hint}>
             با کلیدهای جهت‌نما نقشه را حرکت دهید و با کلید Enter مرکز نقشه را انتخاب کنید.
           </span>
           {tiles === 'loading' && (
-            <span role="status" className={c.loading}>
-              در حال دریافت نقشه…
-            </span>
+            <SkeletonGroup className={c.loading} label="در حال دریافت نقشه">
+              <Skeleton height="100%" radius={16} />
+            </SkeletonGroup>
           )}
           {tiles === 'unavailable' && (
             <div className={c.offline}>
@@ -209,9 +210,16 @@ export function LocationEditor({ branch, busy, close, save }: Props) {
           )}
         </div>
         <div className={c.tools}>
-          <button className={s.textAction} type="button" disabled={waiting} onClick={locate}>
+          <button
+            className={s.textAction}
+            type="button"
+            disabled={waiting}
+            onClick={locate}
+            aria-busy={waiting}
+            aria-label={waiting ? 'در حال دریافت موقعیت من' : undefined}
+          >
             <Crosshair size={18} />
-            {waiting ? 'در حال دریافت…' : 'موقعیت من'}
+            {waiting ? <Skeleton width="4.5em" /> : 'موقعیت من'}
           </button>
           {point && tiles === 'ready' && (
             <button className={s.textAction} type="button" onClick={() => focusOn(point)}>

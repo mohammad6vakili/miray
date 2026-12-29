@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Select } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { staffKindLabels, staffRoleLabels, type StaffMember, type StaffRoster } from '@/lib/api'
 import { Avatar } from '../account/Avatar'
 import { branchText } from '../ContactEditor'
@@ -94,6 +95,59 @@ function matches(person: StaffMember, status: string) {
     default:
       return true
   }
+}
+
+function RosterColumns({ owner }: { owner: boolean }) {
+  return (
+    <div className={c.cols} aria-hidden data-owner={owner}>
+      <span>همکار</span>
+      <span>شعبه</span>
+      <span>برنامهٔ امروز</span>
+      {owner && <span>ورود به پنل</span>}
+    </div>
+  )
+}
+
+export function RosterSkeleton({ owner }: { owner: boolean }) {
+  return (
+    <SkeletonGroup className={c.roster} label="در حال دریافت فهرست کارکنان">
+      <div className={c.controls}>
+        <div className={c.tabs}>
+          {[64, 104, 90].map((width) => (
+            <Skeleton key={width} height={40} width={width} radius={10} />
+          ))}
+        </div>
+        <div className={c.tools}>
+          <Skeleton className={c.search} width={187} height="var(--tool-height)" radius={10} />
+          <Skeleton width={78} height="var(--tool-height)" radius={10} />
+        </div>
+      </div>
+      <RosterColumns owner={owner} />
+      {[95, 74, 112].map((width) => (
+        <div className={c.person} data-owner={owner} key={width}>
+          <div className={c.identity}>
+            <Skeleton width={44} height={44} radius="50%" />
+            <div className={s.grow}>
+              <strong>
+                <Skeleton width={width} />
+              </strong>
+              <small>
+                <Skeleton width={width * 0.7} height={11} />
+              </small>
+            </div>
+          </div>
+          <div className={c.branch}>
+            <Skeleton width={84} />
+          </div>
+          <div className={c.shift}>
+            <Skeleton width={114} />
+          </div>
+          {owner && <Skeleton className={c.status} width={64} height={22} radius={20} />}
+          <Skeleton className={c.arrow} width={12} height={12} />
+        </div>
+      ))}
+    </SkeletonGroup>
+  )
 }
 
 export function Roster({
@@ -206,12 +260,7 @@ export function Roster({
           </button>
         </div>
       )}
-      <div className={c.cols} aria-hidden data-owner={owner}>
-        <span>همکار</span>
-        <span>شعبه</span>
-        <span>برنامهٔ امروز</span>
-        {owner && <span>ورود به پنل</span>}
-      </div>
+      <RosterColumns owner={owner} />
       {entries.slice(0, page * step).map(({ member: m, assigned, names }) => {
         const active = assigned.filter((b) => b.active && (!filters.branch || b.id === filters.branch))
         const hours = [...new Set(active.map((b) => workingHours(m, b, today)))]
@@ -239,7 +288,7 @@ export function Roster({
             </span>
             <span className={c.branch}>{names}</span>
             <span className={c.shift} data-leave={text === 'مرخصی'}>
-              <span>امروز</span>
+              <span className={c.todayLabel}>امروز</span>
               {text}
             </span>
             {owner && (

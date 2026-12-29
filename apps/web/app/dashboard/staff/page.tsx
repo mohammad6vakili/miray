@@ -3,9 +3,10 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { FileSpreadsheet, Plus, UsersRound } from 'lucide-react'
+import { Skeleton } from '@/components/Skeleton'
 import { downloadExcel, hasFeature, plans, type Salon, type StaffMember } from '@/lib/api'
-import { Dialog, fa, handleFailure, Loading, Notice, PageTitle, useDashboard } from '../shared'
-import { Roster } from './Roster'
+import { Dialog, fa, handleFailure, Notice, PageTitle, useDashboard } from '../shared'
+import { Roster, RosterSkeleton } from './Roster'
 import { StaffEditor } from './StaffEditor'
 import { StaffDetails, type StaffAction } from './StaffDetails'
 import { useStaff, useToday } from './useStaff'
@@ -20,6 +21,7 @@ function Staff({ salon }: { salon: Salon }) {
   const [exporting, setExporting] = useState(false)
   const today = useToday()
   const owner = !salon.staff
+  const loading = !roster && !error
   const editable = owner && hasFeature(salon, 'staff') && roster?.providerLimit !== 0
   const members = roster?.members ?? []
   const enabled = members.filter((m) => m.enabled && m.kind === 'provider').length
@@ -85,17 +87,27 @@ function Staff({ salon }: { salon: Salon }) {
       <PageTitle
         title="کارکنان"
         description={
-          !owner
-            ? 'برنامهٔ همکاران شعبه‌های شما'
-            : !roster || !members.length
-              ? undefined
-              : editable
-                ? limit == null
-                  ? fa(enabled) + ' خدمت‌دهنده · ظرفیت نامحدود'
-                  : 'ظرفیت خدمت‌دهندگان · ' + fa(enabled) + ' از ' + fa(limit) + ' نفر'
-                : fa(members.length) + ' همکار'
+          !owner ? (
+            'برنامهٔ همکاران شعبه‌های شما'
+          ) : loading ? (
+            <Skeleton width="14em" />
+          ) : !members.length ? undefined : editable ? (
+            limit == null ? (
+              fa(enabled) + ' خدمت‌دهنده · ظرفیت نامحدود'
+            ) : (
+              'ظرفیت خدمت‌دهندگان · ' + fa(enabled) + ' از ' + fa(limit) + ' نفر'
+            )
+          ) : (
+            fa(members.length) + ' همکار'
+          )
         }
       >
+        {loading && owner && (
+          <div className={s.actions + ' ' + c.pendingActions}>
+            <Skeleton height="var(--control-height)" radius="var(--control-radius)" />
+            {editable && <Skeleton height="var(--control-height)" radius="var(--control-radius)" />}
+          </div>
+        )}
         {roster && owner && members.length > 0 && (
           <div className={s.actions}>
             <button
@@ -124,7 +136,7 @@ function Staff({ salon }: { salon: Salon }) {
         )}
         {message && <Notice kind="success">{message}</Notice>}
         {!roster ? (
-          !error && <Loading />
+          !error && <RosterSkeleton owner={owner} />
         ) : (
           <>
             {!editable && owner && members.length > 0 && (

@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import {
   activePlan,
   ApiError,
@@ -165,7 +165,7 @@ export function PageTitle({
 }: {
   title: string
   back?: BackDestination
-  description?: string
+  description?: ReactNode
   children?: ReactNode
 }) {
   const heading = (
@@ -206,30 +206,29 @@ export function Notice({
   )
 }
 
-export function Loading() {
-  return (
-    <div role="status" aria-label="در حال دریافت اطلاعات" className={s.row}>
-      <LoaderCircle className={s.spin} size={25} aria-hidden />
-    </div>
-  )
-}
-
 export function Dialog({
   children,
   back,
   title,
   close,
+  className,
   busy = false,
 }: {
   children: ReactNode
   title: string
   back?: BackAction
+  className?: string
   close: () => void
   busy?: boolean
 }) {
   const titleId = useId()
   return (
-    <Modal className={s.dialog} titleId={titleId} busy={busy} onClose={close}>
+    <Modal
+      className={className ? s.dialog + ' ' + className : s.dialog}
+      titleId={titleId}
+      busy={busy}
+      onClose={close}
+    >
       <div className={s.between}>
         <div className={s.row}>
           {back && <BackButton {...back} disabled={busy || back.disabled} />}

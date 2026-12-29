@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useState } from 'react'
 import { CreditCard, RefreshCw, Wallet } from 'lucide-react'
 import { formatNumber, type WalletBalance } from '@/lib/api'
+import { Skeleton } from './Skeleton'
 import s from './PaymentMethods.module.css'
 
 export type PaymentMethod = 'gateway' | 'wallet'
@@ -44,14 +45,17 @@ export function usePaymentMethod(
 export function PaymentMethods({
   payment,
   busy,
+  pending = false,
 }: {
   payment: ReturnType<typeof usePaymentMethod>
   busy: boolean
+  pending?: boolean
 }) {
   const name = useId()
   const { method, choose, gatewayAvailable, balance, enough, retry } = payment
+  const checking = pending || balance === undefined
   return (
-    <fieldset className={s.methods} disabled={busy}>
+    <fieldset className={s.methods} disabled={busy || pending} aria-busy={checking}>
       <legend>روش پرداخت</legend>
       <div className={s.options}>
         <label className={s.option}>
@@ -59,27 +63,29 @@ export function PaymentMethods({
             type="radio"
             name={name}
             value="wallet"
-            checked={method === 'wallet'}
+            checked={!pending && method === 'wallet'}
             disabled={!enough}
             onChange={() => choose('wallet')}
           />
           <Wallet size={17} aria-hidden />
           کیف پول سالن
           <span aria-live="polite">
-            {balance === undefined
-              ? 'دریافت موجودی…'
-              : balance === null
-                ? 'موجودی نامشخص'
-                : formatNumber(balance) + ' تومان موجودی'}
+            {checking ? (
+              <Skeleton width="70%" height={11} />
+            ) : balance === null ? (
+              'موجودی نامشخص'
+            ) : (
+              formatNumber(balance) + ' تومان موجودی'
+            )}
           </span>
         </label>
-        {gatewayAvailable && (
+        {(pending || gatewayAvailable) && (
           <label className={s.option}>
             <input
               type="radio"
               name={name}
               value="gateway"
-              checked={method === 'gateway'}
+              checked={!pending && method === 'gateway'}
               onChange={() => choose('gateway')}
             />
             <CreditCard size={17} aria-hidden />
@@ -88,15 +94,21 @@ export function PaymentMethods({
           </label>
         )}
       </div>
-      {balance === null ? (
-        <button type="button" className={s.retry} onClick={retry}>
-          <RefreshCw size={14} aria-hidden /> دریافت دوبارهٔ موجودی
-        </button>
-      ) : balance !== undefined && !enough ? (
-        <p className={s.warning}>
-          موجودی کیف پول کافی نیست. {!busy && <Link href="/dashboard/wallet">مشاهدهٔ کیف پول</Link>}
-        </p>
-      ) : null}
+      <div
+        className={s.feedback}
+        role="status"
+        aria-label={checking ? 'در حال دریافت موجودی کیف پول' : undefined}
+      >
+        {checking ? (
+          <Skeleton width="58%" height={11} />
+        ) : balance === null ? (
+          <button type="button" className={s.retry} onClick={retry} disabled={busy}>
+            <RefreshCw size={14} aria-hidden /> دریافت دوبارهٔ موجودی
+          </button>
+        ) : !enough ? (
+          <p>موجودی کیف پول کافی نیست. {!busy && <Link href="/dashboard/wallet">مشاهدهٔ کیف پول</Link>}</p>
+        ) : null}
+      </div>
     </fieldset>
   )
 }

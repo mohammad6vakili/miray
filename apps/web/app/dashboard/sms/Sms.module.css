@@ -103,6 +103,10 @@
   gap: 6px;
   align-items: baseline;
 }
+.note .pendingNote {
+  display: grid;
+  gap: inherit;
+}
 .note svg {
   align-self: flex-start;
   margin-top: 4px;
@@ -146,6 +150,14 @@
 .history .empty {
   font-size: 13px;
   margin-top: 12px;
+}
+.pendingReceipt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 @media (max-width: 720px) {
   .cards {

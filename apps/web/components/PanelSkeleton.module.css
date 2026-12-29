@@ -1,0 +1,80 @@
+.menu {
+  min-height: 0;
+  overflow: clip;
+}
+.menu > div,
+.rows > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.menu > div:nth-child(3n + 2) {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 14px;
+}
+.rows > div {
+  padding: 14px 18px;
+  border-top: 1px solid var(--border);
+}
+.rows > div > :last-child,
+.setupAction {
+  margin-inline-start: auto;
+}
+.adminTitle {
+  justify-content: space-between;
+}
+.adminTitle > span[aria-hidden],
+.adminAccount div > span:first-child {
+  display: inline-block;
+}
+.metricText {
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+}
+.mobileItems {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  min-height: 65px;
+}
+.mobileItems > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.wizardImage {
+  flex: 1;
+  min-height: 84px;
+}
+.wizardImage + div {
+  column-gap: 16px;
+}
+.pageTitle {
+  min-height: 40px;
+}
+@media (max-width: 800px) {
+  span.plan {
+    display: none;
+  }
+}
+@container (min-width: 561px) {
+  .banner {
+    min-height: 220px;
+  }
+}
+@container (max-width: 680px) {
+  .wallet {
+    min-height: 120px;
+  }
+}
+@container (max-width: 748px) {
+  .setupAction {
+    flex: 1;
+  }
+}
