@@ -2,6 +2,7 @@ import type { BackAction } from '@/components/BackLink'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { BriefcaseBusiness, Camera, Check, Scissors, ShieldCheck, Trash2, UserRound } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { normalizePhone } from '@/lib/numbers'
 import { FieldError, Select, validation } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
 import { usePhotoEditor } from '@/components/PhotoEditor'
@@ -75,12 +76,6 @@ const kinds = [
   { value: 'employee', icon: BriefcaseBusiness },
 ] as const
 
-function mobile(value: string) {
-  return englishDigits(value)
-    .replace(/[\s()-]/g, '')
-    .replace(/^(?:\+98|0098)/, '0')
-}
-
 function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'>) {
   const { user } = useDashboard()
   const photoButton = useRef<HTMLButtonElement>(null)
@@ -110,7 +105,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
     name: fullNameError,
     phone: (value) => {
       if (member?.invited) return ''
-      const phone = mobile(value)
+      const phone = normalizePhone(value)
       return (
         validation.phone(value) ||
         (phone === user.phone
@@ -143,7 +138,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
     const name = normalizeFullName(String(form.get('name')))
     const specialty = String(form.get('specialty')).trim()
     const changed: Partial<StaffMember> = {}
-    const nextPhone = mobile(String(form.get('phone')))
+    const nextPhone = normalizePhone(String(form.get('phone')))
     if (member?.phone !== nextPhone) changed.phone = nextPhone
     if (!member || englishDigits(name) !== englishDigits(member.name)) changed.name = name
     if (!member || englishDigits(specialty) !== englishDigits(member.specialty)) changed.specialty = specialty

@@ -13,9 +13,16 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import { randomUUID } from 'node:crypto'
-import type { AdminData, Salon, User, SmsPayment } from '../../../packages/contracts/index.js'
+import {
+  normalizeFullName,
+  type AdminData,
+  type Salon,
+  type User,
+  type SmsPayment,
+} from '../../../packages/contracts/index.js'
 import { Access, asUser, domainEligible, salonColumns } from './access.js'
 import { Database } from './database.js'
+import { insertSalon, salonAvailability, salonDraft } from './salon-creation.js'
 import { smsPaymentsQuery } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { domain, field, flag, id, phone, type Fields } from './validation.js'
@@ -100,6 +107,65 @@ export class AdminController {
             'SELECT id,name,phone,salon_name AS "salonName",preferred_time AS time,done,created_at AS "createdAt" FROM demos ORDER BY created_at DESC',
           ),
         }
+      },
+      { admin: true },
+    )
+  }
+
+  @Get('salons/availability/:slug')
+  async availability(@Req() req: Request, @Param('slug') candidate: string) {
+    await this.access.admin(req)
+    return salonAvailability(this.db, candidate)
+  }
+
+  @Post('salons')
+  async createSalon(@Req() req: Request, @Body() data: Fields): Promise<AdminData['salons'][number]> {
+    const admin = await this.access.admin(req)
+    const ownerPhone = phone(data.ownerPhone)
+    if (ownerPhone === admin.phone)
+      throw new BadRequestException({
+        code: 'ADMIN_OWNER',
+        message: 'شمارهٔ مدیر میرای نمی‌تواند شمارهٔ صاحب سالن باشد.',
+      })
+    const draft = salonDraft(data, 'admin')
+    return this.db.transaction(
+      async (q) => {
+        // Admin creation verifies the number only for this operation. It never issues a login session.
+        type Owner = Pick<User, 'id' | 'phone' | 'name'>
+        const [created] = await q<Owner>(
+          'INSERT INTO users(phone,name) VALUES ($1,$2) ON CONFLICT(phone) DO NOTHING RETURNING id,phone,name',
+          [ownerPhone, draft.ownerName],
+        )
+        const ownerId =
+          created?.id ??
+          found(await q<{ id: string }>('SELECT id FROM users WHERE phone=$1', [ownerPhone])).id
+        // Take the unique ownership claim before locking an existing profile, in the same
+        // order as self-registration. A name mismatch rolls back the whole operation.
+        let salon = await insertSalon(q, ownerId, draft)
+        const owner =
+          created ??
+          found(
+            await q<Owner>('SELECT id,phone,name FROM users WHERE id=$1 AND phone=$2 FOR SHARE', [
+              ownerId,
+              ownerPhone,
+            ]),
+          )
+        if (normalizeFullName(owner.name) !== draft.ownerName) {
+          throw new ConflictException({
+            code: 'OWNER_NAME_MISMATCH',
+            message: 'نام صاحب سالن با نام ثبت‌شده برای این شماره مطابقت ندارد.',
+          })
+        }
+
+        if ('plan' in data || 'months' in data) {
+          salon = await this.subscriptions.grantByAdmin(q, salon.id, admin.id, {
+            plan: data.plan,
+            months: data.months,
+            billingRevision: salon.billingRevision,
+            requestId: randomUUID(),
+          })
+        }
+        return { ...salon, owner: asUser(owner) }
       },
       { admin: true },
     )

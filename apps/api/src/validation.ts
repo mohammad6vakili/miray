@@ -132,7 +132,10 @@ export function domain(value: unknown) {
   return host
 }
 
-export async function unique<T>(operation: Promise<T>, message: string): Promise<T> {
+export async function unique<T>(
+  operation: Promise<T>,
+  message: string | { code: string; message: string },
+): Promise<T> {
   try {
     return await operation
   } catch (error) {

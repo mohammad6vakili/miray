@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, CircleAlert, Search, X } from 'lucide-react'
 import { englishDigits, toastEvent } from '@/lib/api'
+import { normalizePhone } from '@/lib/numbers'
 import { Input } from './Inputs'
 import styles from './Controls.module.css'
 
@@ -20,9 +21,7 @@ export { toast } from '@/lib/api'
 export const validation = {
   phone(value: string) {
     if (!value.trim()) return 'شماره موبایل را وارد کنید.'
-    const phone = englishDigits(value)
-      .replace(/[\s()-]/g, '')
-      .replace(/^(?:\+98|0098)/, '0')
+    const phone = normalizePhone(value)
     return /^09\d{9}$/.test(phone) ? '' : 'شماره موبایل باید ۱۱ رقم باشد و با ۰۹ شروع شود.'
   },
   required(value: string, label: string, min = 1) {

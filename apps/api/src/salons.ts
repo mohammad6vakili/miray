@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { BranchAddress, Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
+import type { BranchAddress, Payment, Salon } from '../../../packages/contracts/index.js'
 import {
   Access,
   domainEligible,
@@ -26,25 +26,10 @@ import {
   sessionHash,
 } from './access.js'
 import { Database } from './database.js'
+import { alreadyOwned, insertSalon, salonAvailability, salonDraft } from './salon-creation.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
-import {
-  branchAddress,
-  domain,
-  field,
-  fullName,
-  parseSalonSlug,
-  phone,
-  unique,
-  type Fields,
-} from './validation.js'
-
-function alreadyOwned() {
-  return new ConflictException({
-    code: 'SALON_ALREADY_OWNED',
-    message: 'با این شماره قبلاً یک سالن ثبت شده است. برای افزودن شعبه به «سالن و شعبه‌ها» بروید.',
-  })
-}
+import { branchAddress, domain, field, phone, unique, type Fields } from './validation.js'
 
 @Controller('salons')
 export class SalonsController {
@@ -70,21 +55,16 @@ export class SalonsController {
   }
 
   @Get('availability/:slug')
-  async availability(@Req() req: Request, @Param('slug') candidate: string): Promise<SlugAvailability> {
+  async availability(@Req() req: Request, @Param('slug') candidate: string) {
     await this.creationUser(req)
-    const { slug, reserved } = parseSalonSlug(candidate)
-    if (reserved) return { status: 'reserved' }
-    const [match] = await this.db.scoped({ slug })('SELECT 1 FROM salons WHERE slug=$1', [slug])
-    return { status: match ? 'taken' : 'available' }
+    return salonAvailability(this.db, candidate)
   }
 
   @Post()
   async create(@Req() req: Request, @Body() data: Fields, @Res({ passthrough: true }) res: Response) {
     const user = await this.creationUser(req)
-    const { slug, reserved } = parseSalonSlug(data.slug)
-    if (reserved) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
-    const ownerName = fullName(data.ownerName)
-    const { province, city, address } = branchAddress(data)
+    const draft = salonDraft(data, 'owner')
+    const { ownerName } = draft
     const registering = 'needsSalon' in user
     const ownerId = registering ? randomUUID() : user.id
     const result = await this.db.transaction(
@@ -106,24 +86,8 @@ export class SalonsController {
           // attach the stale registration to it or change its owner's name.
           if (!created) return null
         }
-        const [salon] = await unique(
-          q<Salon>(
-            `INSERT INTO salons(owner_id,name,slug,province,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6,$7)
-            ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
-            [
-              ownerId,
-              field(data.name, 'نام سالن', 100, 2),
-              slug,
-              province,
-              city,
-              address,
-              phone(data.phone, false),
-            ],
-          ),
-          'این آدرس قبلاً انتخاب شده است. آدرس دیگری وارد کنید.',
-        )
+        const salon = await insertSalon(q, ownerId, draft)
         // Only the winning insert can update the authenticated owner's account.
-        if (!salon) throw alreadyOwned()
         if (!registering)
           await q('UPDATE users SET name=$1 WHERE id=$2 AND name IS DISTINCT FROM $1', [ownerName, ownerId])
         return { salon, setCookie: registering ? await issueSession(q, req, { userId: ownerId }) : null }

@@ -2,6 +2,12 @@ export function englishDigits(value: string) {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15))
 }
 
+export function normalizePhone(value: string) {
+  return englishDigits(value)
+    .replace(/[\s()-]/g, '')
+    .replace(/^(?:\+98|0098)/, '0')
+}
+
 export function persianDigits(value: string) {
   return value.replace(/[0-9٠-٩]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[digit.charCodeAt(0) & 15])
 }

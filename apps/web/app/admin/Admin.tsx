@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
+  Plus,
   RefreshCw,
   Store,
   Users,
@@ -24,6 +25,8 @@ import { api, ApiError, onSessionChange, type AuthState, type AdminData } from '
 import { MobileSheets } from '@/components/Modal'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
+import { BackLink } from '@/components/BackLink'
+import { SalonWizard } from '../dashboard/new/SalonWizard'
 import { SidebarMenu } from '@/components/SidebarMenu'
 import { PanelLoading } from '@/components/PanelLoading'
 import { date, Alert, Dialog } from './ui'
@@ -83,7 +86,8 @@ function AdminPanel() {
   const [data, setData] = useState<AdminData>()
   const [trail, setTrail] = useState<Detail[]>([])
   const detail = trail.at(-1)
-  const salonDetail = page.key === 'salons' ? params.get('detail') : null
+  const creating = page.key === 'salons' && params.get('create') === '1'
+  const salonDetail = page.key === 'salons' && !creating ? params.get('detail') : null
   const [issue, setIssue] = useState('')
   const [denied, setDenied] = useState(false)
   const [busy, setBusy] = useState(true)
@@ -160,7 +164,7 @@ function AdminPanel() {
 
   useEffect(() => {
     setTrail(salonDetail ? [{ type: 'salons', id: salonDetail }] : [])
-  }, [page.key, salonDetail])
+  }, [page.key, salonDetail, creating])
   useEffect(() => {
     setNotice('')
   }, [page.key])
@@ -283,7 +287,13 @@ function AdminPanel() {
       </aside>
       <main className={styles.main} aria-busy={busy}>
         <header className={styles.title}>
-          <h1>{page.title}</h1>
+          {creating && <BackLink href={page.href} label="بازگشت به فهرست سالن‌ها" />}
+          <h1>{creating ? 'ایجاد سالن' : page.title}</h1>
+          {page.key === 'salons' && !creating && (
+            <Link className={styles.primary} href="/admin?tab=salons&create=1">
+              <Plus size={17} aria-hidden /> ایجاد سالن
+            </Link>
+          )}
           <span>
             <CalendarDays size={17} />
             {date(new Date().toISOString())}
@@ -299,12 +309,25 @@ function AdminPanel() {
             <RefreshCw size={17} />
           </button>
         </header>
-        {notice && (
+        {notice && !creating && (
           <div className={styles.notice}>
             <Alert success>{notice}</Alert>
           </div>
         )}
-        {page.key === 'home' ? (
+        {creating ? (
+          <SalonWizard
+            key={params.get('user')}
+            mode="admin"
+            data={data}
+            initialPhone={data.users.find((user) => user.id === params.get('user'))?.phone}
+            refresh={refresh}
+            onCreated={(salon) => {
+              setNotice('«' + salon.name + '» با موفقیت ثبت شد.')
+              router.replace(page.href)
+              void refresh()
+            }}
+          />
+        ) : page.key === 'home' ? (
           <Overview data={data} open={openDetail} />
         ) : page.key === 'wallet' ? (
           <WalletPanel
@@ -339,7 +362,7 @@ function AdminPanel() {
           <AppVersion className={styles.version} />
         </Dialog>
       )}
-      {detail && (
+      {detail && !creating && (
         <Actions
           key={detail.type + detail.id}
           data={data}

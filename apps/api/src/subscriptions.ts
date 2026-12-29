@@ -263,30 +263,26 @@ export class Subscriptions {
 
   async subscribe(salonId: string, actorId: string, data: Fields, source: 'admin') {
     if (source !== 'admin') throw new ForbiddenException()
+    return this.db.transaction((q) => this.grantByAdmin(q, salonId, actorId, data), { admin: true })
+  }
+
+  // The initial grant must commit or roll back with its salon and owner.
+  async grantByAdmin(q: Query, salonId: string, actorId: string, data: Fields) {
     const choice = selection(data)
     const requestId = field(data.requestId, 'شناسه درخواست', 128, 8)
-    return this.db.transaction(
-      async (q) => {
-        const salon = await lockedSalon(q, salonId, actorId, true)
-        const [existing] = await q<Pick<Payment, 'plan' | 'months' | 'source'>>(
-          'SELECT plan, months, source FROM payments WHERE salon_id=$1 AND actor_id=$2 AND request_id=$3',
-          [salonId, actorId, requestId],
-        )
-        if (existing) {
-          if (
-            existing.plan !== choice.plan ||
-            existing.months !== choice.months ||
-            existing.source !== source
-          )
-            throw reused()
-          return current(q, salonId)
-        }
-        checkState(salon)
-        if (data.billingRevision !== salon.billingRevision) throw stale()
-        return apply(q, salon, actorId, requestId, await grant(q, salon, choice), null)
-      },
-      { admin: true },
+    const salon = await lockedSalon(q, salonId, actorId, true)
+    const [existing] = await q<Pick<Payment, 'plan' | 'months' | 'source'>>(
+      'SELECT plan, months, source FROM payments WHERE salon_id=$1 AND actor_id=$2 AND request_id=$3',
+      [salonId, actorId, requestId],
     )
+    if (existing) {
+      if (existing.plan !== choice.plan || existing.months !== choice.months || existing.source !== 'admin')
+        throw reused()
+      return current(q, salonId)
+    }
+    checkState(salon)
+    if (data.billingRevision !== salon.billingRevision) throw stale()
+    return apply(q, salon, actorId, requestId, await grant(q, salon, choice), null)
   }
 
   async checkout(

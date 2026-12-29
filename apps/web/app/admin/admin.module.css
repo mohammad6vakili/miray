@@ -710,7 +710,9 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 48px);
-  z-index: 2;
+  z-index: 5;
+  pointer-events: none;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   box-shadow: 0 5px 20px #3d2a4812;
 }

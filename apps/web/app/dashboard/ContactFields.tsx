@@ -1,5 +1,6 @@
 import { useId, useState, type ChangeEvent } from 'react'
 import { FieldError, Select } from '@/components/Controls'
+import { normalizePhone } from '@/lib/numbers'
 import { Input, Textarea } from '@/components/Inputs'
 import { branchAddressErrors, englishDigits, iranianProvinces, type BranchAddress } from '@/lib/api'
 import s from './dashboard.module.css'
@@ -8,9 +9,7 @@ const provinces = iranianProvinces.map((name) => ({ value: name, label: name }))
 type ContactDraft = BranchAddress & { phone: string }
 
 function contactPhoneError(value: string) {
-  const phone = englishDigits(value)
-    .replace(/[\s()-]/g, '')
-    .replace(/^(?:\+98|0098)/, '0')
+  const phone = normalizePhone(value)
   return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
 }
 

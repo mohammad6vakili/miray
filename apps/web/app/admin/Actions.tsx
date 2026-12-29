@@ -341,7 +341,13 @@ export function Actions({ busy, data, detail: { type, id }, open, back, onClose,
           {!user.isAdmin && (
             <>
               <h3>سالن ثبت‌شده</h3>
-              {owned ? showSalon(owned.id) : <p className={styles.hint}>هنوز سالنی ساخته نشده است.</p>}
+              {owned ? (
+                showSalon(owned.id)
+              ) : (
+                <Link className={styles.secondary} href={'/admin?tab=salons&create=1&user=' + user.id}>
+                  ایجاد سالن برای این کاربر
+                </Link>
+              )}
             </>
           )}
         </>,

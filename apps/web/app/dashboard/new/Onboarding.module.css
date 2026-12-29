@@ -4,6 +4,17 @@
   container-type: inline-size;
   scroll-margin-top: calc(var(--header) + 10px);
 }
+.wizard.embedded {
+  min-height: 0;
+  background: transparent;
+  scroll-margin-top: 80px;
+}
+.ownerFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
 .card {
   display: grid;
   grid-template-columns: 35% minmax(0, 1fr);
@@ -192,11 +203,11 @@
 .form[data-back='true'] .content {
   --slide: 12px;
 }
-.heading h1 {
+.heading :is(h1, h2) {
   font-size: 23px;
   line-height: 1.55;
 }
-.heading h1:focus {
+.heading :is(h1, h2):focus {
   outline: none;
 }
 .heading p {
@@ -423,7 +434,7 @@
   .content {
     gap: 16px;
   }
-  .heading h1 {
+  .heading :is(h1, h2) {
     font-size: 20px;
   }
   .heading p {
@@ -462,7 +473,7 @@
     align-self: start;
     margin-top: 12px;
   }
-  .heading h1 {
+  .heading :is(h1, h2) {
     font-size: 18px;
   }
   .planName,
