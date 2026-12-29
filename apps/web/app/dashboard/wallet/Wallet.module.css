@@ -6,7 +6,8 @@
 .createPlaceholder[aria-hidden] {
   width: 170px;
 }
-.balance span[aria-hidden='true'] {
+.balance .total span[aria-hidden='true'],
+.balanceFoot > span span[aria-hidden='true'] {
   opacity: 0.4;
 }
 .balance {
@@ -75,11 +76,7 @@
 .balanceFoot b {
   font-size: 14px;
 }
-.balanceFoot button {
-  color: var(--brand);
-  border: none;
-}
-.balanceFoot button:disabled {
+.balanceActions > button:disabled {
   cursor: default;
 }
 .balanceActions {
@@ -89,12 +86,12 @@
   justify-content: flex-start;
   gap: 8px;
 }
-.balanceFoot .withdrawAction {
+.balanceActions > .withdrawAction {
   border: 1px solid #ffffff66;
   background: transparent;
   color: white;
 }
-.balanceFoot .withdrawAction:enabled:hover {
+.balanceActions > .withdrawAction:enabled:hover {
   background: #ffffff24;
 }
 .accounts > div {
@@ -399,7 +396,7 @@ button.record:hover {
   }
 }
 @media (max-width: 460px) {
-  .balanceActions button {
+  .balanceActions > button {
     flex: 1 1 auto;
   }
   .accounts > div button,

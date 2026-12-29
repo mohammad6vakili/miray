@@ -172,7 +172,7 @@ function DepositForm({
               </button>
             ))}
           </div>
-          <div className={s.actions}>
+          <div className={s.actions + ' ' + d.actions}>
             <button type="button" className={s.secondary} disabled={busy} onClick={close}>
               انصراف
             </button>

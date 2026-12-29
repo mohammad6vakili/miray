@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
   type ClipboardEvent,
 } from 'react'
-import { ArrowLeft, PencilLine, RefreshCw, Smartphone } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Smartphone } from 'lucide-react'
 import Link from 'next/link'
 import { api, ApiError, englishDigits, persianDigits, formatNumber, type AuthState } from '@/lib/api'
 import { signInDestination } from '@/lib/salon-routes'
@@ -189,24 +189,23 @@ export function SignIn({
   return (
     <main className={s.wrap}>
       <section className={s.card}>
-        <Link href="/" aria-label="میرای" className={s.brand}>
-          <Brand />
-        </Link>
-        <div className={s.heading}>
-          {step === 'phone' ? (
-            <BackLink href="/" label="بازگشت به صفحهٔ اصلی" />
-          ) : (
-            <BackButton label="بازگشت به شماره موبایل" onClick={editPhone} disabled={busy} />
-          )}
-          <h1>{title[step]}</h1>
-        </div>
-        {step === 'code' ? (
-          <div className={s.number}>
-            <bdi dir="ltr">{persianDigits(phone)}</bdi>
-            <button type="button" className={s.edit} disabled={busy} onClick={editPhone}>
-              <PencilLine size={15} aria-hidden /> ویرایش شماره
-            </button>
+        <header className={s.cardHeader}>
+          <div className={s.back}>
+            {step === 'phone' ? (
+              <BackLink href="/" label="بازگشت به صفحهٔ اصلی" />
+            ) : (
+              <BackButton label="بازگشت به شماره موبایل" onClick={editPhone} disabled={busy} />
+            )}
           </div>
+          <Link href="/" aria-label="میرای" className={s.brand}>
+            <Brand />
+          </Link>
+        </header>
+        <h1 className={s.heading}>{title[step]}</h1>
+        {step === 'code' ? (
+          <p className={s.number}>
+            <bdi dir="ltr">{persianDigits(phone)}</bdi>
+          </p>
         ) : (
           <p>
             {invite

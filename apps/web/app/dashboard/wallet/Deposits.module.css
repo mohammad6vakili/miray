@@ -6,15 +6,32 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.presets button {
+.presets > button {
   min-width: 0;
   padding-inline: 4px;
   font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  border-color: var(--primary);
+  min-height: 44px;
 }
-.presets button[aria-pressed='true'] {
-  border-color: var(--brand);
-  color: var(--brand);
+.presets > button:enabled:hover {
+  border-color: var(--primary);
+  background: #fdf7fa;
+}
+.presets > button[aria-pressed='true'] {
+  border-color: var(--primary);
   background: var(--blush);
+}
+.presets > button[aria-pressed='true']:enabled:hover {
+  background: #f6e2eb;
+}
+.actions {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  flex-wrap: nowrap;
+}
+.actions > button {
+  min-height: 44px;
 }
 .receipt {
   display: grid;
@@ -74,7 +91,7 @@
   background: #ffffffaa;
   color: var(--brand);
 }
-.balanceLine button:focus-visible {
+.balanceLine > button:focus-visible {
   outline-color: white;
 }
 @media (max-width: 430px) {
