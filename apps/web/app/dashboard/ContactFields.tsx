@@ -1,86 +1,129 @@
-import type { ChangeEvent } from 'react'
+import { useId, useState, type ChangeEvent } from 'react'
+import { FieldError, Select } from '@/components/Controls'
 import { Input, Textarea } from '@/components/Inputs'
-import { englishDigits } from '@/lib/api'
-import { useValidation } from './shared'
+import { branchAddressErrors, englishDigits, iranianProvinces, type BranchAddress } from '@/lib/api'
 import s from './dashboard.module.css'
 
-export type ContactDraft = { phone: string; city: string; address: string }
+const provinces = iranianProvinces.map((name) => ({ value: name, label: name }))
+type ContactDraft = BranchAddress & { phone: string }
 
-export function contactPhoneError(value: string) {
+function contactPhoneError(value: string) {
   const phone = englishDigits(value)
     .replace(/[\s()-]/g, '')
     .replace(/^(?:\+98|0098)/, '0')
   return !value.trim() || /^0\d{10}$/.test(phone) ? '' : 'شماره تماس را با پیش‌شماره، در ۱۱ رقم بنویسید.'
 }
 
-export function useContactValidation() {
-  return useValidation({ phone: contactPhoneError })
+export function useContactFields(initial?: ContactDraft) {
+  const [values, setValues] = useState<ContactDraft>(() => ({
+    phone: initial?.phone ?? '',
+    province: initial?.province ?? '',
+    city: initial?.city ?? '',
+    address: initial?.address ?? '',
+  }))
+  const [submitted, setSubmitted] = useState(false)
+  const data = {
+    phone: englishDigits(values.phone.trim()),
+    province: values.province,
+    city: values.city.trim(),
+    address: values.address.trim(),
+  }
+  // A telephone or name change must not require completing an old address.
+  const unchanged =
+    initial &&
+    data.province === initial.province &&
+    englishDigits(data.city) === englishDigits(initial.city) &&
+    englishDigits(data.address) === englishDigits(initial.address)
+  const errors = {
+    phone: contactPhoneError(data.phone),
+    ...(unchanged ? { province: '', city: '', address: '' } : branchAddressErrors(data)),
+  }
+
+  function validate(form: HTMLFormElement, focus = true) {
+    setSubmitted(true)
+    const first = Object.entries(errors).find(([, message]) => message)?.[0]
+    if (first && focus) {
+      form
+        .querySelector<HTMLElement>(first === 'province' ? '[role="combobox"]' : '[name="' + first + '"]')
+        ?.focus()
+    }
+    return !first
+  }
+
+  function change(key: keyof ContactDraft, value: string) {
+    setValues((previous) => ({ ...previous, [key]: value }))
+  }
+
+  return { data, values, change, errors: submitted ? errors : undefined, validate }
 }
 
 type Props = {
-  fields: ReturnType<typeof useContactValidation> | ReturnType<typeof useValidation<'name' | 'phone'>>
+  fields: ReturnType<typeof useContactFields>
   disabled?: boolean
   phoneLabel?: string
-} & ({ value: ContactDraft; onChange: (value: ContactDraft) => void } | { defaultValue?: ContactDraft })
+}
 
-export function ContactFields(props: Props) {
-  const { fields, disabled, phoneLabel = 'شماره تماس سالن' } = props
+export function ContactFields({ fields, disabled, phoneLabel = 'شماره تماس سالن' }: Props) {
+  const id = useId()
+  const { values, change, errors } = fields
   function bind(key: keyof ContactDraft) {
-    if (!('value' in props)) return { defaultValue: props.defaultValue?.[key] ?? '' }
     return {
-      value: props.value[key],
+      name: key,
+      value: values[key],
+      disabled,
+      'aria-invalid': !!errors?.[key],
+      'aria-describedby': errors?.[key] ? id + key : undefined,
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        props.onChange({ ...props.value, [key]: event.currentTarget.value }),
+        change(key, event.currentTarget.value),
     }
   }
 
   return (
     <div className={s.stack}>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-          alignItems: 'start',
-          gap: 14,
-        }}
-      >
-        <label className={s.field}>
-          {phoneLabel}
-          <Input
-            {...fields.input('phone')}
-            {...bind('phone')}
+      <label className={s.field}>
+        {phoneLabel}
+        <Input
+          {...bind('phone')}
+          type="tel"
+          inputMode="tel"
+          maxLength={30}
+          dir="ltr"
+          placeholder="۰۲۱۸۸۷۷۶۶۵۵"
+        />
+        <FieldError message={errors?.phone} id={id + 'phone'} />
+      </label>
+      <div className={s.addressRegion}>
+        <div className={s.field}>
+          استان
+          <Select
+            name="province"
+            label="استان"
+            value={values.province}
+            onChange={(value) => change('province', value)}
+            options={provinces}
+            placeholder="انتخاب استان"
+            searchPlaceholder="جست‌وجوی استان"
+            clearable
             disabled={disabled}
-            type="tel"
-            inputMode="tel"
-            maxLength={30}
-            dir="ltr"
-            placeholder="۰۲۱۸۸۷۷۶۶۵۵"
+            error={errors?.province}
           />
-          {fields.message('phone')}
-        </label>
+        </div>
         <label className={s.field}>
           شهر
-          <Input
-            name="city"
-            {...bind('city')}
-            disabled={disabled}
-            autoComplete="address-level2"
-            maxLength={80}
-            placeholder="مثلاً تهران"
-          />
+          <Input {...bind('city')} autoComplete="address-level2" maxLength={80} placeholder="نام شهر" />
+          <FieldError message={errors?.city} id={id + 'city'} />
         </label>
       </div>
       <label className={s.field}>
         نشانی
         <Textarea
-          name="address"
           {...bind('address')}
-          disabled={disabled}
           autoComplete="street-address"
           rows={2}
           maxLength={500}
           placeholder="خیابان، کوچه و پلاک"
         />
+        <FieldError message={errors?.address} id={id + 'address'} />
       </label>
     </div>
   )

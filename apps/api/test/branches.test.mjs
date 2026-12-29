@@ -54,18 +54,26 @@ test('migration keeps existing contacts and restricts branches to the selected s
   assert.deepEqual(await rows(read), [
     { salon_id: second.id, phone: '', city: '', address: '', is_primary: true },
   ])
+  await scope({})
+  for (const name of migrations) if (name >= '008' && name < '018') await migrate(name)
+  // A city alone does not identify its province. Keep both legacy addresses intact.
+  await scope({ ownerId: owner.id, salonId: first.id })
+  const legacy = [{ province: '', city: 'تهران', address: 'سعادت آباد' }]
+  assert.deepEqual(await rows('SELECT province,city,address FROM salons'), legacy)
+  assert.deepEqual(await rows('SELECT province,city,address FROM branches'), legacy)
   await scope({ ownerId: third.id })
   const [created] = await rows(
-    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Iris','iris') RETURNING id",
+    `INSERT INTO salons(owner_id,name,slug,province,city,address)
+     VALUES ($1,'Iris','iris','گیلان','رشت','گلسار') RETURNING id`,
     [third.id],
   )
   await scope({ ownerId: third.id, salonId: created.id })
-  assert.deepEqual(await rows('SELECT is_primary,enabled FROM branches'), [
-    { is_primary: true, enabled: true },
+  assert.deepEqual(await rows('SELECT is_primary,enabled,province,city,address FROM branches'), [
+    { is_primary: true, enabled: true, province: 'گیلان', city: 'رشت', address: 'گلسار' },
   ])
 })
 
-const contacts = ({ phone, city, address }) => ({ phone, city, address })
+const contacts = ({ phone, province, city, address }) => ({ phone, province, city, address })
 const morning = { start: '09:00', end: '12:00' }
 const afternoon = { start: '14:30', end: '20:00' }
 const week = (saturday) => [saturday, [morning], [morning], [morning], [morning], [afternoon], []]
@@ -87,6 +95,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
       ownerName,
       name: 'سالن رز',
       phone: '۰۲۱۱۲۳۴۵۶۷۸',
+      province: 'تهران',
       city: 'تهران',
       address: 'سعادت آباد',
     })
@@ -178,13 +187,20 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     assert.equal((await owner.send(settings, 'PATCH', { logo: null })).logo, null)
 
     const old = await owner.send(path, 'PATCH', {
+      province: 'فارس',
       city: 'شیراز',
       address: 'معالی آباد',
       phone: '۰۷۱۳۲۱۴۵۶۷۸',
     })
+    assert.equal(old.province, 'فارس')
     assert.deepEqual(contacts((await read()).branches[0]), contacts(old))
-    const edited = await update(main.id, { city: 'اصفهان', phone: '+98 31 1234 5678' })
-    assert.deepEqual(contacts(edited.salon), { city: 'اصفهان', address: 'معالی آباد', phone: '03112345678' })
+    const edited = await update(main.id, { province: 'اصفهان', city: 'اصفهان', phone: '+98 31 1234 5678' })
+    assert.deepEqual(contacts(edited.salon), {
+      province: 'اصفهان',
+      city: 'اصفهان',
+      address: 'معالی آباد',
+      phone: '03112345678',
+    })
     assert.deepEqual(contacts(edited.branches[0]), contacts(edited.salon))
     assert.deepEqual(await read(), edited)
     await Promise.all([
@@ -192,8 +208,38 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
       update(main.id, { phone: '۰۳۱۳۲۱۴۵۶۷۸' }),
     ])
     const after = await read()
-    assert.deepEqual(contacts(after.salon), { city: 'اصفهان', address: 'چهارباغ', phone: '03132145678' })
+    assert.deepEqual(contacts(after.salon), {
+      province: 'اصفهان',
+      city: 'اصفهان',
+      address: 'چهارباغ',
+      phone: '03132145678',
+    })
     assert.deepEqual(contacts(after.branches[0]), contacts(after.salon))
+  })
+
+  await t.test('address edits validate the merged fields and allow clearing the whole address', async () => {
+    const { owner, path, read, update } = await create('addresses')
+    const initial = await read()
+    const [main] = initial.branches
+    for (const change of [
+      { province: 'شیراز' },
+      { province: null },
+      { province: '' },
+      { city: '  ' },
+      { address: '' },
+    ]) {
+      await update(main.id, change, 400)
+      await owner.send(path, 'PATCH', change, 400)
+    }
+    assert.deepEqual(await read(), initial)
+
+    const empty = { province: '', city: '', address: '' }
+    const cleared = await update(main.id, empty)
+    assert.deepEqual(contacts(cleared.salon), { ...empty, phone: main.phone })
+    assert.deepEqual(contacts(cleared.branches[0]), contacts(cleared.salon))
+    await owner.send(path, 'PATCH', { city: 'شیراز' }, 400)
+    await update(main.id, { province: 'فارس' }, 400)
+    assert.deepEqual(await read(), cleared)
   })
 
   await t.test('weekly shifts preserve closed days and reject invalid hours atomically', async () => {
@@ -227,9 +273,10 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     await remove(main.id, 409)
     const north = {
       name: 'شعبه ۲',
-      phone: '02198765432',
-      city: 'تهران',
-      address: 'تجریش',
+      phone: '01398765432',
+      province: 'گیلان',
+      city: 'رشت',
+      address: 'گلسار',
       hours: week([morning]),
     }
     await add(north, 403)
@@ -240,6 +287,10 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
       { name: ' ' },
       { name: 'x'.repeat(101) },
       { phone: '123' },
+      { province: 'رشت' },
+      { province: '' },
+      { city: '' },
+      { address: '  ' },
       { city: 'x'.repeat(81) },
       { address: 'x'.repeat(501) },
       { hours: [] },
@@ -263,6 +314,7 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     const full = await read()
     assert.equal(full.branches.length, 3)
     const third = full.branches.find(({ id }) => id !== main.id && id !== second.id)
+    assert.deepEqual(contacts(third), { phone: '', province: '', city: '', address: '' })
     await update(third.id, { name: second.name }, 409)
     await update(third.id, { enabled: false, primary: true }, 400)
     assert.equal(activeIds(await update(second.id, { enabled: false })).length, 2)
@@ -280,8 +332,10 @@ test('salon settings and branch lifecycle on a disposable database', async (t) =
     )
     assert.deepEqual(contacts(changed.salon), contacts(north))
     await remove(second.id, 409)
-    await owner.send(path, 'PATCH', { city: 'کرج' })
-    assert.equal((await read()).branches.find((branch) => branch.primary).city, 'کرج')
+    await owner.send(path, 'PATCH', { province: 'البرز', city: 'کرج' })
+    const primary = (await read()).branches.find((branch) => branch.primary)
+    assert.equal(primary.province, 'البرز')
+    assert.equal(primary.city, 'کرج')
     assert.ok((await remove(main.id)).branches.every((branch) => branch.id !== main.id))
   })
 

@@ -33,7 +33,7 @@ import { Access, salonColumns } from './access.js'
 import { Database, type Query } from './database.js'
 import { loadBranches } from './salon-state.js'
 import { thumbnail } from './thumbnail.js'
-import { digits, field, flag, id, phone, unique, type Fields } from './validation.js'
+import { branchAddress, digits, field, flag, id, phone, unique, type Fields } from './validation.js'
 
 type SettingsRow = Salon & Omit<SalonSettings, 'salon' | 'branches'> & { at: Date }
 type Snapshot = { settings: SalonSettings; capacity: number | null }
@@ -75,7 +75,7 @@ function bookingPreferences(data: Fields, current: SalonSettings['preferences'])
 }
 
 function branchValues(data: Fields, current?: Branch) {
-  const allowed = ['name', 'phone', 'city', 'address', 'hours', 'location', 'exceptions']
+  const allowed = ['name', 'phone', 'province', 'city', 'address', 'hours', 'location', 'exceptions']
   if (current && 'exceptions' in data) allowed.push('exceptionsVersion')
   validateKeys(data, allowed)
   const hours = 'hours' in data ? data.hours : (current?.hours ?? null)
@@ -102,11 +102,13 @@ function branchValues(data: Fields, current?: Branch) {
       throw new ConflictException('برنامهٔ روزهای ویژه تغییر کرده است. اطلاعات تازه را بررسی کنید.')
     }
   }
+  const { province, city, address } = branchAddress(data, current)
   return [
     field('name' in data ? data.name : current?.name, 'نام شعبه', 100, 2),
     'phone' in data ? phone(text(data.phone, 'شماره تماس', 30), false) : (current?.phone ?? ''),
-    'city' in data ? text(data.city, 'شهر', 80) : (current?.city ?? ''),
-    'address' in data ? text(data.address, 'نشانی', 500) : (current?.address ?? ''),
+    province,
+    city,
+    address,
     hours === null ? null : JSON.stringify(hours),
     location === null ? null : JSON.stringify(location),
     JSON.stringify(exceptions),
@@ -255,8 +257,8 @@ export class SalonSettingsController {
       requireCapacity(state, 'create')
       await unique(
         q(
-          `INSERT INTO branches(salon_id,name,phone,city,address,hours,location,exceptions)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          `INSERT INTO branches(salon_id,name,phone,province,city,address,hours,location,exceptions)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
           [salonId, ...values],
         ),
         duplicate,
@@ -292,8 +294,8 @@ export class SalonSettingsController {
         const values = branchValues(data, branch)
         await unique(
           q(
-            `UPDATE branches SET name=$3,phone=$4,city=$5,address=$6,hours=$7,location=$8,
-              exceptions=$9,exceptions_version=exceptions_version+$10
+            `UPDATE branches SET name=$3,phone=$4,province=$5,city=$6,address=$7,hours=$8,location=$9,
+              exceptions=$10,exceptions_version=exceptions_version+$11
              WHERE salon_id=$1 AND id=$2`,
             [salonId, branchId, ...values, 'exceptions' in data ? 1 : 0],
           ),
@@ -303,7 +305,7 @@ export class SalonSettingsController {
       }
       // Keep the existing dashboard and platform contact fields in sync.
       await q(
-        `UPDATE salons s SET phone=b.phone,city=b.city,address=b.address FROM branches b
+        `UPDATE salons s SET phone=b.phone,province=b.province,city=b.city,address=b.address FROM branches b
          WHERE s.id=$1 AND b.salon_id=s.id AND b.is_primary`,
         [salonId],
       )

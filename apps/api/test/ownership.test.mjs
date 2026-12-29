@@ -60,16 +60,23 @@ test('two sessions of one mobile account can register only one salon and one pri
 
 test('onboarding copies only supplied contact details to the primary branch and leaves billing inactive', async (t) => {
   const base = await boot(t)
-  const contact = { city: 'رشت', address: 'خیابان گلسار، پلاک ۲۲', phone: '01333334444' }
+  const contact = { province: 'گیلان', city: 'رشت', address: 'خیابان گلسار، پلاک ۲۲', phone: '01333334444' }
   for (const skip of [true, false]) {
     const owner = client(base)
     await owner.login(skip ? ownerPhone : '09120000002')
-    const salon = await owner.send('/salons', 'POST', {
+    const data = {
       ownerName: 'پریسا درخشان زاده',
       name: 'سالن یاس',
       slug: skip ? 'yas' : 'yas-rasht',
       ...(!skip && { ...contact, phone: '+۹۸ ۱۳ ۳۳۳۳۴۴۴۴' }),
-    })
+    }
+    if (!skip) {
+      for (const province of [undefined, 'رشت', 10]) {
+        await owner.send('/salons', 'POST', { ...data, province }, 400)
+      }
+      assert.deepEqual((await owner.send('/me')).salons, [])
+    }
+    const salon = await owner.send('/salons', 'POST', data)
     const { branches } = await owner.send('/salons/' + salon.id + '/settings')
     assert.equal(salon.plan, null)
     assert.equal(branches.length, 1)

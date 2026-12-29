@@ -14,7 +14,7 @@ export const activeBranches = `SELECT id FROM branches WHERE salon_id=$1 AND ena
 
 export function loadBranches(q: Query, salon: Salon, at: Date) {
   return q<Branch>(
-    `SELECT id, name, phone, city, address, hours, location, exceptions,
+    `SELECT id, name, phone, province, city, address, hours, location, exceptions,
             exceptions_version AS "exceptionsVersion", is_primary AS "primary", enabled,
             id IN (${activeBranches}) AS active
        FROM branches WHERE salon_id=$1 ORDER BY ${branchOrder}`,

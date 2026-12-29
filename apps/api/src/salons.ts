@@ -12,12 +12,21 @@ import {
   Req,
 } from '@nestjs/common'
 import type { Request } from 'express'
-import type { Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
+import type { BranchAddress, Payment, Salon, SlugAvailability } from '../../../packages/contracts/index.js'
 import { Access, domainEligible, paymentOrigin, salonColumns } from './access.js'
 import { Database } from './database.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
-import { domain, field, fullName, parseSalonSlug, phone, unique, type Fields } from './validation.js'
+import {
+  branchAddress,
+  domain,
+  field,
+  fullName,
+  parseSalonSlug,
+  phone,
+  unique,
+  type Fields,
+} from './validation.js'
 
 function alreadyOwned() {
   return new ConflictException({
@@ -60,18 +69,20 @@ export class SalonsController {
     const { slug, reserved } = parseSalonSlug(data.slug)
     if (reserved) throw new ConflictException('این آدرس رزرو شده است. آدرس دیگری انتخاب کنید.')
     const ownerName = fullName(data.ownerName)
+    const { province, city, address } = branchAddress(data)
     return this.db.transaction(
       async (q) => {
         const [salon] = await unique(
           q<Salon>(
-            `INSERT INTO salons(owner_id,name,slug,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6)
+            `INSERT INTO salons(owner_id,name,slug,province,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6,$7)
             ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
             [
               user.id,
               field(data.name, 'نام سالن', 100, 2),
               slug,
-              field(data.city, 'شهر', 80, 0),
-              field(data.address, 'نشانی', 500, 0),
+              province,
+              city,
+              address,
               phone(data.phone, false),
             ],
           ),
@@ -91,27 +102,30 @@ export class SalonsController {
     const { user } = await this.access.own(req, salonId)
     return this.db.transaction(
       async (q) => {
-        // Apply only supplied fields, after waiting for any in-flight primary branch change.
+        // Merge and validate against the current primary address under the same lock as branch promotion.
+        const [current] = await q<BranchAddress>(
+          'SELECT province,city,address FROM salons WHERE id=$1 AND owner_id=$2 AND NOT suspended FOR UPDATE',
+          [salonId, user.id],
+        )
+        if (!current) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
+        const { province, city, address } = branchAddress(data, current)
         const [updated] = await q<Salon>(
-          `UPDATE salons SET name=coalesce($1,name), city=coalesce($2,city),
-           address=coalesce($3,address), phone=coalesce($4,phone)
-           WHERE id=$5 AND owner_id=$6 AND NOT suspended RETURNING ${salonColumns}`,
+          `UPDATE salons SET name=coalesce($1,name), province=$2, city=$3, address=$4, phone=coalesce($5,phone)
+           WHERE id=$6 AND owner_id=$7 RETURNING ${salonColumns}`,
           [
             data.name == null ? null : field(data.name, 'نام سالن', 100, 2),
-            data.city == null ? null : field(data.city, 'شهر', 80, 0),
-            data.address == null ? null : field(data.address, 'نشانی', 500, 0),
+            province,
+            city,
+            address,
             data.phone == null ? null : phone(data.phone, false),
             salonId,
             user.id,
           ],
         )
-        if (!updated) throw new ForbiddenException('برای فعال‌سازی سالن با تیم میرای تماس بگیرید.')
-        await q('UPDATE branches SET city=$2,address=$3,phone=$4 WHERE salon_id=$1 AND is_primary', [
-          salonId,
-          updated.city,
-          updated.address,
-          updated.phone,
-        ])
+        await q(
+          'UPDATE branches SET province=$2,city=$3,address=$4,phone=$5 WHERE salon_id=$1 AND is_primary',
+          [salonId, province, city, address, updated.phone],
+        )
         return updated
       },
       { ownerId: user.id, salonId },

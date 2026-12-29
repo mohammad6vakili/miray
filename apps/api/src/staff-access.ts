@@ -99,6 +99,7 @@ export async function staffSalons(
           credit: 0,
           scheduled: null,
           phone: '',
+          province: '',
           city: '',
           address: '',
           domain: null,

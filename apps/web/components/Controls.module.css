@@ -55,6 +55,23 @@
 .search .icon {
   inset-inline-start: 12px;
 }
+.search .clear {
+  position: absolute;
+  inset-inline-start: 6px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+.search .clear:enabled:hover {
+  background: #f8f7f8;
+  color: var(--ink);
+}
 .search .chevron {
   inset-inline-end: 12px;
 }

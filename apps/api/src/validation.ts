@@ -1,5 +1,11 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
-import { fullNameError, normalizeFullName, salonSlugPattern } from '../../../packages/contracts/index.js'
+import {
+  branchAddressErrors,
+  fullNameError,
+  normalizeFullName,
+  salonSlugPattern,
+  type BranchAddress,
+} from '../../../packages/contracts/index.js'
 
 export type Fields = Record<string, unknown>
 
@@ -15,6 +21,24 @@ export function field(value: unknown, label: string, max: number, min = 1): stri
     throw new BadRequestException(label + ' را بررسی کنید.')
   }
   return text
+}
+
+export function branchAddress(data: Fields, current?: BranchAddress): BranchAddress {
+  // Allow unrelated edits to older records that predate the province field.
+  if (current && !('province' in data || 'city' in data || 'address' in data)) return current
+  function part(key: keyof BranchAddress, label: string, max: number) {
+    if (!(key in data)) return current?.[key] ?? ''
+    if (typeof data[key] !== 'string') throw new BadRequestException(label + ' را بررسی کنید.')
+    return field(data[key], label, max, 0)
+  }
+  const value = {
+    province: part('province', 'استان', 80),
+    city: part('city', 'شهر', 80),
+    address: part('address', 'نشانی', 500),
+  }
+  const error = Object.values(branchAddressErrors(value)).find(Boolean)
+  if (error) throw new BadRequestException(error)
+  return value
 }
 
 export function fullName(value: unknown) {

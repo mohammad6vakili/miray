@@ -192,7 +192,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
     assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409])
     const recorded = responses[0].status === 200 ? fullCalendar : [special]
     await branch(second.id, { location: null, exceptions: [], exceptionsVersion: 0 }, 409)
-    const edited = await branch(second.id, { city: 'تهران' })
+    const edited = await branch(second.id, { province: 'تهران', city: 'تهران', address: 'تجریش' })
     const current = edited.branches.find((b) => b.id === second.id)
     assert.equal(current.exceptionsVersion, 1)
     assert.deepEqual(current.exceptions, recorded)
@@ -204,6 +204,7 @@ test('salon preferences, branch calendars and gallery on a disposable database',
       exceptionsVersion: current.exceptionsVersion,
     })
     const after = cleared.branches.find((b) => b.id === second.id)
+    assert.equal(after.province, 'تهران')
     assert.equal(after.location, null)
     assert.deepEqual(after.exceptions, [])
     assert.equal(after.exceptionsVersion, 2)

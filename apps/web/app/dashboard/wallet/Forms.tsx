@@ -111,23 +111,27 @@ export function PaymentForm({ kind, wallet, busy, mutate, close, done }: Payment
             حساب مقصد
             <Select
               label="حساب مقصد"
+              searchPlaceholder="جست‌وجوی بانک، شبا یا صاحب حساب"
               value={accountId}
               onChange={setAccountId}
               options={accounts.map((item) => ({
                 value: item.id,
                 icon: <BankLogo bank={item.bank} />,
+                keywords: item.iban,
+                selectedLabel: item.bank,
                 label: item.bank + ' · شبای ' + persianDigits(item.iban.slice(-4)) + ' · ' + item.holder,
               }))}
               error={submitted ? accountError : ''}
             />
             {account && (
               <div className={w.destination}>
-                <Iban value={account.iban} />
+                <span>{account.holder}</span>
                 {account.cardLast4 && (
                   <span>
                     کارت <MaskedCard last4={account.cardLast4} />
                   </span>
                 )}
+                <Iban value={account.iban} />
               </div>
             )}
           </div>

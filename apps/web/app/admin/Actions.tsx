@@ -5,6 +5,7 @@ import { ChevronLeft, Phone, CircleCheck, Crown, Globe, Pause, Play, Undo2 } fro
 import {
   branchCapacity,
   featureCatalog,
+  formatBranchAddress,
   hasFeature,
   includesFeature,
   periods,
@@ -202,7 +203,7 @@ export function Actions({ busy, data, detail: { type, id }, open, back, onClose,
             ['مالک', salon.owner.name],
             ['موبایل مالک', mobile(salon.owner.phone)],
             ['تلفن سالن', salon.phone && mobile(salon.phone)],
-            ['نشانی', [salon.city, salon.address].filter(Boolean).join('، ')],
+            ['نشانی', formatBranchAddress(salon)],
             [
               'آدرس میرای',
               <bdi dir="ltr" key="host">

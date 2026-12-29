@@ -21,6 +21,7 @@ import { Input } from '@/components/Inputs'
 import {
   branchCapacity,
   branchScheduleOn,
+  formatBranchAddress,
   persianDigits,
   plans,
   type Branch,
@@ -60,7 +61,7 @@ function BranchCard({
   show: Show
   readOnly: boolean
 }) {
-  const location = [branch.city, branch.address].filter(Boolean).join('، ')
+  const location = formatBranchAddress(branch)
   return (
     <article className={s.panel + ' ' + c.branch}>
       <div className={c.row}>
@@ -171,7 +172,9 @@ export function Branches({ settings, show }: { settings: SalonSettings; show: Sh
   const search = branchText(query)
   const filtered =
     canSearch && search
-      ? branches.filter((b) => branchText([b.name, b.phone, b.city, b.address].join(' ')).includes(search))
+      ? branches.filter((b) =>
+          branchText([b.name, b.phone, b.province, b.city, b.address].join(' ')).includes(search),
+        )
       : branches
   return (
     <section className={c.branches} aria-label="شعبه‌ها">

@@ -232,6 +232,18 @@
   background: #f9eff3;
   color: var(--brand);
 }
+.addressRegion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+.addressRegion > .field {
+  flex: 1 1 150px;
+}
+.addressRegion > .field:first-child {
+  flex-basis: 222px;
+}
 .field {
   display: grid;
   gap: 6px;

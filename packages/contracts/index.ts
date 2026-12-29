@@ -1,5 +1,7 @@
 import { findBank, iranianBanks } from './banks'
+import type { BranchAddress } from './provinces'
 export { findBank, iranianBanks, type IranianBank } from './banks'
+export * from './provinces'
 
 /** Each plan's price is the monthly fee in whole tomans. */
 export const plans = [
@@ -149,14 +151,12 @@ export const avatarSize = 192
 export const avatarMaxLength = 30_000 // Keep the encoded image and its JSON envelope below the proxy limit.
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
-export type Salon = {
+export type Salon = BranchAddress & {
   staff?: { id: string; name: string; role: StaffRole }
   id: string
   name: string
   logo?: string | null
   slug: string
-  city: string
-  address: string
   phone: string
   plan: Plan | null
   expiresAt: string | null
@@ -175,12 +175,10 @@ export function activePlan(salon: Subscription, at = Date.now()): Plan | null {
 
 // Saturday through Friday in Tehran local time. An empty day is closed, null means unset.
 export type BranchHours = { start: string; end: string }[][]
-export type Branch = {
+export type Branch = BranchAddress & {
   id: string
   name: string
   phone: string
-  city: string
-  address: string
   hours: BranchHours | null
   location: BranchLocation | null
   exceptions: BranchException[]

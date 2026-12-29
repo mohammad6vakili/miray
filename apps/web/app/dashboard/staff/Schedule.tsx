@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, MapPin, Phone } from 'lucide-react'
 import { Select } from '@/components/Controls'
-import { persianDigits, staffScheduleOn, type Branch, type StaffMember } from '@/lib/api'
+import { formatBranchAddress, persianDigits, staffScheduleOn, type Branch, type StaffMember } from '@/lib/api'
 import { shiftDay, weekday } from '../settings/calendar'
 import { dateRange } from '../settings/ExceptionCalendar'
 import { date } from '../shared'
@@ -39,6 +39,7 @@ export function Schedule({
   const locations = branches.filter((b) => member.branchIds.includes(b.id))
   const branch = locations.find((b) => b.id === choice) ?? locations.find((b) => b.active) ?? locations[0]
   if (!branch) return null
+  const address = formatBranchAddress(branch)
   const start = shiftDay(today, offset * 7 - weekday(today))
   const end = shiftDay(start, 6)
   const specials = member.exceptions.filter((entry) => entry.end >= start && entry.start <= end)
@@ -103,9 +104,9 @@ export function Schedule({
       {branch.active && member.active && member.hours && (
         <p className={s.subtle}>شیفت‌ها در محدودهٔ ساعت کاری شعبه نمایش داده می‌شوند.</p>
       )}
-      {(branch.address || branch.phone || branch.location) && (
+      {(address || branch.phone || branch.location) && (
         <div className={c.address}>
-          {branch.address && <p>{[branch.city, branch.address].filter(Boolean).join('، ')}</p>}
+          {address && <p>{address}</p>}
           {branch.phone && (
             <a className={s.textAction} href={'tel:' + branch.phone}>
               <Phone size={15} />

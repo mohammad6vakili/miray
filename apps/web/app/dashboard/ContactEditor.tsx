@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Input } from '@/components/Inputs'
 import { validation } from '@/components/Controls'
 import { englishDigits, type Branch, type Salon } from '@/lib/api'
-import { ContactFields, contactPhoneError } from './ContactFields'
+import { ContactFields, useContactFields } from './ContactFields'
 import { Dialog, useValidation } from './shared'
 import s from './dashboard.module.css'
 
-type Contact = Pick<Salon, 'name' | 'phone' | 'city' | 'address'>
+type Contact = Pick<Salon, 'name' | 'phone' | 'province' | 'city' | 'address'>
 
 export function branchText(value: string) {
   return englishDigits(value.trim())
@@ -26,9 +26,9 @@ type Props = {
 }
 
 export function ContactEditor({ salon, branch, branches, busy, close, save }: Props) {
-  // Compare an uncontrolled form with the values that populated it. A dashboard
-  // refresh while editing must not turn untouched fields into updates.
+  // A dashboard refresh while editing must not turn untouched fields into updates.
   const [current] = useState(salon ?? branch)
+  const contact = useContactFields(current)
   const title = salon ? 'ویرایش اطلاعات سالن' : branch ? 'ویرایش شعبه' : 'افزودن شعبه'
   const label = salon ? 'نام سالن' : 'نام شعبه'
   const edit = useValidation({
@@ -37,18 +37,16 @@ export function ContactEditor({ salon, branch, branches, busy, close, save }: Pr
       (branches?.some((item) => item.id !== branch?.id && branchText(item.name) === branchText(value))
         ? 'این نام برای شعبهٔ دیگری ثبت شده است.'
         : ''),
-    phone: contactPhoneError,
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !edit.validate(event.currentTarget)) return
+    if (busy) return
+    const validName = edit.validate(event.currentTarget)
+    if (!contact.validate(event.currentTarget, validName) || !validName) return
     const data = new FormData(event.currentTarget)
-    const field = (name: string) => String(data.get(name) ?? '').trim()
     const values: Partial<Contact> = {
-      name: field('name'),
-      phone: englishDigits(field('phone')),
-      city: field('city'),
-      address: field('address'),
+      name: String(data.get('name') ?? '').trim(),
+      ...contact.data,
     }
     if (current) {
       for (const key of Object.keys(values) as (keyof Contact)[]) {
@@ -74,12 +72,7 @@ export function ContactEditor({ salon, branch, branches, busy, close, save }: Pr
           />
           {edit.message('name')}
         </label>
-        <ContactFields
-          fields={edit}
-          defaultValue={current}
-          disabled={busy}
-          phoneLabel={salon ? 'تلفن سالن' : 'شماره تماس'}
-        />
+        <ContactFields fields={contact} disabled={busy} phoneLabel={salon ? 'تلفن سالن' : 'شماره تماس'} />
         {(salon || branch?.primary) && (
           <p className={s.subtle}>تلفن و نشانی شعبهٔ اصلی در صفحهٔ خانه هم نمایش داده می‌شود.</p>
         )}

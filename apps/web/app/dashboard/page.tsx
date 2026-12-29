@@ -18,7 +18,7 @@ import {
   Check,
   Copy,
 } from 'lucide-react'
-import { api, persianDigits, type Salon } from '@/lib/api'
+import { api, formatBranchRegion, persianDigits, type Salon } from '@/lib/api'
 import { useCopyAddress } from './domain/useCopyAddress'
 import { useSmsBalance } from './sms/Balance'
 import { useWalletBalance } from './wallet/Balance'
@@ -270,8 +270,8 @@ export default function Overview() {
               <dd>{salon.phone ? <bdi dir="ltr">{persianDigits(salon.phone)}</bdi> : 'ثبت نشده'}</dd>
             </div>
             <div>
-              <dt>شهر</dt>
-              <dd>{salon.city || 'ثبت نشده'}</dd>
+              <dt>استان و شهر</dt>
+              <dd>{formatBranchRegion(salon) || 'ثبت نشده'}</dd>
             </div>
             <div>
               <dt>نشانی</dt>

@@ -17,7 +17,7 @@ const domainPlans = plans.filter((p) => liveFeature(p.id, 'domain')).map((p) => 
 export const domainEligible = `NOT suspended AND ${currentPlan} IN (${domainPlans.map((t) => "'" + t + "'").join(',') || 'NULL'})
   AND coalesce(next_expires_at,expires_at)>statement_timestamp()`
 
-export const salonColumns = `id, name, slug, city, address, phone, ${termColumns},
+export const salonColumns = `id, name, slug, province, city, address, phone, ${termColumns},
   billing_version::text AS "billingRevision", billing_credit::float8 AS credit,
   CASE WHEN ${scheduled} THEN json_build_object('plan', next_plan,'startsAt',expires_at,
     'expiresAt',next_expires_at,'paymentId',next_payment_id,'amount',next_amount) END AS scheduled,

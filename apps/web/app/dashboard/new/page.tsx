@@ -25,7 +25,7 @@ import {
 } from '@/lib/api'
 import { validation } from '@/components/Controls'
 import { planChoice, type PlanChoice } from '@/lib/salon-routes'
-import { ContactFields, useContactValidation, type ContactDraft } from '../ContactFields'
+import { ContactFields, useContactFields } from '../ContactFields'
 import { PlanOptions } from './PlanOptions'
 import c from './Onboarding.module.css'
 import { handleFailure, useValidation, useDashboard, planName } from '../shared'
@@ -128,9 +128,8 @@ export default function CreateSalon() {
   const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
-  const [contact, setContact] = useState<ContactDraft>({ phone: '', city: '', address: '' })
+  const contact = useContactFields()
   const [includeContact, setIncludeContact] = useState(false)
-  const contactFields = useContactValidation()
   const [plan, setPlan] = useState<Plan | undefined>(initialPlan?.plan)
   const [months, setMonths] = useState<Period>(initialPlan?.months ?? 1)
   const [ownerDraft, setOwnerDraft] = useState<string>()
@@ -212,8 +211,8 @@ export default function CreateSalon() {
       setOwnerDraft(normalizeFullName(ownerName))
       goTo(1)
     } else if (step === 1) {
-      if (!contactFields.validate(event.currentTarget)) return
-      setIncludeContact(Object.values(contact).some((value) => !!value.trim()))
+      if (!contact.validate(event.currentTarget)) return
+      setIncludeContact(Object.values(contact.data).some(Boolean))
       goTo(2)
     } else {
       setReview(plan ? { plan, months } : null)
@@ -229,11 +228,7 @@ export default function CreateSalon() {
         name: name.trim(),
         slug,
         ownerName: owner,
-        ...(includeContact && {
-          phone: englishDigits(contact.phone.trim()),
-          city: contact.city.trim(),
-          address: contact.address.trim(),
-        }),
+        ...(includeContact && contact.data),
       })
       finishSetup(result, owner, review)
     } catch (err) {
@@ -395,7 +390,7 @@ export default function CreateSalon() {
                 </div>
               </div>
             )}
-            {step === 1 && <ContactFields value={contact} onChange={setContact} fields={contactFields} />}
+            {step === 1 && <ContactFields fields={contact} />}
             {step === 2 && (
               <PlanOptions plan={plan} months={months} select={setPlan} changePeriod={setMonths} />
             )}

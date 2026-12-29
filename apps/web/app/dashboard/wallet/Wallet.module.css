@@ -130,6 +130,7 @@
 }
 .destination {
   justify-content: space-between;
+  overflow-wrap: anywhere;
 }
 .iban {
   display: block;
@@ -140,7 +141,11 @@
   color: var(--muted);
   font-weight: 400;
 }
-.accountList .iban {
+.destination .iban {
+  flex-basis: 100%;
+}
+.accountList .iban,
+.destination .iban {
   text-align: right;
 }
 .accountList li + li {

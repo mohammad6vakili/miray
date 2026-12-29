@@ -99,7 +99,13 @@ export function ToastHost() {
   )
 }
 
-type SelectOption = { value: string; label: string; icon?: ReactNode; keywords?: string }
+type SelectOption = {
+  value: string
+  label: string
+  selectedLabel?: string
+  icon?: ReactNode
+  keywords?: string
+}
 
 type SelectProps = {
   label: string
@@ -112,14 +118,17 @@ type SelectProps = {
   error?: string
   placeholder?: string
   searchPlaceholder?: string
+  clearable?: boolean
 }
 
 function searchText(value: string) {
   return englishDigits(value)
     .toLowerCase()
+    .replace(/[آأإ]/g, 'ا')
+    .replace(/ؤ/g, 'و')
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
-    .replace(/[\s\u200c\u200d-]/g, '')
+    .replace(/[\s\u0640\u064b-\u065f\u200c\u200d-]/g, '')
 }
 
 function OptionLabel({ item }: { item: SelectOption }) {
@@ -146,6 +155,7 @@ export function Select({
   error,
   placeholder = 'انتخاب کنید',
   searchPlaceholder,
+  clearable,
 }: SelectProps) {
   const id = useId()
   const trigger = useRef<HTMLInputElement | HTMLButtonElement>(null)
@@ -290,9 +300,11 @@ export function Select({
           <Input
             {...control}
             autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             aria-autocomplete="list"
             placeholder={expanded ? searchPlaceholder : placeholder}
-            value={expanded ? query : (selected?.label ?? '')}
+            value={expanded ? query : (selected?.selectedLabel ?? selected?.label ?? '')}
             onFocus={(event) => event.currentTarget.select()}
             onClick={() => {
               if (!expanded) show()
@@ -304,9 +316,24 @@ export function Select({
               setOpen(true)
             }}
           />
-          <span aria-hidden className={styles.icon}>
-            {(!expanded && selected?.icon) || <Search size={17} />}
-          </span>
+          {clearable && selected && !expanded ? (
+            <button
+              type="button"
+              className={styles.clear}
+              disabled={disabled}
+              aria-label={'پاک کردن ' + label}
+              onClick={() => {
+                onChange('')
+                trigger.current?.focus({ preventScroll: true })
+              }}
+            >
+              <X size={15} aria-hidden />
+            </button>
+          ) : (
+            <span aria-hidden className={styles.icon}>
+              {(!expanded && selected?.icon) || <Search size={17} />}
+            </span>
+          )}
           {chevron}
         </span>
       ) : (

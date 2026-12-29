@@ -220,7 +220,9 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
         filters: ['فعال', 'منقضی', 'بدون اشتراک', 'تعلیق شده'],
         items: data.salons.map((s) => ({
           key: s.id,
-          terms: [s.name, s.owner.name, s.slug, s.owner.phone, s.phone, s.city, s.domain].join(' '),
+          terms: [s.name, s.owner.name, s.slug, s.owner.phone, s.phone, s.province, s.city, s.domain].join(
+            ' ',
+          ),
           status: status(s),
           action: action(s.id, 'مدیریت'),
           cells: [

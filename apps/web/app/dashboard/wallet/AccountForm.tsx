@@ -144,7 +144,7 @@ export function AccountForm({ accounts, account, busy, mutate, close, saved }: P
             value={bank}
             options={banks}
             onChange={setBank}
-            placeholder="بانک را انتخاب کنید"
+            placeholder="جست‌وجو و انتخاب بانک"
             searchPlaceholder="جست‌وجوی بانک"
             disabled={busy}
             error={submitted ? errors.bank : ''}
