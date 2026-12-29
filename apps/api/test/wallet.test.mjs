@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { adminPhone, boot, callback, client, ownerFactory } from './fixture.mjs'
 
-const bank = { bank: 'بانک ملی', holder: 'سارا احمدی', iban: 'IR820540102680020817909002' }
+const bank = {
+  bank: 'بانک پارسیان',
+  holder: 'سارا احمدی',
+  iban: 'IR820540102680020817909002',
+  cardNumber: '6221061234567891',
+}
 const approval = { from: 'requested', status: 'approved' }
 const rejection = { from: 'requested', status: 'rejected', reason: 'مغایرت مشخصات حساب' }
 // Use a receipt above the ordinary JSON limit to exercise the private upload parser.
@@ -76,18 +81,35 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
     await tenant.send(other.root, 'GET', undefined, 404)
     await other.owner.send(root + '/links', 'POST', invoice(), 404)
     await other.owner.send(root + '/accounts', 'POST', bank, 404)
-    for (const invalid of [{ iban: bank.iban.slice(0, -1) + '3' }, { holder: ' ' }, { bank: '' }]) {
+    for (const invalid of [
+      { iban: bank.iban.slice(0, -1) + '3' },
+      { iban: 'IR550171111111111111111111' },
+      { iban: 'IR' + bank.iban },
+      { holder: ' ' },
+      { bank: '' },
+      { bank: 'بانک نامعتبر' },
+      { cardNumber: undefined, cardLast4: '7891' },
+      { cardNumber: 1234 },
+      { cardNumber: '622106123456789' },
+      { cardNumber: '6221061234567892' },
+      { cardNumber: '6037991234567893' },
+    ]) {
       await owner.send(root + '/accounts', 'POST', { ...bank, ...invalid }, 400)
     }
     const { accounts } = await tenant.send(root + '/accounts', 'POST', {
       ...bank,
       iban: 'ir۸۲ ۰۵۴۰-۱۰۲۶ ۸۰۰۲ ۰۸۱۷ ۹۰۹۰ ۰۲',
+      cardNumber: '۶۲۲۱ ۰۶۱۲-۳۴۵۶ ۷۸۹۱',
     })
-    assert.deepEqual(accounts, [{ ...bank, id: accounts[0].id }])
+    assert.deepEqual(accounts, [
+      { bank: bank.bank, holder: bank.holder, iban: bank.iban, id: accounts[0].id, cardLast4: '7891' },
+    ])
     await owner.send(root + '/accounts', 'POST', bank, 409)
     const accountId = accounts[0].id
     const foreignId = await other.account()
     await owner.send(root + '/accounts/' + foreignId, 'DELETE', undefined, 404)
+    await owner.send(root + '/accounts/' + foreignId, 'PATCH', bank, 404)
+    await other.owner.send(root + '/accounts/' + accountId, 'PATCH', bank, 404)
     await owner.send(root + '/withdrawals', 'POST', payout(foreignId, 1), 404)
     for (const amount of [0, -1, 0.5, '100', 1_000_000_001]) {
       await owner.send(root + '/withdrawals', 'POST', payout(accountId, amount), 400)
@@ -103,6 +125,43 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
     await tenant.send('/pay/' + result.createdLinkId + '/checkout', 'POST', {}, 404)
     await balance(0)
   })
+
+  await t.test(
+    'bank edits preserve old payouts and reject stale IDs and conflicting replacements',
+    async () => {
+      const { owner, root, account, fund } = await workspace('lotus')
+      const accounts = root + '/accounts'
+      const old = await account()
+      await fund(50_000)
+      const result = await owner.send(root + '/withdrawals', 'POST', payout(old, 10_000))
+      const [withdrawal] = result.withdrawals
+      assert.deepEqual(withdrawal.account, result.accounts[0])
+      await admin.send('/admin/wallet/withdrawals/' + withdrawal.id, 'PATCH', rejection)
+
+      const correction = { bank: bank.bank, iban: bank.iban, holder: 'سارا احمدیان' }
+      const updated = await owner.send(accounts + '/' + old, 'PATCH', correction)
+      const [current] = updated.accounts
+      assert.notEqual(current.id, old)
+      assert.deepEqual(updated.accounts, [{ ...correction, cardLast4: '7891', id: current.id }])
+      await owner.send(accounts + '/' + old, 'PATCH', bank, 404)
+      await owner.send(root + '/withdrawals', 'POST', payout(old, 10_000), 404)
+
+      const edit = accounts + '/' + current.id
+      const replacement = { ...correction, iban: 'IR470541111111111111111111' }
+      await owner.send(edit, 'PATCH', { ...correction, cardNumber: '' }, 400)
+      await owner.send(edit, 'PATCH', replacement, 400)
+      await owner.send(edit, 'PATCH', { ...replacement, cardNumber: '6221069876543211' })
+      const both = await owner.send(accounts, 'POST', bank)
+      const active = both.accounts.find((item) => item.iban === replacement.iban)
+      assert.equal(active.cardLast4, '3211')
+      await owner.send(accounts + '/' + active.id, 'PATCH', bank, 409)
+      const latest = await owner.send(root)
+      assert.deepEqual(latest.accounts, both.accounts)
+      assert.deepEqual(latest.withdrawals[0].account, withdrawal.account)
+      const settled = (await overview()).withdrawals.find((item) => item.id === withdrawal.id)
+      assert.deepEqual(settled.account, withdrawal.account)
+    },
+  )
 
   await t.test(
     'public checkout binds the salon and amount, and credits exactly one verified payment',
@@ -180,6 +239,7 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
       await owner.send(root + '/withdrawals', 'POST', { ...request, amount: 300_000 }, 409)
       await owner.send(root + '/withdrawals', 'POST', payout(accountId, 400_001), 409)
       await owner.send(root + '/accounts/' + accountId, 'DELETE', undefined, 409)
+      await owner.send(root + '/accounts/' + accountId, 'PATCH', bank, 409)
       await balance(400_000, 600_000)
       const path = '/admin/wallet/withdrawals/' + w.id
       const filePath = '/withdrawals/' + w.id + '/file'
@@ -246,6 +306,7 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
       await admin.send(path, 'PATCH', approval, 409)
       await admin.send(path, 'PATCH', rejection, 409)
       await owner.send(remove, 'DELETE', undefined, 409)
+      await owner.send(remove, 'PATCH', bank, 409)
       assert.equal((await admin.send('/admin')).walletPending, 1)
       assert.equal((await owner.send(root)).withdrawals[0].status, 'approved')
       await admin.send(path, 'PATCH', { ...payment, attachment: undefined }, 400)
@@ -299,6 +360,7 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
       const review = '/admin/wallet/withdrawals/' + withdrawals[0].id
       const suspend = (suspended) => admin.send('/admin/salons/' + salon.id, 'PATCH', { suspended })
       await suspend(true)
+      await owner.send(root + '/accounts/' + accountId, 'PATCH', bank, 403)
       await admin.send(review, 'PATCH', approval, 403)
       await owner.send(root + '/withdrawals', 'POST', withdraw(), 403)
       await owner.send(root + '/links', 'POST', invoice(), 403)
@@ -308,6 +370,7 @@ test('salon wallets, customer invoices and payout settlement', async (t) => {
       await suspend(false)
       await admin.send(review, 'PATCH', approval)
       await suspend(true)
+      await owner.send(root + '/accounts/' + accountId, 'PATCH', bank, 403)
       await admin.send(review, 'PATCH', { ...rejection, from: 'approved' })
       const [resolved] = (await owner.send(root)).withdrawals
       assert.equal(resolved.status, 'rejected')

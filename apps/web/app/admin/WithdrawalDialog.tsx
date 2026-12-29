@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Check, CircleCheck, Copy, Paperclip, ReceiptText, X } from 'lucide-react'
+import { BankName, MaskedCard } from '@/components/BankIdentity'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError, validation } from '@/components/Controls'
 import { Textarea } from '@/components/Inputs'
@@ -167,7 +168,15 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
             ['زمان درخواست', dateTime(w.createdAt)],
             ...(w.status === 'requested' ? [] : [['آخرین تغییر', dateTime(w.updatedAt)] as [string, string]]),
             ['صاحب حساب', account.holder],
-            ['بانک مقصد', account.bank],
+            ['بانک مقصد', <BankName key="bank" bank={account.bank} />],
+            ...(account.cardLast4
+              ? [
+                  ['شماره کارت', <MaskedCard key="card" last4={account.cardLast4} />] as [
+                    string,
+                    React.ReactNode,
+                  ],
+                ]
+              : []),
           ]}
         />
         <AccountNumber iban={account.iban} />
@@ -272,14 +281,6 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
               </div>
             )}
             <div className={styles.buttons}>
-              <button
-                type="submit"
-                className={rejecting ? styles.danger : styles.primary}
-                disabled={busy || reading}
-              >
-                {decision === 'approved' && <Check size={16} />}
-                {buttons[decision]}
-              </button>
               {!rejecting && (
                 <button
                   type="button"
@@ -290,6 +291,14 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
                   رد درخواست
                 </button>
               )}
+              <button
+                type="submit"
+                className={rejecting ? styles.danger : styles.primary}
+                disabled={busy || reading}
+              >
+                {decision === 'approved' && <Check size={16} />}
+                {buttons[decision]}
+              </button>
             </div>
           </form>
         )}
@@ -302,7 +311,7 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
           danger={confirm === 'rejected'}
           description={
             <>
-              برداشت <b>{amount}</b> برای «{salon?.name}» به حساب «{account.holder}» با چهار رقم پایانی{' '}
+              برداشت <b>{amount}</b> برای «{salon?.name}» به حساب «{account.holder}» با شبای منتهی به{' '}
               {persianDigits(account.iban.slice(-4))}.{' '}
               {confirm === 'approved'
                 ? 'درخواست در صف واریز قرار می‌گیرد. واریز بانکی را باید جداگانه انجام دهید.'

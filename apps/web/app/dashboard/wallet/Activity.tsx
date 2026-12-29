@@ -10,6 +10,7 @@ import {
   Link2,
   ReceiptText,
 } from 'lucide-react'
+import { BankName, MaskedCard } from '@/components/BankIdentity'
 import { AddressInput } from '@/components/Inputs'
 import { WalletFile } from '@/components/WalletFile'
 import {
@@ -307,12 +308,22 @@ export function Details({
               )}
               <div>
                 <dt>بانک</dt>
-                <dd>{withdrawal.account.bank}</dd>
+                <dd>
+                  <BankName bank={withdrawal.account.bank} />
+                </dd>
               </div>
               <div>
                 <dt>صاحب حساب</dt>
                 <dd>{withdrawal.account.holder}</dd>
               </div>
+              {withdrawal.account.cardLast4 && (
+                <div>
+                  <dt>شماره کارت</dt>
+                  <dd>
+                    <MaskedCard last4={withdrawal.account.cardLast4} />
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>شماره شبا</dt>
                 <dd>

@@ -16,11 +16,14 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import {
+  bankAccountErrors,
+  findBank,
   minimumGatewayToman,
+  normalizeCardNumber,
   normalizeIban,
-  validIban,
   walletMaxAmount,
   type AdminWallet,
+  type BankAccount,
   type PaymentLink,
   type SalonWallet,
   type WalletAttachment,
@@ -39,9 +42,10 @@ const repeated = () => new ConflictException('این شناسه قبلاً بر�
 const requestKey = (data: Fields) => id(field(data.requestId, 'شناسهٔ درخواست', 36, 36))
 const entries = `SELECT id,salon_id AS "salonId",kind,amount::float8 AS amount,description,
   reference_id AS "referenceId",ref_id AS "refId",created_at AS "createdAt" FROM wallet_entries`
+const accountFields = 'id,bank,holder,iban,card_last4 AS "cardLast4"'
 const withdrawals = `SELECT w.id,w.salon_id AS "salonId",w.amount::float8 AS amount,w.status,w.reason,
   w.file_name AS "fileName",w.created_at AS "createdAt",w.updated_at AS "updatedAt",
-  json_build_object('id',a.id,'bank',a.bank,'holder',a.holder,'iban',a.iban) AS account
+  json_build_object('id',a.id,'bank',a.bank,'holder',a.holder,'iban',a.iban,'cardLast4',a.card_last4) AS account
   FROM wallet_withdrawals w JOIN bank_accounts a ON w.account_id=a.id AND w.salon_id=a.salon_id`
 
 function amount(value: unknown, minimum = 1) {
@@ -59,7 +63,7 @@ async function snapshot(q: Query, salonId: string, origin: string): Promise<Salo
   return {
     ...(await walletBalance(q, salonId)),
     accounts: await q(
-      'SELECT id,bank,holder,iban FROM bank_accounts WHERE salon_id=$1 AND removed_at IS NULL ORDER BY created_at DESC',
+      `SELECT ${accountFields} FROM bank_accounts WHERE salon_id=$1 AND removed_at IS NULL ORDER BY created_at DESC`,
       [salonId],
     ),
     withdrawals: await q(withdrawals + ' WHERE w.salon_id=$1 ORDER BY w.created_at DESC', [salonId]),
@@ -67,6 +71,59 @@ async function snapshot(q: Query, salonId: string, origin: string): Promise<Salo
     links: links.map((link) => ({ ...link, url: origin + '/pay/' + link.id })),
     gatewayAvailable: !production,
   }
+}
+
+// The salon lock serializes changes with new withdrawals and settlement. Historical
+// payouts always reference the original row, even when the owner edits a destination.
+async function retireAccount(q: Query, salonId: string, accountId: string) {
+  const values = [salonId, id(accountId)]
+  const [pending] = await q(
+    `SELECT 1 FROM wallet_withdrawals WHERE salon_id=$1 AND account_id=$2
+     AND status IN ('requested','approved')`,
+    values,
+  )
+  if (pending)
+    throw new ConflictException('تا تعیین تکلیف درخواست برداشت نمی‌توانید این حساب را ویرایش یا حذف کنید.')
+  const [account] = await q<BankAccount>(
+    `UPDATE bank_accounts SET removed_at=statement_timestamp()
+     WHERE salon_id=$1 AND id=$2 AND removed_at IS NULL RETURNING ${accountFields}`,
+    values,
+  )
+  if (!account) throw missing()
+  return account
+}
+
+async function insertAccount(q: Query, salonId: string, data: Fields, previous?: BankAccount) {
+  const input = {
+    bank: field(data.bank, 'نام بانک', 60, 2),
+    holder: field(data.holder, 'نام صاحب حساب', 100, 2),
+    iban: field(data.iban, 'شماره شبا', 64),
+    cardNumber: data.cardNumber === undefined ? undefined : field(data.cardNumber, 'شماره کارت', 40),
+  }
+  const bank = findBank(input.bank)
+  if (!bank) throw new BadRequestException('بانک را از فهرست انتخاب کنید.')
+  const iban = normalizeIban(input.iban)
+  const allowStoredCard =
+    input.cardNumber === undefined &&
+    !!previous?.cardLast4 &&
+    previous.iban === iban &&
+    findBank(previous.bank)?.name === bank.name
+  const errors = bankAccountErrors(input, { allowStoredCard })
+  const error = Object.values(errors).find(Boolean)
+  if (error) throw new BadRequestException(error)
+
+  // Withdrawals use the IBAN. Keep just the card suffix for identification.
+  const suffix = input.cardNumber ? normalizeCardNumber(input.cardNumber).slice(-4) : previous?.cardLast4
+  await unique(
+    q('INSERT INTO bank_accounts(salon_id,bank,holder,iban,card_last4) VALUES($1,$2,$3,$4,$5)', [
+      salonId,
+      bank.name,
+      input.holder,
+      iban,
+      suffix,
+    ]),
+    'این شماره شبا قبلاً ثبت شده است.',
+  )
 }
 
 async function attachment(q: Query, withdrawalId: string, salonId: string | null) {
@@ -114,37 +171,26 @@ export class SalonWalletController {
 
   @Post('accounts')
   add(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
+    return this.wallet(req, salonId, (q) => insertAccount(q, salonId, data))
+  }
+
+  @Patch('accounts/:accountId')
+  edit(
+    @Req() req: Request,
+    @Param('id') salonId: string,
+    @Param('accountId') accountId: string,
+    @Body() data: Fields,
+  ) {
     return this.wallet(req, salonId, async (q) => {
-      const iban = normalizeIban(field(data.iban, 'شماره شبا', 64))
-      if (!validIban(iban)) throw new BadRequestException('شماره شبا معتبر نیست.')
-      await unique(
-        q('INSERT INTO bank_accounts(salon_id,bank,holder,iban) VALUES($1,$2,$3,$4)', [
-          salonId,
-          field(data.bank, 'نام بانک', 60, 2),
-          field(data.holder, 'نام صاحب حساب', 100, 2),
-          iban,
-        ]),
-        'این شماره شبا قبلاً ثبت شده است.',
-      )
+      const previous = await retireAccount(q, salonId, accountId)
+      await insertAccount(q, salonId, data, previous)
     })
   }
 
   @Delete('accounts/:accountId')
   remove(@Req() req: Request, @Param('id') salonId: string, @Param('accountId') accountId: string) {
     return this.wallet(req, salonId, async (q) => {
-      const values = [salonId, id(accountId)]
-      const [pending] = await q(
-        `SELECT 1 FROM wallet_withdrawals WHERE salon_id=$1 AND account_id=$2
-        AND status IN ('requested','approved')`,
-        values,
-      )
-      if (pending)
-        throw new ConflictException('تا تعیین تکلیف درخواست برداشت نمی‌توانید این حساب را حذف کنید.')
-      const [removed] = await q(
-        'UPDATE bank_accounts SET removed_at=statement_timestamp() WHERE salon_id=$1 AND id=$2 AND removed_at IS NULL RETURNING id',
-        values,
-      )
-      if (!removed) throw missing()
+      await retireAccount(q, salonId, accountId)
     })
   }
 

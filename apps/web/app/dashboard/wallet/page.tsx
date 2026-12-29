@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Clock3, Landmark, Link2, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react'
+import { ArrowUpRight, Clock3, Landmark, Link2, Pencil, Plus, RefreshCw, Trash2, Wallet } from 'lucide-react'
+import { BankLogo, MaskedCard } from '@/components/BankIdentity'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { api, ApiError, type BankAccount, type Salon, type SalonWallet } from '@/lib/api'
+import { api, ApiError, persianDigits, type BankAccount, type Salon, type SalonWallet } from '@/lib/api'
 import { errorMessage, fa, handleFailure, Loading, Notice, PageTitle, useDashboard } from '../shared'
 import { Activity, Details, type ActivityTab, type Detail } from './Activity'
-import { AccountForm, PaymentForm, type Mutation } from './Forms'
+import { AccountForm } from './AccountForm'
+import { PaymentForm, type Mutation } from './Forms'
 import { Iban, money } from './display'
 import { useWalletBalance } from './Balance'
 import s from '../dashboard.module.css'
@@ -57,7 +59,7 @@ function useWallet(path: string, editing: boolean) {
     return () => window.removeEventListener('focus', load)
   }, [editing, load])
 
-  const mutate: Mutation = async (route, body) => {
+  const mutate: Mutation = async (route, body, method) => {
     if (writing.current) return null
     writing.current = true
     reading.current?.abort()
@@ -66,7 +68,7 @@ function useWallet(path: string, editing: boolean) {
     try {
       const next = await api<SalonWallet & { createdLinkId?: string }>(
         path + route,
-        body ? 'POST' : 'DELETE',
+        method ?? (body ? 'POST' : 'DELETE'),
         body,
       )
       setWallet(next)
@@ -89,7 +91,8 @@ function useWallet(path: string, editing: boolean) {
   return { wallet, error, loading, load, mutate, busy }
 }
 
-type Action = 'withdraw' | 'add' | 'addBeforeWithdrawal' | 'link' | BankAccount
+type Action =
+  'withdraw' | 'add' | 'addBeforeWithdrawal' | 'link' | { kind: 'edit' | 'delete'; account: BankAccount }
 
 function OwnerWallet({ salon }: { salon: Salon }) {
   const path = '/salons/' + salon.id + '/wallet'
@@ -184,29 +187,60 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 </div>
                 {wallet.accounts.length ? (
                   <ul className={w.accountList}>
-                    {wallet.accounts.map((account) => (
-                      <li key={account.id}>
-                        <div className={s.grow}>
-                          <strong>{account.bank}</strong> <span>· {account.holder}</span>
+                    {wallet.accounts.map((account) => {
+                      const pending = pendingAccounts.has(account.id)
+                      const label =
+                        account.bank +
+                        ' به نام ' +
+                        account.holder +
+                        '، شبای منتهی به ' +
+                        persianDigits(account.iban.slice(-4))
+                      return (
+                        <li key={account.id}>
+                          <div className={w.accountHead}>
+                            <div className={w.bankLogo}>
+                              <BankLogo bank={account.bank} size={29} />
+                            </div>
+                            <div className={s.grow}>
+                              <strong>{account.bank}</strong>
+                              <div className={w.accountOwner}>
+                                {account.holder}
+                                {account.cardLast4 && <MaskedCard last4={account.cardLast4} />}
+                              </div>
+                            </div>
+                            {!readonly && !pending && (
+                              <div className={w.tools}>
+                                <button
+                                  className={s.close}
+                                  onClick={() => open({ kind: 'edit', account })}
+                                  title="ویرایش حساب"
+                                  aria-label={'ویرایش حساب ' + label}
+                                >
+                                  <Pencil size={16} aria-hidden />
+                                </button>
+                                <button
+                                  className={s.close}
+                                  onClick={() => open({ kind: 'delete', account })}
+                                  title="حذف حساب"
+                                  aria-label={'حذف حساب ' + label}
+                                >
+                                  <Trash2 size={16} aria-hidden />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                           <Iban value={account.iban} />
-                          {pendingAccounts.has(account.id) && (
-                            <small className={s.subtle}>تا پایان برداشت، این حساب قابل حذف نیست.</small>
+                          {pending && (
+                            <small className={s.subtle}>
+                              ویرایش و حذف پس از تعیین تکلیف برداشت ممکن است.
+                            </small>
                           )}
-                        </div>
-                        {!readonly && !pendingAccounts.has(account.id) && (
-                          <button
-                            className={s.close}
-                            onClick={() => open(account)}
-                            aria-label={'حذف حساب ' + account.bank + ' به نام ' + account.holder}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
+                        </li>
+                      )
+                    })}
                   </ul>
                 ) : (
-                  <p>برای دریافت وجه، نام بانک، نام صاحب حساب و شماره شبا را ثبت کنید.</p>
+                  <p className={s.subtle}>برای برداشت از کیف پول، حساب بانکی خود را اضافه کنید.</p>
                 )}
               </section>
             </div>
@@ -223,21 +257,25 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 close={() => setDetail(null)}
               />
             )}
-            {!readonly && (action === 'add' || action === 'addBeforeWithdrawal') && (
-              <AccountForm
-                accounts={wallet.accounts}
-                busy={busy}
-                mutate={mutate}
-                close={close}
-                added={() => {
-                  if (action === 'addBeforeWithdrawal') open('withdraw')
-                  else {
-                    close()
-                    setNotice('حساب بانکی اضافه شد.')
-                  }
-                }}
-              />
-            )}
+            {!readonly &&
+              (action === 'add' ||
+                action === 'addBeforeWithdrawal' ||
+                (action && typeof action === 'object' && action.kind === 'edit')) && (
+                <AccountForm
+                  accounts={wallet.accounts}
+                  account={typeof action === 'object' ? action.account : undefined}
+                  busy={busy}
+                  mutate={mutate}
+                  close={close}
+                  saved={() => {
+                    if (action === 'addBeforeWithdrawal') open('withdraw')
+                    else {
+                      close()
+                      setNotice(typeof action === 'object' ? 'حساب بانکی ویرایش شد.' : 'حساب بانکی اضافه شد.')
+                    }
+                  }}
+                />
+              )}
             {!readonly && (action === 'withdraw' || (action === 'link' && linksEnabled)) && (
               <PaymentForm
                 kind={action}
@@ -257,21 +295,22 @@ function OwnerWallet({ salon }: { salon: Salon }) {
                 }}
               />
             )}
-            {!readonly && action && typeof action === 'object' && (
+            {!readonly && action && typeof action === 'object' && action.kind === 'delete' && (
               <ConfirmDialog
                 title="حذف حساب بانکی"
                 danger
                 busy={busy}
                 description={
                   <>
-                    حساب {action.bank} به نام {action.holder} از فهرست حساب‌های برداشت حذف شود؟
+                    حساب {action.account.bank} به نام {action.account.holder} از فهرست حساب‌های برداشت حذف
+                    شود؟
                   </>
                 }
-                preview={<Iban value={action.iban} />}
+                preview={<Iban value={action.account.iban} />}
                 confirmLabel="حذف حساب"
                 onCancel={close}
                 onConfirm={async () => {
-                  if (await mutate('/accounts/' + action.id)) setNotice('حساب بانکی حذف شد.')
+                  if (await mutate('/accounts/' + action.account.id)) setNotice('حساب بانکی حذف شد.')
                   close()
                 }}
               />

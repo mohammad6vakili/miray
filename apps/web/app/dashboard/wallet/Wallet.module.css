@@ -86,39 +86,126 @@
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
-  max-height: 174px;
+  max-height: 225px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .accountList li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
+  padding: 12px 2px;
+  display: grid;
+  gap: 7px;
   overflow-wrap: anywhere;
-  padding: 10px 2px;
 }
-.accountList span,
-.iban {
-  font-size: 13px;
+.accountHead,
+.accountOwner,
+.tools,
+.storedCard,
+.destination {
+  display: flex;
+  align-items: center;
+}
+.accountHead {
+  gap: 10px;
+}
+.bankLogo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.accountOwner,
+.destination {
   color: var(--muted);
-  font-weight: 400;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.accountOwner bdi {
+  color: var(--ink);
+  font-size: 12px;
+}
+.destination {
+  justify-content: space-between;
 }
 .iban {
   display: block;
   text-align: start;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
 }
 .accountList .iban {
   text-align: right;
-  margin-top: 2px;
 }
 .accountList li + li {
   border-top: 1px solid var(--line);
 }
-.accountList button:hover {
+.tools {
+  gap: 5px;
+}
+.tools button {
+  display: grid;
+  place-items: center;
+}
+.tools button:first-child:hover {
+  color: var(--brand);
+  background: var(--blush);
+}
+.tools button:last-child:hover {
   color: #b82039;
   background: #fff0f2;
+}
+.bankNumber {
+  position: relative;
+}
+.bankNumber span {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font: 600 14px/1 sans-serif;
+  pointer-events: none;
+}
+.bankNumber span + input {
+  padding-left: 35px;
+  word-spacing: 0;
+}
+.bankNumber input {
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.25em;
+}
+.storedCard {
+  min-height: var(--control-height);
+  border: 1px solid var(--line);
+  background: var(--fill);
+  border-radius: var(--control-radius);
+  gap: 8px;
+  padding-inline: 12px;
+}
+.storedCard button {
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.accountReview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.accountReview > span,
+.accountReview .iban {
+  grid-column: 1 / -1;
+}
+.accountReview .iban {
+  text-align: right;
 }
 .available {
   flex-wrap: wrap;

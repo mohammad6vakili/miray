@@ -1,9 +1,18 @@
 'use client'
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, CircleAlert, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Search, X } from 'lucide-react'
 import { englishDigits, toastEvent } from '@/lib/api'
+import { Input } from './Inputs'
 import styles from './Controls.module.css'
 
 export { toast } from '@/lib/api'
@@ -90,36 +99,79 @@ export function ToastHost() {
   )
 }
 
+type SelectOption = { value: string; label: string; icon?: ReactNode; keywords?: string }
+
 type SelectProps = {
   label: string
   value: string
-  options: readonly { value: string; label: string }[]
+  options: readonly SelectOption[]
   onChange: (value: string) => void
   name?: string
   disabled?: boolean
   className?: string
   error?: string
+  placeholder?: string
+  searchPlaceholder?: string
 }
 
-export function Select({ label, value, options, onChange, name, disabled, className, error }: SelectProps) {
+function searchText(value: string) {
+  return englishDigits(value)
+    .toLowerCase()
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\s\u200c\u200d-]/g, '')
+}
+
+function OptionLabel({ item }: { item: SelectOption }) {
+  return (
+    <span className={styles.choice}>
+      {item.icon && (
+        <span aria-hidden className={styles.icon}>
+          {item.icon}
+        </span>
+      )}
+      <span>{item.label}</span>
+    </span>
+  )
+}
+
+export function Select({
+  label,
+  value,
+  options,
+  onChange,
+  name,
+  disabled,
+  className,
+  error,
+  placeholder = 'انتخاب کنید',
+  searchPlaceholder,
+}: SelectProps) {
   const id = useId()
-  const button = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLInputElement | HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const selected = options.findIndex((item) => item.value === value)
+  const selected = options.find((item) => item.value === value)
   const [highlight, setHighlight] = useState(0)
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const expanded = open && !disabled && options.length > 0
+  const filter = expanded && searchPlaceholder && searchText(query)
+  const items = filter
+    ? options.filter((item) => searchText(item.label + ' ' + (item.keywords ?? '')).includes(filter))
+    : options
 
   useLayoutEffect(() => {
-    const anchor = button.current
+    const anchor = trigger.current
     const popup = menu.current
     if (!expanded || !anchor || !popup) return
+    const viewport = window.visualViewport
 
     function position() {
       if (!anchor || !popup) return
       const rect = anchor.getBoundingClientRect()
-      const roomAbove = rect.top - 14
-      const roomBelow = window.innerHeight - rect.bottom - 14
+      const top = viewport?.offsetTop ?? 0
+      const roomAbove = rect.top - top - 14
+      const roomBelow = top + (viewport?.height ?? window.innerHeight) - rect.bottom - 14
       const upwards = roomBelow < Math.min(280, popup.scrollHeight + 2) && roomAbove > roomBelow
       const width = Math.min(window.innerWidth - 20, Math.max(rect.width, 140))
       popup.style.width = width + 'px'
@@ -133,83 +185,136 @@ export function Select({ label, value, options, onChange, name, disabled, classN
     }
     position()
     window.addEventListener('resize', position)
+    viewport?.addEventListener('resize', position)
+    viewport?.addEventListener('scroll', position)
     document.addEventListener('scroll', position, true)
     document.addEventListener('pointerdown', dismiss, true)
     return () => {
       window.removeEventListener('resize', position)
+      viewport?.removeEventListener('resize', position)
+      viewport?.removeEventListener('scroll', position)
       document.removeEventListener('scroll', position, true)
       document.removeEventListener('pointerdown', dismiss, true)
     }
-  }, [expanded, options.length])
+  }, [expanded, items.length])
 
   useLayoutEffect(() => {
-    if (expanded) menu.current?.children[highlight]?.scrollIntoView({ block: 'nearest' })
-  }, [expanded, highlight])
+    const popup = menu.current
+    const item = popup?.children[highlight] as HTMLElement | undefined
+    if (!expanded || !popup || !item) return
+    // Keep the active option visible without moving the parent dialog.
+    const bottom = item.offsetTop + item.offsetHeight
+    if (item.offsetTop < popup.scrollTop) popup.scrollTop = item.offsetTop
+    else if (bottom > popup.scrollTop + popup.clientHeight) popup.scrollTop = bottom - popup.clientHeight
+  }, [expanded, highlight, query])
 
   function show() {
-    setHighlight(Math.max(0, selected))
+    setQuery('')
+    setHighlight(selected ? options.indexOf(selected) : 0)
     setOpen(true)
   }
   function choose(index: number) {
+    const item = items[index]
+    if (!item) return
     setOpen(false)
-    button.current?.focus({ preventScroll: true })
-    if (options[index] && index !== selected) onChange(options[index].value)
+    trigger.current?.focus({ preventScroll: true })
+    if (item.value !== value) onChange(item.value)
   }
 
-  function keyDown(event: KeyboardEvent<HTMLButtonElement>) {
+  function keyDown(event: KeyboardEvent<HTMLButtonElement | HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp':
         if (!expanded) show()
         else
           setHighlight((i) =>
-            Math.max(0, Math.min(options.length - 1, i + (event.key === 'ArrowDown' ? 1 : -1))),
+            Math.max(0, Math.min(items.length - 1, i + (event.key === 'ArrowDown' ? 1 : -1))),
           )
         break
-      case 'Enter':
       case ' ':
+      case 'Enter':
+        if (event.key === ' ' && expanded && searchPlaceholder) return
         if (expanded) choose(highlight)
         else show()
         break
       case 'Home':
       case 'End':
-        if (!expanded) return
-        setHighlight(event.key === 'Home' ? 0 : options.length - 1)
+        if (!expanded || searchPlaceholder) return
+        setHighlight(event.key === 'Home' ? 0 : items.length - 1)
         break
       case 'Escape':
         if (!expanded) return
         setOpen(false)
         break
       default:
+        if (
+          !expanded &&
+          event.currentTarget instanceof HTMLInputElement &&
+          (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') &&
+          !event.ctrlKey &&
+          !event.metaKey
+        ) {
+          event.currentTarget.select()
+        }
         return
     }
     event.preventDefault()
     event.stopPropagation()
   }
 
+  const control = {
+    role: 'combobox',
+    ref: (node: HTMLButtonElement | HTMLInputElement | null) => {
+      trigger.current = node
+    },
+    className: styles.trigger,
+    disabled: disabled || !options.length,
+    'aria-label': label,
+    'aria-haspopup': 'listbox' as const,
+    'aria-expanded': expanded,
+    'aria-controls': expanded ? id : undefined,
+    'aria-activedescendant': expanded && items[highlight] ? id + '-' + highlight : undefined,
+    'aria-invalid': !!error,
+    'aria-describedby': error ? id + '-error' : undefined,
+    onKeyDown: keyDown,
+    onBlur: () => setOpen(false),
+  }
+  const chevron = <ChevronDown className={styles.chevron} size={17} strokeWidth={1.8} aria-hidden />
+
   return (
     <span className={[styles.wrapper, className].filter(Boolean).join(' ')}>
       {name && <input type="hidden" disabled={disabled} name={name} value={value} />}
-      <button
-        type="button"
-        role="combobox"
-        ref={button}
-        className={styles.trigger}
-        disabled={disabled || !options.length}
-        aria-label={label}
-        aria-haspopup="listbox"
-        aria-expanded={expanded}
-        aria-controls={expanded ? id : undefined}
-        aria-activedescendant={expanded ? id + '-' + highlight : undefined}
-        aria-invalid={!!error}
-        aria-describedby={error ? id + '-error' : undefined}
-        onClick={() => (expanded ? setOpen(false) : show())}
-        onKeyDown={keyDown}
-        onBlur={() => setOpen(false)}
-      >
-        <span>{options[selected]?.label ?? 'انتخاب کنید'}</span>
-        <ChevronDown size={17} strokeWidth={1.8} aria-hidden />
-      </button>
+      {searchPlaceholder ? (
+        <span className={styles.search}>
+          <Input
+            {...control}
+            autoComplete="off"
+            aria-autocomplete="list"
+            placeholder={expanded ? searchPlaceholder : placeholder}
+            value={expanded ? query : (selected?.label ?? '')}
+            onFocus={(event) => event.currentTarget.select()}
+            onClick={() => {
+              if (!expanded) show()
+              else if (!query) setOpen(false)
+            }}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value)
+              setHighlight(0)
+              setOpen(true)
+            }}
+          />
+          <span aria-hidden className={styles.icon}>
+            {(!expanded && selected?.icon) || <Search size={17} />}
+          </span>
+          {chevron}
+        </span>
+      ) : (
+        <button {...control} type="button" onClick={() => (expanded ? setOpen(false) : show())}>
+          {selected ? <OptionLabel item={selected} /> : <span>{placeholder}</span>}
+          {chevron}
+        </button>
+      )}
       <FieldError id={id + '-error'} message={error} />
       {expanded &&
         createPortal(
@@ -221,23 +326,30 @@ export function Select({ label, value, options, onChange, name, disabled, classN
             aria-label={label}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {options.map((item, index) => (
+            {!items.length && (
+              <div role="status" className={styles.empty}>
+                نتیجه‌ای پیدا نشد.
+              </div>
+            )}
+            {items.map((item, index) => (
               <div
                 key={item.value}
                 id={id + '-' + index}
                 role="option"
                 className={styles.option}
                 data-highlight={highlight === index}
-                aria-selected={index === selected}
-                onPointerMove={() => setHighlight(index)}
+                aria-selected={item.value === value}
+                onPointerMove={(event) => {
+                  if (event.pointerType === 'mouse') setHighlight(index)
+                }}
                 onClick={() => choose(index)}
               >
-                {item.label}
-                {index === selected && <Check size={17} strokeWidth={2.3} aria-hidden />}
+                <OptionLabel item={item} />
+                {item.value === value && <Check size={17} strokeWidth={2.3} aria-hidden />}
               </div>
             ))}
           </div>,
-          button.current?.closest('dialog') || document.body,
+          trigger.current?.closest('dialog') || document.body,
         )}
     </span>
   )

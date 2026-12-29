@@ -1,3 +1,6 @@
+import { findBank, iranianBanks } from './banks'
+export { findBank, iranianBanks, type IranianBank } from './banks'
+
 /** Each plan's price is the monthly fee in whole tomans. */
 export const plans = [
   { id: 'base', name: 'پایه', price: 1990000, providers: 5, branches: 1, smsPerMonth: 100 },
@@ -486,7 +489,7 @@ export type AdminData = {
 }
 
 export type WalletBalance = { available: number; held: number }
-export type BankAccount = { id: string; bank: string; holder: string; iban: string }
+export type BankAccount = { id: string; bank: string; holder: string; iban: string; cardLast4: string | null }
 export type WalletEntry = {
   id: string
   salonId: string
@@ -566,4 +569,64 @@ export function validIban(value: string) {
     remainder = (remainder * 10 + Number(digit)) % 97
   }
   return remainder === 1
+}
+
+export function normalizeCardNumber(value: string) {
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15)).replace(/[\s-]/g, '')
+}
+
+export function validCardNumber(value: string) {
+  const digits = normalizeCardNumber(value)
+  if (!/^\d{16}$/.test(digits) || /^(\d)\1+$/.test(digits)) return false
+  let sum = 0
+  for (let i = 0; i < digits.length; i++) {
+    const weighted = Number(digits[i]) * (i % 2 === 0 ? 2 : 1)
+    sum += weighted > 9 ? weighted - 9 : weighted
+  }
+  return sum % 10 === 0
+}
+
+export type BankAccountInput = Pick<BankAccount, 'bank' | 'holder' | 'iban'> & { cardNumber?: string }
+
+export function bankAccountErrors(
+  data: BankAccountInput,
+  { allowStoredCard = false }: { allowStoredCard?: boolean } = {},
+) {
+  const bank = findBank(data.bank)
+  const holder = data.holder.trim()
+  const iban = normalizeIban(data.iban)
+  const card = normalizeCardNumber(data.cardNumber ?? '')
+  const errors = {
+    bank: bank ? '' : 'بانک را از فهرست انتخاب کنید.',
+    cardNumber: '',
+    iban: '',
+    holder: '',
+  }
+
+  if (data.cardNumber !== undefined || !allowStoredCard) {
+    if (!card) errors.cardNumber = 'شماره کارت را وارد کنید.'
+    else if (!validCardNumber(card)) errors.cardNumber = 'شماره کارت ۱۶ رقمی معتبر وارد کنید.'
+    else if (bank) {
+      // New prefixes are issued over time. Only reject a known, conflicting issuer.
+      const prefix = card.slice(0, 6)
+      const issuers = iranianBanks.filter((item) => item.cardPrefixes.includes(prefix))
+      if (
+        issuers.length &&
+        !issuers.some((issuer) => issuer.ibanCodes.some((code) => bank.ibanCodes.includes(code)))
+      ) {
+        errors.cardNumber = 'شماره کارت با بانک انتخاب‌شده مطابقت ندارد.'
+      }
+    }
+  }
+
+  if (iban === 'IR') errors.iban = 'شماره شبا را وارد کنید.'
+  else if (!validIban(data.iban)) errors.iban = 'شماره شبای معتبر ایران را وارد کنید.'
+  else if (bank && !bank.ibanCodes.includes(iban.slice(4, 7))) {
+    errors.iban = 'شماره شبا با بانک انتخاب‌شده مطابقت ندارد.'
+  }
+  if (!holder) errors.holder = 'نام صاحب حساب را وارد کنید.'
+  else if (holder.length > 100 || !/\p{L}.*\p{L}/u.test(holder) || /[\u0000-\u001f]/.test(holder)) {
+    errors.holder = 'نام صاحب حساب را مطابق اطلاعات بانکی بنویسید.'
+  }
+  return errors
 }

@@ -1,0 +1,17 @@
+.logo {
+  object-fit: contain;
+  flex: none;
+}
+.bank {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.card {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}

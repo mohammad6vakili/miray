@@ -24,19 +24,70 @@
     border-color 0.16s;
 }
 
-.trigger span {
+.choice {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.search .icon,
+.search .chevron {
+  position: absolute;
+  pointer-events: none;
+}
+.search .icon {
+  inset-inline-start: 12px;
+}
+.search .chevron {
+  inset-inline-end: 12px;
+}
+
+.wrapper .search input.trigger {
+  padding-inline: 46px 38px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.wrapper .search input.trigger[aria-expanded='true'] {
+  cursor: text;
+}
+.empty {
+  color: var(--muted);
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.trigger .choice > span:last-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.trigger svg {
+.chevron {
   color: #70656b;
   flex: none;
   transition: transform 0.18s;
 }
 
-.trigger[aria-expanded='true'] svg {
+.trigger[aria-expanded='true'] .chevron,
+.trigger[aria-expanded='true'] ~ .chevron {
   transform: rotate(180deg);
   color: var(--primary);
 }

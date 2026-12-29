@@ -10,6 +10,7 @@ import {
   type WalletEntry,
   type Withdrawal,
 } from '@/lib/api'
+import { BankName } from '@/components/BankIdentity'
 import { BackLink } from '@/components/BackLink'
 import { SalonName, mobile } from './Records'
 import { WithdrawalDialog, WithdrawalStatus, type UpdateWallet } from './WithdrawalDialog'
@@ -206,7 +207,8 @@ export function WalletPanel({
             <span key="account">
               {w.account.holder}
               <small>
-                {w.account.bank} · <bdi dir="ltr">•••• {persianDigits(w.account.iban.slice(-4))}</bdi>
+                <BankName bank={w.account.bank} size={18} /> ·{' '}
+                <bdi dir="ltr">•••• {persianDigits(w.account.iban.slice(-4))}</bdi>
               </small>
             </span>,
             date(w.createdAt),
