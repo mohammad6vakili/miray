@@ -296,6 +296,7 @@ export function SalonWizard(props: WizardProps) {
   }
 
   const current = steps[step]
+  const finalAction = admin ? 'ساخت سالن' : plan ? 'ادامه برای خرید' : 'شروع رایگان'
   const description =
     admin && step === 0
       ? 'شمارهٔ مالک بدون ارسال کد تأیید می‌شود.'
@@ -509,7 +510,7 @@ export function SalonWizard(props: WizardProps) {
               type="submit"
               disabled={saving || (step === 0 && !!slug && status !== 'available')}
             >
-              {step < 2 ? 'ادامه' : plan && !admin ? 'ادامه برای خرید' : 'ساخت سالن'}
+              {step < 2 ? 'ادامه' : finalAction}
               {step < 2 || (plan && !admin) ? (
                 <ArrowLeft size={17} aria-hidden />
               ) : (

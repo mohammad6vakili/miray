@@ -28,11 +28,12 @@ export function PlanOptions({ grant, plan, months, select, changePeriod }: Props
       </div>
       <PeriodPicker value={months} onChange={changePeriod} />
       <fieldset className={c.plans} aria-label="انتخاب پلن">
-        <label className={c.plan}>
-          <input type="radio" name="plan" value="none" checked={!plan} onChange={() => select(undefined)} />
-          <span className={c.planName}>فعلاً بدون اشتراک</span>
-          {!grant && <span className={c.cost}>بدون پرداخت</span>}
-        </label>
+        {grant && (
+          <label className={c.plan}>
+            <input type="radio" name="plan" value="none" checked={!plan} onChange={() => select(undefined)} />
+            <span className={c.planName}>فعلاً بدون اشتراک</span>
+          </label>
+        )}
         {plans.map((tier) => (
           <label key={tier.id} className={c.plan}>
             <input
@@ -60,15 +61,30 @@ export function PlanOptions({ grant, plan, months, select, changePeriod }: Props
           </label>
         ))}
       </fieldset>
-      <p className={s.subtle} role="status">
-        {grant
-          ? plan
+      {grant ? (
+        <p className={s.subtle} role="status">
+          {plan
             ? 'فعال‌سازی اشتراک به نام شما در سوابق مالی ثبت می‌شود.'
-            : 'مالک می‌تواند بعداً از پنل سالن اشتراک بخرد.'
-          : plan
-            ? 'مبلغ کل ' + formatNumber(months) + ' ماه، ' + formatNumber(planTotal(plan, months)) + ' تومان'
-            : 'پس از ساخت سالن وارد داشبورد می‌شوید.'}
-      </p>
+            : 'مالک می‌تواند بعداً از پنل سالن اشتراک بخرد.'}
+        </p>
+      ) : (
+        <div className={c.planSummary}>
+          <p className={s.subtle} role="status">
+            {plan
+              ? 'مبلغ کل ' +
+                formatNumber(months) +
+                ' ماه، ' +
+                formatNumber(planTotal(plan, months)) +
+                ' تومان'
+              : 'پس از ساخت سالن وارد داشبورد می‌شوید.'}
+          </p>
+          {plan && (
+            <button type="button" className={s.textAction} onClick={() => select(undefined)}>
+              لغو انتخاب
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
