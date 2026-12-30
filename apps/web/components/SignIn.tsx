@@ -58,6 +58,7 @@ export function SignIn({
   const [resetting, setResetting] = useState(reset)
   const [resetDone, setResetDone] = useState(false)
   const [passwordIssue, setPasswordIssue] = useState('')
+  const [confirmationIssue, setConfirmationIssue] = useState('')
   const [phone, setPhone] = useState('')
   const [digits, setDigits] = useState(blank)
   const [step, setStep] = useState<'phone' | AuthStart['step']>('phone')
@@ -179,6 +180,7 @@ export function SignIn({
     setResendWait(0)
     setDigits(blank)
     setPasswordIssue('')
+    setConfirmationIssue('')
     setResetDone(false)
   }
 
@@ -193,7 +195,8 @@ export function SignIn({
     if (busy) return
     if (step === 'phone') return continueWithPhone()
     const form = event.currentTarget
-    const password = String(new FormData(form).get('password') ?? '')
+    const fields = new FormData(form)
+    const password = String(fields.get('password') ?? '')
     if (step === 'password') {
       if (!password) {
         setPasswordIssue('رمز عبور را وارد کنید.')
@@ -222,6 +225,14 @@ export function SignIn({
       if (message) {
         setPasswordIssue(message)
         form.querySelector<HTMLInputElement>('[name=password]')?.focus()
+        return
+      }
+      const confirmation = fields.get('confirmation')
+      if (confirmation !== password) {
+        setConfirmationIssue(
+          confirmation ? 'تکرار رمز عبور باید با رمز جدید یکسان باشد.' : 'رمز عبور جدید را دوباره وارد کنید.',
+        )
+        form.querySelector<HTMLInputElement>('[name=confirmation]')?.focus()
         return
       }
     }
@@ -381,8 +392,26 @@ export function SignIn({
                 hint={resetting ? 'دست‌کم ۱۲ نویسه' : undefined}
                 aria-invalid={!!passwordIssue}
                 aria-describedby={passwordIssue ? 'auth-password-error' : undefined}
-                onChange={() => setPasswordIssue('')}
+                onChange={() => {
+                  setPasswordIssue('')
+                  setConfirmationIssue('')
+                }}
                 message={<FieldError id="auth-password-error" message={passwordIssue} />}
+              />
+            </div>
+          )}
+          {step === 'code' && resetting && (
+            <div className={s.password}>
+              <PasswordField
+                name="confirmation"
+                label="تکرار رمز عبور جدید"
+                autoComplete="new-password"
+                readOnly={busy}
+                required
+                aria-invalid={!!confirmationIssue}
+                aria-describedby={confirmationIssue ? 'auth-confirmation-error' : undefined}
+                onChange={() => setConfirmationIssue('')}
+                message={<FieldError id="auth-confirmation-error" message={confirmationIssue} />}
               />
             </div>
           )}
