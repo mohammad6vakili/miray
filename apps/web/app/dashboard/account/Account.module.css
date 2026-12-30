@@ -106,14 +106,13 @@
   align-items: baseline;
   gap: 8px;
 }
-.bioLabel small,
-.bioCount {
+.bioLabel small {
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 400;
 }
-.bioCount {
-  justify-self: end;
+.bioInput {
+  text-align: start;
 }
 .tabs {
   margin-block-end: 16px;

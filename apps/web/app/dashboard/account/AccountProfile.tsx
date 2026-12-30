@@ -8,7 +8,6 @@ import tabStyles from '@/components/UnderlineTabs.module.css'
 import {
   api,
   bioError,
-  formatNumber,
   fullNameError,
   maxBioLength,
   normalizeBio,
@@ -106,11 +105,13 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
   const changedBio = normalizeBio(bio) !== (user.bio ?? '')
   const changedBirthday = birthDate !== (user.birthDate ?? null)
   const changed = normalizeFullName(name) !== user.name || changedBirthday || changedBio
-  const fields = useValidation({ name: fullNameError, bio: bioError })
+  const fields = useValidation({
+    name: fullNameError,
+    bio: (value) => (normalizeBio(value) === (user.bio ?? '') ? '' : bioError(value)),
+  })
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const id = useId()
-  const bioField = fields.input('bio')
   const available = customer ? tabs.filter((item) => item.id !== 'security') : tabs
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -214,15 +215,13 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
                   بیوگرافی <small>اختیاری</small>
                 </label>
                 <Textarea
-                  {...bioField}
+                  {...fields.input('bio')}
                   id={id + 'bio'}
-                  aria-describedby={[bioField['aria-describedby'], id + 'bio-count']
-                    .filter(Boolean)
-                    .join(' ')}
+                  className={a.bioInput}
                   rows={3}
                   maxLength={maxBioLength}
                   disabled={busy}
-                  dir="auto"
+                  dir="rtl"
                   placeholder="چند خط دربارهٔ خودتان بنویسید"
                   value={bio}
                   onChange={(event) => {
@@ -231,9 +230,6 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
                   }}
                 />
                 {fields.message('bio')}
-                <span id={id + 'bio-count'} className={a.bioCount}>
-                  {formatNumber(bio.length)} از {formatNumber(maxBioLength)} نویسه
-                </span>
               </div>
               {saved && !changed && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
               <div className={s.actions}>
