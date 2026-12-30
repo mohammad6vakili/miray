@@ -111,12 +111,9 @@ function AccountLinks() {
   if (role === 'pending') return null
   if (role === 'guest')
     return (
-      <>
-        <Link href="/login">ورود</Link>
-        <Link href="/register" className="btn small">
-          ثبت‌نام رایگان <ArrowLeft size={17} />
-        </Link>
-      </>
+      <Link href="/register" className="btn small">
+        ثبت‌نام رایگان <ArrowLeft size={17} />
+      </Link>
     )
   return (
     <>

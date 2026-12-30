@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, PhoneCall, Mail } from 'lucide-react'
+import { ArrowLeft, ArrowUp, LogIn, Mail, PhoneCall } from 'lucide-react'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from './Brand'
 import { Strands } from './Strands'
@@ -73,11 +73,18 @@ export function Footer() {
               <Brand />
             </Link>
             <p>میرای برای مدیران، متخصصان و مشتریان سالن‌های زیبایی ساخته می‌شود.</p>
-            <Link href={teamContact.href} className={s.contact}>
-              <Mail size={18} />
-              {teamContact.title}
-              <ArrowLeft size={15} />
-            </Link>
+            <div className={s.contactLinks}>
+              <Link href={teamContact.href} className={s.contact}>
+                <Mail size={18} aria-hidden />
+                {teamContact.title}
+                <ArrowLeft size={15} aria-hidden />
+              </Link>
+              <Link href="/login" className={s.contact}>
+                <LogIn size={18} aria-hidden />
+                ورود کارمندان
+                <ArrowLeft size={15} aria-hidden />
+              </Link>
+            </div>
           </div>
           {columns.map(({ title, links }) => (
             <div className={s.column} key={title}>

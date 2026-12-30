@@ -94,14 +94,21 @@
   line-height: 1.85;
   margin: 5px 0 8px;
 }
-.contact {
+.contactLinks {
+  display: grid;
   flex-shrink: 0;
+  gap: 8px;
+}
+.contact {
   gap: 9px;
   padding: 7px 12px;
   border: 1px solid #ffffff33;
   border-radius: var(--control-radius);
   font-size: 14px;
   transition: background 0.2s;
+}
+.contact svg:last-child {
+  margin-inline-start: auto;
 }
 .column strong {
   color: #ffbbd4;
@@ -183,7 +190,7 @@
     max-width: 320px;
     margin: 0;
   }
-  .contact {
+  .contactLinks {
     margin-inline-start: auto;
   }
 }
@@ -204,7 +211,7 @@
   .company p {
     max-width: none;
   }
-  .contact {
+  .contactLinks {
     margin: 0;
   }
   .foot {
