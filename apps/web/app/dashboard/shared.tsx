@@ -23,7 +23,7 @@ import {
   type Session,
   type Plan,
 } from '@/lib/api'
-import type { PlanChoice } from '@/lib/salon-routes'
+import { loginDestination, type PersonalView, type PlanChoice } from '@/lib/salon-routes'
 import { BackButton, BackLink, type BackAction, type BackDestination } from '@/components/BackLink'
 import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
@@ -32,6 +32,7 @@ import s from './dashboard.module.css'
 type DashboardContext = Session & {
   salon: Salon | null
   canCreate: boolean
+  view?: PersonalView
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
   finishSetup: (salon: SalonCreated, choice: PlanChoice | null) => void
@@ -75,10 +76,7 @@ export function usePeriodEnd(until: string | null | undefined, reload: () => voi
 
 export function redirectLogin() {
   const { pathname, search } = window.location
-  const customer = pathname === '/dashboard/customer' || new URLSearchParams(search).get('as') === 'customer'
-  const params = new URLSearchParams({ next: pathname + search })
-  if (customer) params.set('as', 'customer')
-  window.location.replace((pathname === '/dashboard/new' ? '/register' : '/login') + '?' + params)
+  window.location.replace(loginDestination(pathname, search))
 }
 
 export function errorMessage(err: unknown) {

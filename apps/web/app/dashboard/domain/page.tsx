@@ -1,5 +1,6 @@
 'use client'
 
+import { platformSiteLink } from '@/lib/salon-routes'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
 import { AddressInput } from '@/components/Inputs'
@@ -171,7 +172,12 @@ export default function Domain() {
   return (
     <div className={s.narrow}>
       <PageTitle title="دامنه سالن">
-        <Link href="/docs#domains" className={s.textAction} target="_blank" rel="noopener">
+        <Link
+          href={platformSiteLink('/docs#domains', workspaceOrigin)}
+          className={s.textAction}
+          target="_blank"
+          rel="noopener"
+        >
           راهنمای اتصال <ArrowUpLeft size={16} />
         </Link>
       </PageTitle>

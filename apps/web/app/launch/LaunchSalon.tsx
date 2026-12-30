@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api } from '@/lib/api'
-import { planChoice, setupDestination } from '@/lib/salon-routes'
+import { api, type Session } from '@/lib/api'
+import { dashboardSalon, planChoice, setupDestination } from '@/lib/salon-routes'
 import s from '@/components/PanelLoading.module.css'
 import d from '../dashboard/dashboard.module.css'
 
@@ -18,13 +18,18 @@ export function LaunchSalon() {
     const token = location.hash.slice(1)
     history.replaceState(null, '', location.pathname + location.search)
     async function openSalon() {
-      try {
-        if (token) await api('/auth/launch', 'POST', { token })
-        else await api('/me')
-        location.replace(destination)
-      } catch {
-        setFallback('/login?next=' + encodeURIComponent(destination))
+      if (token) {
+        try {
+          await api('/auth/launch', 'POST', { token })
+          return location.replace(destination)
+        } catch {
+          // A lost response can leave a valid owner session on this host.
+        }
       }
+      const session = await api<Session>('/me').catch(() => null)
+      const salon = session && dashboardSalon(session)
+      if (salon && !salon.staff) return location.replace(destination)
+      setFallback('/login?' + new URLSearchParams({ next: destination, reauth: '1' }))
     }
     void openSalon()
   }, [])

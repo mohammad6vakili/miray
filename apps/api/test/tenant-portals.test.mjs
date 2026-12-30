@@ -200,6 +200,16 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
     (await passwordLogin(client(base, 'laleh.localhost:3412'), phone, 'customer')).user.id,
     registration.user.id,
   )
+  await admin.send('/admin' + pathToPay, 'PATCH', { suspended: true })
+  const suspended = client(base, 'yas.localhost:3412')
+  const denied = await suspended.raw('/auth/start', 'POST', { phone: '09121110001', intent: 'customer' })
+  assert.equal(denied.status, 403)
+  assert.deepEqual(denied.headers.getSetCookie(), [])
+  await suspended.send('/auth/request', 'POST', { phone, intent: 'customer', purpose: 'reset' }, 403)
+  await customer.send('/me', 'GET', undefined, 403)
+  assert.equal((await one.send('/me')).salons[0].suspended, true)
+  await admin.send('/admin' + pathToPay, 'PATCH', { suspended: false })
+
   const dual = client(base, 'yas.localhost:3412')
   await passwordLogin(dual, ownerPhone, 'customer')
   await dual.send('/salons/' + salon.id + '/settings', 'GET', undefined, 403)

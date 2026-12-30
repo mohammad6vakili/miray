@@ -13,7 +13,8 @@ import {
   type SubscriptionPaid,
   type SubscriptionVerification,
 } from '@/lib/api'
-import { Dialog, handleFailure } from '../shared'
+import { platformSiteLink } from '@/lib/salon-routes'
+import { Dialog, handleFailure, useDashboard } from '../shared'
 import s from '../dashboard.module.css'
 import b from './Subscription.module.css'
 
@@ -44,6 +45,7 @@ type ReturnProps = { salonId: string } & (
 )
 
 export function PaymentReturn(props: ReturnProps) {
+  const { workspaceOrigin } = useDashboard()
   const { salonId, kind = 'subscription' } = props
   const query = useSearchParams()
   const checkoutId = query.get('checkoutId')
@@ -138,7 +140,7 @@ export function PaymentReturn(props: ReturnProps) {
               <RefreshCw size={16} /> بررسی دوبارهٔ پرداخت
             </button>
           ) : state === 'review' || state === 'invalid' ? (
-            <Link className={s.primary + ' ' + s.grow} href="/contact">
+            <Link className={s.primary + ' ' + s.grow} href={platformSiteLink('/contact', workspaceOrigin)}>
               تماس با تیم میرای
             </Link>
           ) : (

@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto'
 import type { Request } from 'express'
 import {
   minimumGatewayToman,
+  salonProvider,
   walletMaxAmount,
   type WalletDeposit,
   type WalletDepositCheckout,
@@ -31,7 +32,7 @@ import { lockedSalon } from './subscriptions.js'
 import { field, id, type Fields } from './validation.js'
 import { moveFunds, walletBalance, walletDepositDescription } from './wallet-ledger.js'
 
-type Wallet = { userId: string; salonId?: string; customer?: boolean }
+type Wallet = { userId: string; salonId?: string; view?: 'customer' | 'provider' }
 type Order = WalletDeposit & { authority: string }
 const columns = 'id,amount::float8 AS amount,state AS status,ref_id AS "refId",created_at AS "createdAt"'
 const where = 'actor_id=$1 AND salon_id IS NOT DISTINCT FROM $2::uuid'
@@ -123,7 +124,7 @@ export class WalletDepositService {
       const existing = await prepare()
       if (existing) return existing
       const callback = new URL(wallet.salonId ? '/dashboard/wallet' : '/dashboard/account/wallet', origin)
-      if (wallet.customer) callback.searchParams.set('as', 'customer')
+      if (wallet.view) callback.searchParams.set('as', wallet.view)
       if (wallet.salonId) callback.searchParams.set('salonId', wallet.salonId)
       callback.searchParams.set('depositId', checkoutId)
       const description = wallet.salonId
@@ -186,11 +187,12 @@ export class PersonalWalletController {
     @Inject(Access) private access: Access,
   ) {}
 
-  private async wallet(req: Request) {
-    const { user, tenantId, customer } = await this.access.session(req)
+  private async wallet(req: Request, providerView = false): Promise<Wallet> {
+    const { user, tenantId, customer, salons } = await this.access.session(req)
     if (!tenantId || user.isAdmin)
       throw new ForbiddenException('برای استفاده از کیف پول شخصی از آدرس سالن وارد شوید.')
-    return { userId: user.id, customer: !!customer }
+    const view = customer ? 'customer' : providerView && salonProvider(salons[0]) ? 'provider' : undefined
+    return { userId: user.id, view }
   }
 
   @Get()
@@ -200,7 +202,7 @@ export class PersonalWalletController {
 
   @Post('checkout')
   async checkout(@Req() req: Request, @Body() data: Fields) {
-    return this.deposits.checkout(req, await this.wallet(req), data)
+    return this.deposits.checkout(req, await this.wallet(req, data.as === 'provider'), data)
   }
 
   @Post('verify')

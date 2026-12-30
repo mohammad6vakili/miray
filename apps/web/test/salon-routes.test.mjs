@@ -3,10 +3,18 @@ import { test } from 'node:test'
 import { require as loadTS } from 'tsx/cjs/api'
 
 const { canCreateSalon, ownedSalon } = loadTS('../../../packages/contracts/index.ts', import.meta.url)
-const { dashboardSalon, planChoice, planDestination, setupDestination, signInDestination } = loadTS(
-  '../lib/salon-routes.ts',
-  import.meta.url,
-)
+const {
+  accountHref,
+  dashboardRedirect,
+  dashboardSalon,
+  loginDestination,
+  personalView,
+  planChoice,
+  planDestination,
+  platformSiteLink,
+  setupDestination,
+  signInDestination,
+} = loadTS('../lib/salon-routes.ts', import.meta.url)
 const member = { id: 'team', staff: { role: 'member' } }
 const own = { id: 'own', suspended: true, plan: null }
 const account = { user: { isAdmin: false }, salons: [], tenantId: null }
@@ -94,4 +102,72 @@ test('the final onboarding decision overrides marketing links without starting p
     '/dashboard/subscription?plan=base&months=6&review=1',
   )
   assert.equal(setupDestination(planChoice(new URLSearchParams('plan=invalid'))), '/dashboard')
+})
+
+test('customer wallet returns keep the payment query and select customer sign-in', () => {
+  const owner = { ...mixed, tenantId: own.id }
+  const customer = { ...owner, salons: [], customer: { id: own.id } }
+  const path = '/dashboard/account/wallet'
+  const callback = '?as=customer&depositId=one&Status=OK'
+  const query = new URLSearchParams(callback)
+  assert.equal(accountHref('customer', true), path + '?as=customer')
+  const login = new URL(loginDestination(path, callback), 'http://salon.localhost')
+  assert.equal(login.searchParams.get('as'), 'customer')
+  assert.equal(login.searchParams.get('next'), path + callback)
+  assert.equal(dashboardRedirect(owner, path, query), login.pathname + login.search)
+  assert.equal(signInDestination(customer, login.searchParams), path + callback)
+  assert.equal(dashboardRedirect(customer, '/dashboard/wallet', query), '/dashboard/customer')
+  assert.equal(
+    dashboardRedirect(owner, '/dashboard/customer', query),
+    loginDestination('/dashboard/customer', callback),
+  )
+  const legacy = new URLSearchParams({ next: path + '?depositId=one&Status=OK' })
+  assert.equal(signInDestination(customer, legacy), path + '?depositId=one&Status=OK&as=customer')
+})
+
+test('an owner who provides services keeps the provider frame across shared account pages', () => {
+  const owner = {
+    ...mixed,
+    tenantId: own.id,
+    salons: [{ ...own, provider: { ...member.staff, kind: 'provider' } }],
+  }
+  const plain = new URLSearchParams()
+  const path = '/dashboard/account'
+  const providerView = new URLSearchParams('as=provider')
+  assert.equal(personalView(owner, '/dashboard/provider', plain), 'provider')
+  assert.equal(personalView(owner, path, providerView), 'provider')
+  assert.equal(personalView(owner, path, plain), undefined)
+  assert.equal(accountHref('provider'), path + '?as=provider')
+  assert.equal(dashboardRedirect(owner, path, providerView), null)
+  const next = new URLSearchParams({ next: path + '?as=provider' })
+  assert.equal(signInDestination(owner, next), path + '?as=provider')
+  const customer = { ...owner, salons: [], customer: { id: own.id } }
+  assert.equal(dashboardRedirect(customer, path, providerView), loginDestination(path, '?as=provider'))
+  const worker = { ...owner, salons: [{ ...own, staff: { kind: 'provider', role: 'member' } }] }
+  assert.equal(
+    signInDestination(worker, new URLSearchParams({ next: '/dashboard/wallet' })),
+    '/dashboard/provider',
+  )
+  assert.equal(personalView(worker, path, plain), 'provider')
+  for (const role of ['member', 'reception', 'manager']) {
+    const employee = { ...owner, salons: [{ ...own, staff: { kind: 'employee', role } }] }
+    assert.equal(
+      signInDestination(employee, new URLSearchParams({ next: '/dashboard/provider' })),
+      '/dashboard',
+    )
+    assert.equal(
+      dashboardRedirect(employee, '/dashboard/staff', plain),
+      role === 'member' ? '/dashboard' : null,
+    )
+  }
+})
+
+test('platform help links leave the salon host, preserving local ports and configured domains', () => {
+  assert.equal(platformSiteLink('/contact', 'http://paksima.localhost:3419'), 'http://localhost:3419/contact')
+  assert.equal(
+    platformSiteLink('/docs#domains', 'https://paksima.getmiray.ir'),
+    'https://getmiray.ir/docs#domains',
+  )
+  assert.equal(platformSiteLink('/contact', 'https://paksima.miray.example'), 'https://miray.example/contact')
+  assert.equal(platformSiteLink('/contact'), '/contact')
 })

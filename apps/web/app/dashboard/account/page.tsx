@@ -6,6 +6,7 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { useState, type FormEvent } from 'react'
 import { ChevronLeft, LockKeyhole, LogOut, Wallet } from 'lucide-react'
 import { api, fullNameError, normalizeFullName, ownedSalon } from '@/lib/api'
+import { accountHref } from '@/lib/salon-routes'
 import { handleFailure, useValidation, Notice, PageTitle, useDashboard } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
 import { ChangePassword } from './ChangePassword'
@@ -14,7 +15,7 @@ import s from '../dashboard.module.css'
 
 export default function Account() {
   const dashboard = useDashboard()
-  const { user, saveName, tenantId, canCreate, customer } = dashboard
+  const { user, saveName, tenantId, canCreate, customer, view } = dashboard
   const owned = ownedSalon(dashboard)
   // Follow profile updates from another tab until the user starts editing.
   const [draft, setDraft] = useState<string>()
@@ -97,7 +98,7 @@ export default function Account() {
       <ChangePassword />
       <div className={s.accountActions}>
         {!user.isAdmin && (
-          <Link className={s.secondary} href="/dashboard/account/wallet">
+          <Link className={s.secondary} href={accountHref(view, true)}>
             <Wallet size={17} aria-hidden /> کیف پول شخصی <ChevronLeft size={16} aria-hidden />
           </Link>
         )}

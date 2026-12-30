@@ -8,20 +8,21 @@ import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
 import { Avatar } from './account/Avatar'
+import { accountHref } from '@/lib/salon-routes'
 import { useDashboard } from './shared'
 import c from './PortalFrame.module.css'
 import s from './dashboard.module.css'
 
 export function PortalFrame({ children }: { children: ReactNode }) {
-  const { customer, salon, user } = useDashboard()
+  const { customer, salon, user, view } = useDashboard()
   const path = usePathname()
   const home = customer ? '/dashboard/customer' : '/dashboard/provider'
   const Home = customer ? House : CalendarDays
   const canManage = salon && (!salon.staff || salon.staff.role !== 'member')
   const links = [
     { href: home, label: customer ? 'خانه' : 'برنامهٔ من', Icon: Home },
-    { href: '/dashboard/account', label: 'حساب کاربری', Icon: CircleUserRound },
-    ...(customer ? [{ href: '/dashboard/account/wallet', label: 'کیف پول شخصی', Icon: Wallet }] : []),
+    { href: accountHref(view), label: 'حساب کاربری', Icon: CircleUserRound },
+    ...(customer ? [{ href: accountHref('customer', true), label: 'کیف پول شخصی', Icon: Wallet }] : []),
     ...(canManage ? [{ href: '/dashboard', label: 'پنل سالن', Icon: LayoutGrid }] : []),
   ]
   return (
@@ -38,7 +39,7 @@ export function PortalFrame({ children }: { children: ReactNode }) {
             </span>
           </div>
           <div className={c.identity}>
-            <Link href="/dashboard/account" aria-label="حساب کاربری">
+            <Link href={accountHref(view)} aria-label="حساب کاربری">
               <Avatar user={user} size={34} />
             </Link>
             <LogoutButton className={s.secondary} redirectTo="/">
@@ -49,7 +50,7 @@ export function PortalFrame({ children }: { children: ReactNode }) {
       </header>
       <nav className={c.nav} aria-label="منوی حساب">
         {links.map(({ href, label, Icon }) => (
-          <Link href={href} key={href} aria-current={path === href ? 'page' : undefined}>
+          <Link href={href} key={href} aria-current={path === href.split('?')[0] ? 'page' : undefined}>
             <Icon size={17} aria-hidden />
             {label}
           </Link>

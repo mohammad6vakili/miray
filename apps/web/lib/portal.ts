@@ -7,7 +7,7 @@ export async function requestHost() {
 }
 
 export function platformSuffix(host: string) {
-  const name = host.replace(/:\d+$/, '')
+  const name = host.replace(/:\d+$/, '').replace(/\.$/, '')
   return name === '127.0.0.1' || name === '[::1]' || name === 'localhost' || name.endsWith('.localhost')
     ? 'localhost'
     : process.env.MIRAY_ROOT_DOMAIN?.toLowerCase() || 'getmiray.ir'
@@ -19,6 +19,12 @@ export function isPlatformHost(host: string) {
   return ['localhost', '127.0.0.1', '[::1]', 'getmiray.ir', suffix].some(
     (root) => name === root || name === 'www.' + root,
   )
+}
+
+export function platformContact(host: string) {
+  const root = platformSuffix(host)
+  const port = host.match(/:\d+$/)?.[0] ?? ''
+  return root === 'localhost' ? 'http://localhost' + port + '/contact' : 'https://' + root + '/contact'
 }
 
 export async function requestPortal(host: string): Promise<SalonPortal | null> {

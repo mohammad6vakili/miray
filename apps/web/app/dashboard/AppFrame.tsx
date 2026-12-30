@@ -24,6 +24,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
+import { platformSiteLink } from '@/lib/salon-routes'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
 import { LogoutButton } from '@/components/LogoutButton'
@@ -370,7 +371,7 @@ export function RegistrationFrame({ children }: { children: ReactNode }) {
 }
 
 export function AppFrame({ children }: { children: ReactNode }) {
-  const { salon } = useDashboard()
+  const { salon, workspaceOrigin } = useDashboard()
   const path = usePathname()
   const [menu, setMenu] = useState<'profile' | 'more' | null>(null)
   useEffect(() => setMenu(null), [path])
@@ -384,7 +385,8 @@ export function AppFrame({ children }: { children: ReactNode }) {
         {salon?.suspended && path !== '/dashboard/new' && (
           <div className={s.suspended}>
             <Notice kind="error">
-              دسترسی این سالن موقتاً محدود است. <Link href="/contact">تماس با تیم میرای</Link>
+              دسترسی این سالن موقتاً محدود است.{' '}
+              <Link href={platformSiteLink('/contact', workspaceOrigin)}>تماس با تیم میرای</Link>
             </Notice>
           </div>
         )}

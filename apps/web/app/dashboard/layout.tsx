@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
@@ -13,7 +13,14 @@ import {
   type Salon,
   type SalonCreated,
 } from '@/lib/api'
-import { dashboardSalon, setupDestination, signInDestination, type PlanChoice } from '@/lib/salon-routes'
+import {
+  dashboardRedirect,
+  dashboardSalon,
+  loginDestination,
+  personalView,
+  setupDestination,
+  type PlanChoice,
+} from '@/lib/salon-routes'
 import { PortalFrame } from './PortalFrame'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
@@ -24,12 +31,15 @@ import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
+  const path = usePathname()
   return (
     <>
       <Suspense fallback={null}>
         <RouteProgress />
       </Suspense>
-      <DashboardContent>{children}</DashboardContent>
+      <Suspense fallback={<DashboardSkeleton path={path} />}>
+        <DashboardContent>{children}</DashboardContent>
+      </Suspense>
     </>
   )
 }
@@ -42,6 +52,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const router = useRouter()
   const path = usePathname()
+  const query = useSearchParams()
   const setup = path === '/dashboard/new'
   const pending = useRef(0)
 
@@ -86,36 +97,13 @@ function DashboardContent({ children }: { children: ReactNode }) {
   // A prepaid successor takes effect on the server even if this tab stays open.
   usePeriodEnd(salon?.expiresAt, () => refresh().catch((err) => setError(errorMessage(err))))
 
-  const admin = session?.user.isAdmin
-  const adminRedirect = admin && path !== '/dashboard/account'
-  const personal = path === '/dashboard/account' || path === '/dashboard/account/wallet'
-  const needsSetup = canCreate && !setup
-  const isCustomer = !!session?.customer
-  const provider = salon?.provider ?? (salon?.staff?.kind === 'provider' ? salon.staff : undefined)
-  const customerPage = path === '/dashboard/customer'
-  const providerPage = path === '/dashboard/provider'
-  const blockedPanel =
-    !!session &&
-    !canCreate &&
-    (setup ||
-      (path === '/dashboard' && salon?.staff?.kind === 'provider' && salon.staff.role === 'member') ||
-      (isCustomer && !customerPage && !personal) ||
-      (customerPage && !isCustomer) ||
-      (providerPage && !provider) ||
-      (!!salon?.staff &&
-        path !== '/dashboard' &&
-        !personal &&
-        !providerPage &&
-        !(path === '/dashboard/staff' && salon.staff.role !== 'member')))
+  const view = session && personalView(session, path, query)
+  const destination = session && dashboardRedirect(session, path, query)
   useEffect(() => {
-    if (launching) return
-    if (registration && !setup)
-      router.replace(signInDestination(registration, new URLSearchParams(window.location.search)))
-    else if (adminRedirect) router.replace('/admin')
-    else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
-    else if (blockedPanel)
-      router.replace(isCustomer ? '/dashboard/customer' : provider ? '/dashboard/provider' : '/dashboard')
-  }, [registration, setup, adminRedirect, needsSetup, blockedPanel, isCustomer, provider, launching, router])
+    if (destination && !launching) {
+      router.replace(destination === '/dashboard/new' ? destination + window.location.search : destination)
+    }
+  }, [destination, launching, router])
 
   if (launching) return <PanelLoading title="در حال انتقال به آدرس سالن شما…" />
 
@@ -129,7 +117,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
     )
   }
 
-  if (!session || adminRedirect || needsSetup || blockedPanel) {
+  if (!session || destination) {
     if (!error) return state ? <PanelLoading /> : <DashboardSkeleton path={path} />
 
     return (
@@ -140,7 +128,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
             <button className={s.secondary} onClick={() => window.location.reload()}>
               تلاش دوباره
             </button>
-            <a className={s.textAction} href="/login">
+            <a className={s.textAction} href={loginDestination(path, query.size ? '?' + query : '')}>
               بازگشت به ورود
             </a>
           </div>
@@ -177,11 +165,22 @@ function DashboardContent({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Dashboard.Provider value={{ ...session, salon, canCreate, saveSalon, saveName, finishSetup, refresh }}>
+    <Dashboard.Provider
+      value={{
+        ...session,
+        salon,
+        canCreate,
+        view: view ?? undefined,
+        saveSalon,
+        saveName,
+        finishSetup,
+        refresh,
+      }}
+    >
       <MobileSheets.Provider value={true}>
         {canCreate ? (
           <RegistrationFrame key={session.user.id}>{children}</RegistrationFrame>
-        ) : isCustomer || providerPage || (salon?.staff?.kind === 'provider' && personal) ? (
+        ) : view ? (
           <PortalFrame>{children}</PortalFrame>
         ) : (
           <SmsProvider

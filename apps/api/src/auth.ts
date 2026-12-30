@@ -65,7 +65,7 @@ export class AuthController {
   ): Promise<AuthStart> {
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
-    this.checkPlatformIntent(portal, mobile, data.intent)
+    this.checkIntent(portal, mobile, data.intent)
     const [account] = await this.db.query('SELECT 1 FROM users WHERE phone=$1', [mobile])
     if (account || mobile === process.env.MIRAY_ADMIN_PHONE) return { step: 'password' }
     if (portal && data.intent !== 'customer')
@@ -86,8 +86,12 @@ export class AuthController {
     return portal
   }
 
-  private checkPlatformIntent(portal: SalonPortal | null, mobile: string, intent: unknown) {
-    if (portal) return
+  private checkIntent(portal: SalonPortal | null, mobile: string, intent: unknown) {
+    if (portal) {
+      if (intent === 'customer' && portal.suspended)
+        throw new ForbiddenException('ورود به حساب مشتری در این سالن در دسترس نیست.')
+      return
+    }
     const admin = mobile === process.env.MIRAY_ADMIN_PHONE
     if (intent === 'setup' && admin)
       throw new ForbiddenException('ساخت سالن با شمارهٔ مدیر میرای در دسترس نیست.')
@@ -101,7 +105,7 @@ export class AuthController {
   async request(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
-    this.checkPlatformIntent(portal, mobile, data.intent)
+    this.checkIntent(portal, mobile, data.intent)
     const purpose =
       data.purpose === 'reset' ? 'reset' : portal && data.intent === 'customer' ? 'customer' : 'signup'
     if (!portal && purpose === 'signup' && data.intent !== 'setup')
@@ -145,7 +149,7 @@ export class AuthController {
     const portal = await this.authPortal(req, mobile)
     if (portal) return this.registerCustomer(req, res, data, mobile, portal)
     if (data.intent !== 'setup') throw new ForbiddenException('برای ثبت سالن از فرم ساخت سالن استفاده کنید.')
-    this.checkPlatformIntent(portal, mobile, data.intent)
+    this.checkIntent(portal, mobile, data.intent)
     const registration = { needsSalon: true, phone: mobile } as const
     const setCookie = await this.db.transaction(async (q) => {
       await this.consumeCode(q, req, mobile, data.code, 'signup')
@@ -240,12 +244,10 @@ export class AuthController {
     const invalid = () => new UnauthorizedException('شماره موبایل یا رمز عبور درست نیست.')
     if (!(await matchesPassword(data.password, record?.password_hash))) throw invalid()
     const { password_hash, ...account } = record
-    this.checkPlatformIntent(portal, mobile, data.intent)
+    this.checkIntent(portal, mobile, data.intent)
     const user = asUser(account)
     const setup = !portal && data.intent === 'setup'
     const customer = portal && data.intent === 'customer'
-    if (customer && portal.suspended)
-      throw new ForbiddenException('ورود به حساب مشتری در این سالن در دسترس نیست.')
     const session = customer
       ? { user, salons: [], tenantId, customer: portal }
       : await this.access.describe(account, tenantId, true)
@@ -270,7 +272,7 @@ export class AuthController {
     requireVerification()
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
-    this.checkPlatformIntent(portal, mobile, data.intent)
+    this.checkIntent(portal, mobile, data.intent)
     const password = await hashPassword(data.password)
     const found = await this.db.transaction(async (q) => {
       const [account] = await q<{ id: string }>('SELECT id FROM users WHERE phone=$1 FOR UPDATE', [mobile])

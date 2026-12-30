@@ -500,7 +500,7 @@ export function SignIn({
             </Link>
           </div>
         )}
-        {portal && !resetting && step === 'phone' && (
+        {portal && !portal.suspended && !resetting && step === 'phone' && (
           <div className={s.help}>
             <Link href={customer ? '/login' : '/login?as=customer'}>
               {customer ? 'ورود مدیر و همکاران' : 'ورود یا ثبت‌نام مشتریان'}

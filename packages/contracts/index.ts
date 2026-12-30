@@ -177,6 +177,10 @@ export type Salon = BranchAddress & {
   domainStatus: 'pending' | 'active' | 'rejected' | null
   domainNote: string
 }
+export function salonProvider(salon?: Salon | null) {
+  return salon?.provider ?? (salon?.staff?.kind === 'provider' ? salon.staff : undefined)
+}
+
 type Subscription = Pick<Salon, 'plan' | 'expiresAt' | 'suspended'>
 export function activePlan(salon: Subscription, at = Date.now()): Plan | null {
   return !salon.suspended && salon.expiresAt && new Date(salon.expiresAt).getTime() > at ? salon.plan : null

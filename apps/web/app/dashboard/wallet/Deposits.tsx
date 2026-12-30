@@ -27,7 +27,7 @@ import {
   type WalletDepositResult,
   type WalletDeposits,
 } from '@/lib/api'
-import { dateTime, Dialog, errorMessage, handleFailure, Notice } from '../shared'
+import { dateTime, Dialog, errorMessage, handleFailure, Notice, useDashboard } from '../shared'
 import { SuccessMark } from '../subscription/PaymentSuccess'
 import { money } from './display'
 import s from '../dashboard.module.css'
@@ -76,6 +76,7 @@ function DepositForm({
   close: () => void
   settled: () => void
 }) {
+  const { view } = useDashboard()
   const [amount, setAmount] = useState<number | null>(null)
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -118,6 +119,7 @@ function DepositForm({
       const result = await api<WalletDepositCheckout>(path + '/checkout', 'POST', {
         amount,
         requestId: submission.current.id,
+        ...(personal && view === 'provider' ? { as: view } : {}),
       })
       if (result.status === 'redirect') {
         window.location.assign(result.url)

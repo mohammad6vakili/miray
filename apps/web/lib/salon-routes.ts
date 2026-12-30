@@ -1,21 +1,94 @@
 import {
   canCreateSalon,
-  ownedSalon,
   periods,
   plans,
+  salonProvider,
   type AuthState,
   type Period,
   type Plan,
   type Session,
 } from '../../../packages/contracts'
 
+const accountPath = '/dashboard/account'
+const walletPath = accountPath + '/wallet'
+const setupPath = '/dashboard/new'
+const providerPath = '/dashboard/provider'
+const customerPath = '/dashboard/customer'
+
+type Query = Pick<URLSearchParams, 'get' | 'toString'>
+export type PersonalView = 'customer' | 'provider'
+
 export function dashboardSalon(session: Session) {
   return session.salons.find((salon) => salon.id === session.tenantId)
 }
 
-export type PlanChoice = { plan: Plan; months: Period }
+function providerMembership(session: Session) {
+  return salonProvider(dashboardSalon(session))
+}
 
-type Query = Pick<URLSearchParams, 'get'>
+function personalPage(path: string) {
+  return path === accountPath || path === walletPath
+}
+
+export function personalView(session: Session, path: string, query: Query): PersonalView | undefined {
+  if (session.customer) return 'customer'
+  const staff = dashboardSalon(session)?.staff
+  if (
+    providerMembership(session) &&
+    (path === providerPath ||
+      (personalPage(path) && (query.get('as') === 'provider' || staff?.role === 'member')))
+  )
+    return 'provider'
+}
+
+export function accountHref(view?: PersonalView, wallet = false) {
+  const path = wallet ? walletPath : accountPath
+  return view ? path + '?as=' + view : path
+}
+
+export function loginDestination(path: string, search = '') {
+  const query = new URLSearchParams(search)
+  const params = new URLSearchParams({ next: path + search })
+  if (path === customerPath || query.get('as') === 'customer') params.set('as', 'customer')
+  return (path === setupPath ? '/register' : '/login') + '?' + params
+}
+
+function dashboardHome(session: Session) {
+  if (session.customer) return customerPath
+  if (!session.tenantId) return setupPath
+  return dashboardSalon(session)?.staff?.kind === 'provider' ? providerPath : '/dashboard'
+}
+
+export function dashboardRedirect(session: Session, path: string, query: Query): string | null {
+  if (session.user.isAdmin) return path === accountPath ? null : '/admin'
+  if (!session.tenantId) return path === setupPath ? null : setupPath
+  if (session.customer) {
+    if (path === customerPath) return null
+    if (path === providerPath || (personalPage(path) && query.get('as') === 'provider'))
+      return loginDestination(path, query.toString() ? '?' + query : '')
+    if (!personalPage(path)) return customerPath
+    if (query.get('as') === 'customer') return null
+    const canonical = new URLSearchParams(query.toString())
+    canonical.set('as', 'customer')
+    return path + '?' + canonical
+  }
+
+  const salon = dashboardSalon(session)
+  if (!salon) return '/'
+  if (path === setupPath) return dashboardHome(session)
+  if (path === customerPath) return loginDestination(path, query.toString() ? '?' + query : '')
+  if (path === providerPath) return providerMembership(session) ? null : '/dashboard'
+  if (personalPage(path)) {
+    if (query.get('as') === 'customer') return loginDestination(path, '?' + query)
+    return null
+  }
+  if (!salon.staff) return null
+  if (path === '/dashboard/staff' && salon.staff.role !== 'member') return null
+  if (path === '/dashboard' && (salon.staff.kind !== 'provider' || salon.staff.role !== 'member')) return null
+  return dashboardHome(session)
+}
+
+export type PlanChoice = { plan: Plan; months: Period }
 
 export function planChoice(query: Query): PlanChoice | null {
   const plan = plans.find((p) => p.id === query.get('plan'))
@@ -31,37 +104,45 @@ function planQuery({ plan, months }: PlanChoice) {
 export function planDestination(session: Session, query: Query) {
   const choice = planChoice(query)
   if (!choice) return null
-  if (ownedSalon(session)) return '/dashboard/subscription' + planQuery(choice)
-  return canCreateSalon(session) ? '/dashboard/new' + planQuery(choice) : '/dashboard'
+  const salon = dashboardSalon(session)
+  if (salon && !salon.staff) return '/dashboard/subscription' + planQuery(choice)
+  return canCreateSalon(session) ? setupPath + planQuery(choice) : dashboardHome(session)
+}
+
+function returnTo(value: string | null) {
+  if (!value?.startsWith('/') || value.startsWith('//')) return null
+  const base = 'https://miray.invalid'
+  if (!URL.canParse(value, base)) return null
+  const url = new URL(value, base)
+  return url.origin === base ? url : null
 }
 
 export function signInDestination(state: AuthState, query: Query) {
-  const next = query.get('next')
-  if ('needsSalon' in state) {
-    // A verified phone can only open setup. Retain a plan from a login redirect
-    // without replaying any checkout, review, or other dashboard parameters.
-    const nested = next?.match(/^\/dashboard\/(?:new|subscription)\?([^#]*)/)?.[1]
-    const choice = planChoice(query) ?? (nested && planChoice(new URLSearchParams(nested)))
-    return '/dashboard/new' + (choice ? planQuery(choice) : '')
+  const next = returnTo(query.get('next'))
+  const path = next?.pathname
+  const target = next && next.pathname + next.search + next.hash
+
+  if ('needsSalon' in state || (!state.tenantId && !state.user.isAdmin)) {
+    // Retain a valid starting plan without replaying checkout or review parameters.
+    const nested =
+      next && (path === setupPath || path === '/dashboard/subscription') && planChoice(next.searchParams)
+    const choice = planChoice(query) ?? nested
+    return setupPath + (choice ? planQuery(choice) : '')
   }
-  if (state.user.isAdmin) {
-    return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
+  if (state.user.isAdmin) return target && (path === '/admin' || path === accountPath) ? target : '/admin'
+  if (next && path && target && (path === '/dashboard' || path.startsWith('/dashboard/'))) {
+    const redirect = dashboardRedirect(state, path, next.searchParams)
+    if (!redirect) return target
+    if (personalPage(path) && redirect.startsWith(path + '?')) return redirect
   }
-  if (state.customer) {
-    return next && /^\/dashboard\/account(?:\/wallet)?(?:\?|$)/.test(next) ? next : '/dashboard/customer'
-  }
-  if (!state.tenantId) {
-    const nested = next?.match(/^\/dashboard\/new\?([^#]*)/)?.[1]
-    return (
-      planDestination(state, query) ??
-      (nested && planDestination(state, new URLSearchParams(nested))) ??
-      '/dashboard/new'
-    )
-  }
-  const plan = planDestination(state, query)
-  if (plan) return plan
-  if (next && /^\/dashboard([/?]|$)/.test(next)) return next
-  return dashboardSalon(state)?.staff?.kind === 'provider' ? '/dashboard/provider' : '/dashboard'
+  return planDestination(state, query) ?? dashboardHome(state)
+}
+
+export function platformSiteLink(path: string, workspaceOrigin?: string) {
+  if (!workspaceOrigin) return path
+  const root = new URL(workspaceOrigin)
+  root.hostname = root.hostname.slice(root.hostname.indexOf('.') + 1)
+  return new URL(path, root).href
 }
 
 // Only an explicit choice in the last step should open the payment review.
