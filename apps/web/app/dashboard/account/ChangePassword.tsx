@@ -99,7 +99,6 @@ function PasswordDialog({ close, done }: { close: () => void; done: () => void }
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          hint="دست‌کم ۱۲ نویسه"
           message={fields.message('password')}
         />
         <PasswordField

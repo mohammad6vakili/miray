@@ -297,7 +297,7 @@ function Profile({ member, ownProfile, roster, busy, back, close, save }: Omit<P
             disabled={busy}
             hint={
               passwordRequired
-                ? 'دست‌کم ۱۲ نویسه. اگر همکار حساب دارد، با رمز همان حساب وارد می‌شود.'
+                ? 'اگر همکار حساب دارد، با رمز همان حساب وارد می‌شود.'
                 : 'در صورت نیاز، رمز اولیهٔ تازه تعیین کنید.'
             }
             message={fields.message('password')}

@@ -402,7 +402,6 @@ export function SalonWizard(props: WizardProps) {
                     label={admin ? 'رمز عبور اولیهٔ مالک' : 'رمز عبور حساب'}
                     required
                     autoComplete="new-password"
-                    hint="دست‌کم ۱۲ نویسه"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     disabled={saving}
