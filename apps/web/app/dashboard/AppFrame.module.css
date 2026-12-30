@@ -182,7 +182,7 @@
 .credit {
   gap: 7px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   border-radius: 12px;
   min-height: 40px;
   flex: none;
@@ -191,15 +191,15 @@
   font-weight: 550;
 }
 .plan {
-  background: #fff7ed;
-  color: #83501a;
-  border-color: #f9ebd8;
+  background: light-dark(#fff7ed, #41301b);
+  color: light-dark(#83501a, #eac399);
+  border-color: light-dark(#f9ebd8, #5d4b32);
 }
 .plan svg {
-  color: #bf781d;
+  color: light-dark(#bf781d, #ecc798);
 }
 .plan:hover {
-  background: #fff1e0;
+  background: light-dark(#fff1e0, #533d22);
 }
 .credit svg:first-child {
   color: var(--brand);
@@ -213,7 +213,7 @@
   color: var(--brand);
 }
 .credit:hover {
-  border-color: #ebcede;
+  border-color: light-dark(#ebcede, #5b3349);
 }
 .sidebar {
   position: fixed;
@@ -222,7 +222,7 @@
   flex-direction: column;
   width: var(--side);
   border-left: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   z-index: 7;
 }
 .salonFooter {
@@ -242,7 +242,7 @@
   padding-block: 4px calc(12px + env(safe-area-inset-bottom));
   margin-top: 6px;
   border-top: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
 }
 .profileMenu .version {
   display: none;
@@ -276,7 +276,7 @@
   max-height: calc(100dvh - var(--header) - 12px);
   border: 1px solid var(--line);
   border-radius: 19px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   box-shadow:
     0 12px 48px #2d16211a,
@@ -318,7 +318,7 @@
   margin-inline-start: auto;
 }
 .options .logout {
-  color: #b3223f;
+  color: light-dark(#b3223f, #eb99a9);
   margin-top: 4px;
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 801px) {
@@ -387,7 +387,7 @@
     padding: 7px 0 5px;
     border: 0;
     background: none;
-    color: #706b76;
+    color: light-dark(#706b76, #c2b5c3);
     font-size: 12px;
     font-weight: 500;
     line-height: 1.6;

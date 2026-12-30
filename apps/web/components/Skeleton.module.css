@@ -6,7 +6,7 @@
   height: 1em;
   border-radius: 6px;
   pointer-events: none;
-  background: #ece9ed;
+  background: light-dark(#ece9ed, #2c2530);
 }
 
 @media (prefers-reduced-motion: no-preference) {

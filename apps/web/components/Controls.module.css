@@ -11,8 +11,8 @@
   width: 100%;
   min-height: var(--control-height);
   padding: 7px 12px;
-  background: white;
-  border: 1px solid #ddd8dc;
+  background: var(--surface);
+  border: 1px solid light-dark(#ddd8dc, #553950);
   border-radius: var(--control-radius);
   font-size: var(--field-font);
   font-weight: 470;
@@ -70,7 +70,7 @@
   background: transparent;
 }
 .search .clear:enabled:hover {
-  background: #f8f7f8;
+  background: light-dark(#f8f7f8, #241e27);
   color: var(--ink);
 }
 .search .chevron {
@@ -99,7 +99,7 @@
 }
 
 .chevron {
-  color: #70656b;
+  color: light-dark(#70656b, #c2b5c3);
   flex: none;
   transition: transform 0.18s;
 }
@@ -113,11 +113,11 @@
 .wrapper .trigger:disabled {
   cursor: default;
   opacity: 0.6;
-  background: #f8f7f8;
+  background: light-dark(#f8f7f8, #241e27);
 }
 
 .trigger:enabled:hover {
-  border-color: #bbaeb4;
+  border-color: light-dark(#bbaeb4, #84586c);
 }
 
 .wrapper .trigger:focus-visible,
@@ -134,7 +134,7 @@
 .error {
   display: block;
   margin-top: 4px;
-  color: #bf1f34;
+  color: light-dark(#bf1f34, #eb98a3);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.65;
@@ -147,8 +147,8 @@
   padding: 5px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: white;
-  border: 1px solid #ebe6e9;
+  background: var(--surface);
+  border: 1px solid light-dark(#ebe6e9, #56394a);
   border-radius: 12px;
   box-shadow:
     0 10px 38px #34102114,
@@ -182,7 +182,7 @@
 }
 
 .option[data-highlight='true'] {
-  background: #fff1f6;
+  background: light-dark(#fff1f6, #411b28);
   color: var(--primary);
 }
 
@@ -197,9 +197,9 @@
   align-items: center;
   padding: 6px 12px 6px 6px;
   gap: 10px;
-  color: #30272c;
-  background: white;
-  border: 1px solid #eee4e9;
+  color: light-dark(#30272c, #e9dfe9);
+  background: var(--surface);
+  border: 1px solid light-dark(#eee4e9, #583747);
   border-radius: 12px;
   box-shadow:
     0 7px 35px #3718281a,
@@ -212,7 +212,7 @@
 }
 
 .toast > svg {
-  color: #bf1f34;
+  color: light-dark(#bf1f34, #eb98a3);
   flex: none;
 }
 
@@ -226,11 +226,11 @@
   background: transparent;
   border: none;
   border-radius: 9px;
-  color: #71656b;
+  color: light-dark(#71656b, #c2b5c3);
 }
 
 .toast button:hover {
-  background: #f7f4f6;
+  background: light-dark(#f7f4f6, #2c2530);
 }
 
 @keyframes appear {

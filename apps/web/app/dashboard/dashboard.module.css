@@ -3,23 +3,26 @@
   inset: 0 0 auto;
   z-index: 100;
   height: 3px;
-  background: var(--primary);
+  background: var(--primary-action);
   transform-origin: right;
   pointer-events: none;
   opacity: 0;
 }
 
-.shell {
+.shell,
+.embedded {
   --brand: var(--primary);
-  --ink: #252129;
-  --muted: #706a73;
-  --line: #ebe8ec;
-  --fill: #f8f8fa;
-  min-height: 100dvh;
-  background: var(--fill);
+  --ink: light-dark(#252129, #e9dfe9);
+  --muted: light-dark(#706a73, #c2b5c3);
+  --line: light-dark(#ebe8ec, #4f3956);
+  --fill: light-dark(#f8f8fa, #241e27);
   color: var(--ink);
   font-size: 14px;
   line-height: 1.75;
+}
+.shell {
+  min-height: 100dvh;
+  background: var(--fill);
 }
 .shell *,
 .shell *::before,
@@ -114,7 +117,7 @@
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 2px 5px #23132503;
-  background: #fff;
+  background: var(--surface);
 }
 .sectionHead {
   margin-bottom: 18px;
@@ -128,32 +131,32 @@
   flex: 0 0 auto;
   border-radius: 11px;
   background: var(--fill);
-  color: #656471;
+  color: light-dark(#656471, #c2b5c3);
   display: inline-grid;
   place-items: center;
 }
 .rose {
   color: var(--brand);
-  background: #f9eff3;
+  background: light-dark(#f9eff3, #3c202b);
 }
 .violet {
-  color: #5e4b82;
-  background: #f2eff8;
+  color: light-dark(#5e4b82, #b8a2e1);
+  background: light-dark(#f2eff8, #2a213b);
 }
 .badge {
   display: inline-flex;
   align-items: center;
   border-radius: 30px;
   padding: 3px 10px;
-  background: #f4f3f7;
-  color: #595665;
+  background: light-dark(#f4f3f7, #292438);
+  color: light-dark(#595665, #c2b5c3);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 .active {
-  background: #e8fbf3;
-  color: #09694d;
+  background: light-dark(#e8fbf3, #1d3f31);
+  color: light-dark(#09694d, #96eed4);
 }
 .primary,
 .secondary,
@@ -182,13 +185,13 @@
   background: #800036;
 }
 .secondary {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
-  border-color: #dedee5;
+  border-color: light-dark(#dedee5, #393956);
 }
 .secondary:hover {
-  background: #faf9fb;
-  border-color: #c1bec9;
+  background: light-dark(#faf9fb, #2e2438);
+  border-color: light-dark(#c1bec9, #645784);
 }
 .textAction {
   color: var(--brand);
@@ -196,14 +199,14 @@
   min-height: 40px;
 }
 .textAction:hover {
-  color: #69002a;
+  color: light-dark(#69002a, #f292b8);
 }
 .danger {
-  color: #b82039;
-  background: #fff0f2;
+  color: light-dark(#b82039, #eb99a6);
+  background: light-dark(#fff0f2, #411b20);
 }
 .danger:hover {
-  background: #ffe2e7;
+  background: light-dark(#ffe2e7, #411b21);
 }
 .full {
   width: 100%;
@@ -220,7 +223,7 @@
   gap: 10px;
   width: 100%;
   text-align: start;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 11px 12px;
   border-radius: var(--control-radius);
@@ -229,7 +232,7 @@
 }
 .listButton[aria-pressed='true'] {
   border-color: var(--brand);
-  background: #f9eff3;
+  background: light-dark(#f9eff3, #3c202b);
   color: var(--brand);
 }
 .addressRegion {
@@ -259,8 +262,8 @@
   font-size: var(--field-font);
   line-height: 1.6;
   font-weight: 400;
-  border: 1px solid #ddd8dc;
-  background: white;
+  border: 1px solid light-dark(#ddd8dc, #553950);
+  background: var(--surface);
   border-radius: var(--control-radius);
   transition:
     border-color 0.16s,
@@ -268,7 +271,7 @@
 }
 .field :is(input, textarea):not([readonly]):hover,
 .suffix:hover {
-  border-color: #baaeb4;
+  border-color: light-dark(#baaeb4, #83586e);
 }
 .field :is(input, textarea):not([readonly]):focus,
 .field .suffix:focus-within {
@@ -297,12 +300,12 @@
   resize: vertical;
 }
 .field :is(input, textarea)::placeholder {
-  color: #9394a1;
+  color: light-dark(#9394a1, #c2b5c3);
 }
 .suffix {
   display: flex;
   align-items: center;
-  border: 1px solid #ddd8dc;
+  border: 1px solid light-dark(#ddd8dc, #553950);
   border-radius: var(--control-radius);
   color: var(--muted);
   font-size: 14px;
@@ -312,7 +315,7 @@
     border-color 0.16s,
     box-shadow 0.16s;
   overflow: hidden;
-  background: #f8f7f8;
+  background: light-dark(#f8f7f8, #241e27);
   gap: 8px;
 }
 .field .suffix input[aria-invalid]:not([readonly]),
@@ -322,7 +325,7 @@
   min-height: calc(var(--control-height) - 2px);
   border: none;
   border-radius: 0;
-  border-right: 1px solid #eee8eb;
+  border-right: 1px solid light-dark(#eee8eb, #573847);
   padding-right: 8px;
   outline: none;
   box-shadow: none;
@@ -351,10 +354,10 @@
   margin: 4px 0 0;
 }
 .slugFeedback[data-status='available'] {
-  color: #08714f;
+  color: light-dark(#08714f, #95efd2);
 }
 .slugFeedback:is([data-status='invalid'], [data-status='taken'], [data-status='reserved']) {
-  color: #bb2032;
+  color: light-dark(#bb2032, #eb99a2);
 }
 .slugFeedback button {
   border: 0;
@@ -380,16 +383,16 @@
   margin-top: 3px;
 }
 .hint {
-  background: #f6f5fc;
-  color: #555269;
+  background: light-dark(#f6f5fc, #231f3d);
+  color: light-dark(#555269, #c2b5c3);
 }
 .error {
-  background: #fff0f2;
-  color: #af1435;
+  background: light-dark(#fff0f2, #411b20);
+  color: light-dark(#af1435, #ed97a9);
 }
 .success {
-  background: #e8faf1;
-  color: #09694d;
+  background: light-dark(#e8faf1, #1e3e2e);
+  color: light-dark(#09694d, #96eed4);
 }
 .dialog {
   --dialog-padding: 22px;
@@ -401,7 +404,7 @@
   overscroll-behavior: contain;
   max-height: 90dvh;
   overflow-y: auto;
-  background: white;
+  background: var(--surface);
   border-radius: 18px;
   box-shadow: 0 24px 70px #1b132620;
 }
@@ -428,7 +431,7 @@
   z-index: 1;
   padding-block: 15px;
   margin-top: -15px;
-  background: white;
+  background: var(--surface);
 }
 .dialog > .between h2 {
   min-width: 0;
@@ -440,13 +443,13 @@
   height: 38px;
   border: 0;
   border-radius: 50%;
-  color: #66636c;
+  color: light-dark(#66636c, #c2b5c3);
   display: grid;
   place-items: center;
   background: var(--fill);
 }
 .close:hover {
-  background: #eeedf2;
+  background: light-dark(#eeedf2, #2c2530);
 }
 .center {
   min-height: 100dvh;
@@ -558,7 +561,7 @@
   gap: 16px;
   border-radius: 14px;
   padding: 12px;
-  background: #fcf5f2;
+  background: light-dark(#fcf5f2, #3e281e);
 }
 .domainPreview img {
   width: 112px;
@@ -574,8 +577,8 @@
   white-space: pre-wrap;
 }
 .listButton:hover {
-  border-color: #d5aabb;
-  background: #fffbfc;
+  border-color: light-dark(#d5aabb, #8a5168);
+  background: light-dark(#fffbfc, #411b24);
 }
 .shell :is(input, textarea, button, a) {
   scroll-margin-block: 92px;

@@ -8,7 +8,7 @@
   max-height: 90dvh;
   overscroll-behavior: contain;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 24px 75px #24132329;
 }
 .dialog::backdrop {
@@ -34,7 +34,7 @@
 .body[data-danger='true'] {
   --action: #be203c;
   --hover: #a71732;
-  --soft: #fff0f2;
+  --soft: light-dark(#fff0f2, #411b20);
 }
 .heading {
   display: flex;
@@ -70,7 +70,7 @@
   margin-top: 12px;
   line-height: 1.95;
   font-size: 14px;
-  color: #514850;
+  color: light-dark(#514850, #c2b5c3);
 }
 .preview {
   max-height: min(24dvh, 165px);
@@ -79,7 +79,7 @@
   overflow: auto;
   white-space: pre-wrap;
   border-radius: var(--control-radius);
-  background: #f8f7f8;
+  background: light-dark(#f8f7f8, #241e27);
   line-height: 1.85;
   font-size: 14px;
   font-weight: 500;
@@ -106,12 +106,12 @@
   transition: background 0.15s;
 }
 .cancel {
-  background: white;
-  border: 1px solid #ddd8dc;
+  background: var(--surface);
+  border: 1px solid light-dark(#ddd8dc, #553950);
 }
 .close:hover,
 .cancel:hover {
-  background: #f8f6f7;
+  background: light-dark(#f8f6f7, #241e27);
 }
 .confirm {
   border: 0;

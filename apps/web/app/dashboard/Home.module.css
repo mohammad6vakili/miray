@@ -31,7 +31,12 @@
   font-size: 13px;
 }
 .banner {
-  background: linear-gradient(120deg, #f5d0c7 10%, #fbe9e4 66%, #f9e6ea);
+  background: linear-gradient(
+    120deg,
+    light-dark(#f5d0c7, #502d25) 10%,
+    light-dark(#fbe9e4, #512e24) 66%,
+    light-dark(#f9e6ea, #4f262f)
+  );
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -61,14 +66,14 @@
   color: var(--brand);
 }
 .banner .copy h2 {
-  color: #361526;
+  color: light-dark(#361526, #e59ec3);
   margin-block: 7px 2px;
   font-size: clamp(24px, 3cqw, 32px);
   line-height: 1.5;
   letter-spacing: -0.8px;
 }
 .banner p {
-  color: #61404a;
+  color: light-dark(#61404a, #c2b5c3);
   font-size: 15px;
   font-weight: 450;
 }
@@ -84,7 +89,7 @@
 }
 .card {
   min-width: 0;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 2px 6px #26192704;
@@ -112,8 +117,8 @@
   color: var(--brand);
 }
 .info h2 span {
-  color: #9c0041;
-  background: #faecf2;
+  color: light-dark(#9c0041, #f292ba);
+  background: light-dark(#faecf2, #3d1f2c);
 }
 .card.wallet {
   display: grid;
@@ -123,8 +128,8 @@
   padding-block: 14px;
 }
 .wallet h2 span {
-  color: #985615;
-  background: #fff4e4;
+  color: light-dark(#985615, #ecc197);
+  background: light-dark(#fff4e4, #41311b);
 }
 .funds {
   display: flex;
@@ -141,12 +146,12 @@
   justify-self: end;
 }
 .sms h2 span {
-  color: #33645e;
-  background: #e6f6f0;
+  color: light-dark(#33645e, #a1e3db);
+  background: light-dark(#e6f6f0, #294c3f);
 }
 .domain h2 span {
-  color: #6952aa;
-  background: #f1edfc;
+  color: light-dark(#6952aa, #b2a0e3);
+  background: light-dark(#f1edfc, #261d3f);
 }
 .card .action {
   width: 100%;
@@ -202,7 +207,7 @@
   border-radius: 30px;
   overflow: hidden;
   height: 7px;
-  background: #eeedf2;
+  background: light-dark(#eeedf2, #2c2530);
 }
 .meter:has(span) {
   background: #9678d9;

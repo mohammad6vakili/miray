@@ -3,14 +3,21 @@ import { Camera, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
 import { usePhotoEditor } from '@/components/PhotoEditor'
-import { api } from '@/lib/api'
-import { handleFailure, useDashboard } from '../shared'
+import { api, type User } from '@/lib/api'
+import { handleFailure } from '../shared'
 import { Avatar } from './Avatar'
 import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
-export function AvatarEditor({ disabled }: { disabled: boolean }) {
-  const { user, refresh } = useDashboard()
+export function AvatarEditor({
+  disabled,
+  user,
+  refresh,
+}: {
+  disabled: boolean
+  user: User
+  refresh: () => Promise<void>
+}) {
   const errorId = useId()
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState(false)

@@ -121,7 +121,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  background: #f3f2f5;
+  background: light-dark(#f3f2f5, #2c2530);
   border-radius: 13px;
   padding: 4px;
 }
@@ -132,7 +132,7 @@
   font-weight: 500;
 }
 .kind [aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   color: var(--brand);
   box-shadow: 0 1px 4px #29161e12;
   font-weight: 600;
@@ -146,7 +146,7 @@
   border-bottom: 0;
 }
 .item button:last-child {
-  color: #b82039;
+  color: light-dark(#b82039, #eb99a6);
 }
 .item p,
 .item span {

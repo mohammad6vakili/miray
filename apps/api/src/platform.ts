@@ -73,7 +73,7 @@ export class AdminController {
 
   @Get()
   async overview(@Req() req: Request): Promise<AdminData> {
-    await this.access.admin(req)
+    const profile = await this.access.admin(req, true)
     return this.db.transaction(
       async (query) => {
         const salons = await query<Salon & { ownerId: string }>(
@@ -84,6 +84,7 @@ export class AdminController {
         ).map((user) => asUser(user))
         const owners = new Map(users.map((user) => [user.id, user]))
         return {
+          profile,
           users,
           walletPending: (
             await query<{ count: number }>(

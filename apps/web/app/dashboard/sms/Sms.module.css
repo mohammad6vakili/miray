@@ -19,7 +19,7 @@
 }
 .heading {
   border-radius: 14px;
-  background: linear-gradient(110deg, #fee6ed, #fcf4f6 77%);
+  background: linear-gradient(110deg, light-dark(#fee6ed, #411b26), light-dark(#fcf4f6, #3d1f26) 77%);
   padding: 16px 20px;
   overflow: hidden;
   isolation: isolate;
@@ -27,7 +27,7 @@
 .heading h2 {
   font-size: 14px;
   font-weight: 500;
-  color: #72404f;
+  color: light-dark(#72404f, #e2a2b5);
   letter-spacing: normal;
 }
 .plane {
@@ -37,7 +37,7 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   color: var(--brand);
   box-shadow:
     0 6px 16px #7705300d,
@@ -73,15 +73,15 @@
   display: inline-block;
   margin-inline-start: 5px;
   padding: 1px 7px;
-  background: #ebf7f2;
-  color: #156a52;
+  background: light-dark(#ebf7f2, #213b30);
+  color: light-dark(#156a52, #99ead3);
   font-size: 12px;
   border-radius: 8px;
 }
 .meter {
   border-radius: 8px;
   height: 6px;
-  background: #f2edf0;
+  background: light-dark(#f2edf0, #2c2530);
   margin-top: -7px;
 }
 .meter span {
@@ -144,8 +144,8 @@
   font-size: 17px;
 }
 .receiptIcon {
-  color: #19685e;
-  background: #e9f7f3;
+  color: light-dark(#19685e, #9be9df);
+  background: light-dark(#e9f7f3, #203c34);
 }
 .history .empty {
   font-size: 13px;

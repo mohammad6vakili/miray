@@ -45,7 +45,7 @@
     sans-serif;
 }
 .map:global(.leaflet-container) :global(.leaflet-control-attribution) a {
-  color: #044a77;
+  color: light-dark(#044a77, #93ccf0);
 }
 .map :global(.leaflet-control-zoom.leaflet-bar) {
   border: 0;
@@ -64,7 +64,7 @@
   outline-offset: -3px;
 }
 .map :global(.leaflet-control-zoom.leaflet-bar) a:global(.leaflet-disabled) {
-  color: #a4a0a6;
+  color: light-dark(#a4a0a6, #c2b5c3);
 }
 .map .pin {
   cursor: grab;
@@ -77,7 +77,7 @@
 .pin::after {
   content: '';
   position: absolute;
-  background: white;
+  background: var(--surface);
 }
 .pin::before {
   width: 32px;
@@ -113,7 +113,7 @@
   inset: 0;
   display: flex;
   border-radius: 16px;
-  background: white;
+  background: var(--surface);
 }
 .offline {
   position: absolute;

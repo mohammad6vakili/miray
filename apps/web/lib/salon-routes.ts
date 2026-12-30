@@ -32,6 +32,7 @@ function personalPage(path: string) {
 
 export function personalView(session: Session, path: string, query: Query): PersonalView | undefined {
   if (session.customer) return 'customer'
+  if (session.providerMode) return 'provider'
   const staff = dashboardSalon(session)?.staff
   if (
     providerMembership(session) &&
@@ -55,12 +56,13 @@ export function loginDestination(path: string, search = '') {
 
 function dashboardHome(session: Session) {
   if (session.customer) return customerPath
+  if (session.providerMode) return providerPath
   if (!session.tenantId) return setupPath
   return dashboardSalon(session)?.staff?.kind === 'provider' ? providerPath : '/dashboard'
 }
 
 export function dashboardRedirect(session: Session, path: string, query: Query): string | null {
-  if (session.user.isAdmin) return path === accountPath ? null : '/admin'
+  if (session.user.isAdmin) return personalPage(path) ? '/admin?tab=account' : '/admin'
   if (!session.tenantId) return path === setupPath ? null : setupPath
   if (session.customer) {
     if (path === customerPath) return null
@@ -75,6 +77,11 @@ export function dashboardRedirect(session: Session, path: string, query: Query):
 
   const salon = dashboardSalon(session)
   if (!salon) return '/'
+  if (path === walletPath)
+    return query.get('as') === 'customer'
+      ? loginDestination(path, '?' + query)
+      : accountHref(personalView(session, path, query))
+  if (session.providerMode && path !== accountPath && path !== providerPath) return providerPath
   if (path === setupPath) return dashboardHome(session)
   if (path === customerPath) return loginDestination(path, query.toString() ? '?' + query : '')
   if (path === providerPath) return providerMembership(session) ? null : '/dashboard'
@@ -129,7 +136,8 @@ export function signInDestination(state: AuthState, query: Query) {
     const choice = planChoice(query) ?? nested
     return setupPath + (choice ? planQuery(choice) : '')
   }
-  if (state.user.isAdmin) return target && (path === '/admin' || path === accountPath) ? target : '/admin'
+  if (state.user.isAdmin)
+    return path === accountPath ? '/admin?tab=account' : target && path === '/admin' ? target : '/admin'
   if (next && path && target && (path === '/dashboard' || path.startsWith('/dashboard/'))) {
     const redirect = dashboardRedirect(state, path, next.searchParams)
     if (!redirect) return target

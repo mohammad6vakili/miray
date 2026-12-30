@@ -140,7 +140,7 @@ section.balance {
   height: 43px;
   border-radius: 13px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
 }
 .accountOwner,
 .destination {
@@ -188,8 +188,8 @@ section.balance {
   background: var(--blush);
 }
 .tools button:last-child:hover {
-  color: #b82039;
-  background: #fff0f2;
+  color: light-dark(#b82039, #eb99a6);
+  background: light-dark(#fff0f2, #411b20);
 }
 .bankNumber {
   position: relative;
@@ -307,7 +307,7 @@ section.balance {
   border-top: 1px solid var(--line);
 }
 button.record:hover {
-  background: #fdf9fb;
+  background: light-dark(#fdf9fb, #3c202e);
 }
 .record > span:first-child {
   grid-area: icon;
@@ -342,16 +342,16 @@ button.record:hover {
   font-weight: 500;
 }
 .status[data-status='paid'] {
-  color: #076346;
-  background: #e9f8f0;
+  color: light-dark(#076346, #95efd2);
+  background: light-dark(#e9f8f0, #1f3c2d);
 }
 .status[data-status='rejected'] {
-  color: #b82039;
-  background: #fff1f3;
+  color: light-dark(#b82039, #eb99a6);
+  background: light-dark(#fff1f3, #411b20);
 }
 .status[data-status='approved'] {
-  color: #5e4b82;
-  background: #f2eff8;
+  color: light-dark(#5e4b82, #b8a2e1);
+  background: light-dark(#f2eff8, #2a213b);
 }
 .amount {
   grid-area: amount;

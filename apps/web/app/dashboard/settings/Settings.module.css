@@ -64,7 +64,7 @@
   border-radius: inherit;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
-  background: #f9eced url('/photos/studio-menu.webp') center 53% / cover;
+  background: light-dark(#f9eced, #3c1f22) url('/photos/studio-menu.webp') center 53% / cover;
 }
 .profile p {
   text-align: start;
@@ -201,8 +201,8 @@
   white-space: nowrap;
 }
 .primary {
-  color: #80501b;
-  background: #fff6e9;
+  color: light-dark(#80501b, #eac49a);
+  background: light-dark(#fff6e9, #41311b);
   border-radius: 8px;
   padding: 3px 8px;
 }
@@ -217,7 +217,7 @@
   background: currentColor;
 }
 .state[data-active='true'] {
-  color: #167357;
+  color: light-dark(#167357, #99ead2);
 }
 .more,
 .actions button {
@@ -237,7 +237,7 @@
 .facts {
   margin-block: 13px 18px;
   gap: 10px;
-  color: #504a55;
+  color: light-dark(#504a55, #c2b5c3);
 }
 .facts > div {
   align-items: flex-start;
@@ -247,7 +247,7 @@
   min-height: 1.75em;
 }
 .facts svg {
-  color: #857b89;
+  color: light-dark(#857b89, #c2b5c3);
   width: 16px;
   height: 16px;
   margin-top: 4px;
@@ -304,7 +304,7 @@
   min-height: 48px;
 }
 .options button:last-child {
-  color: #b3223f;
+  color: light-dark(#b3223f, #eb99a9);
 }
 .search {
   position: relative;

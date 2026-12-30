@@ -1,6 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import { ProfileTheme } from '@/components/ProfileTheme'
+import { AccountProfile } from '../dashboard/account/AccountProfile'
+import dashboardStyles from '../dashboard/dashboard.module.css'
 import { LogoutButton } from '@/components/LogoutButton'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -153,6 +156,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
   const params = useSearchParams()
   const router = useRouter()
   const tab = params.get('tab')
+  const account = tab === 'account'
   const page = views.find((view) => view.key === (tab === 'demos' ? 'consultations' : tab)) ?? overview
   const [data, setData] = useState<AdminData>()
   const [trail, setTrail] = useState<Detail[]>([])
@@ -287,7 +291,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
   const menu = {
     label: 'مدیریت میرای',
     home: overview,
-    current: page.href,
+    current: account ? '/admin?tab=account' : page.href,
     groups: menuGroups.map((group) => ({
       ...group,
       links: group.links.map((link) => ({
@@ -298,6 +302,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
   }
   return (
     <div className={styles.shell}>
+      <ProfileTheme theme={data.profile.theme} />
       <aside className={styles.aside}>
         <div className={styles.brand}>
           <button
@@ -317,7 +322,12 @@ function AdminPanel({ suffix }: { suffix: string }) {
         </div>
         <SidebarMenu {...menu} className={styles.nav} scrollable />
         <div className={styles.account}>
-          <Link href="/dashboard/account" title="حساب کاربری" aria-label="حساب کاربری">
+          <Link
+            href="/admin?tab=account"
+            title="حساب کاربری"
+            aria-label="حساب کاربری"
+            aria-current={account ? 'page' : undefined}
+          >
             <CircleUserRound size={20} />
             <span>حساب کاربری</span>
             <ChevronLeft size={15} />
@@ -330,70 +340,88 @@ function AdminPanel({ suffix }: { suffix: string }) {
         <AppVersion className={styles.version} />
       </aside>
       <main className={styles.main} aria-busy={busy}>
-        <header className={styles.title}>
-          {creating && <BackLink href={page.href} label="بازگشت به فهرست سالن‌ها" />}
-          <h1>{creating ? 'ایجاد سالن' : page.title}</h1>
-          {page.key === 'salons' && !creating && (
-            <Link className={styles.primary} href="/admin?tab=salons&create=1">
-              <Plus size={17} aria-hidden /> ایجاد سالن
-            </Link>
-          )}
-          <span>
-            <CalendarDays size={17} />
-            {date(new Date().toISOString())}
-          </span>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="به‌روزرسانی اطلاعات"
-            title="به‌روزرسانی اطلاعات"
-            onClick={refresh}
-            disabled={busy}
-          >
-            {busy ? <Skeleton width={17} height={17} radius="50%" /> : <RefreshCw size={17} />}
-          </button>
-        </header>
-        {notice && !creating && (
-          <div className={styles.notice}>
-            <Alert success>{notice}</Alert>
+        {account ? (
+          <div className={dashboardStyles.embedded}>
+            <header className={styles.title}>
+              <h1>حساب کاربری</h1>
+            </header>
+            <AccountProfile
+              user={data.profile}
+              refresh={refresh}
+              embedded
+              saveName={(name) =>
+                setData((current) => current && { ...current, profile: { ...current.profile, name } })
+              }
+            />
           </div>
-        )}
-        {creating ? (
-          <SalonWizard
-            key={params.get('user')}
-            mode="admin"
-            suffix={suffix}
-            data={data}
-            initialPhone={data.users.find((user) => user.id === params.get('user'))?.phone}
-            refresh={refresh}
-            onCreated={(salon) => {
-              setNotice('«' + salon.name + '» با موفقیت ثبت شد.')
-              router.replace(page.href)
-              void refresh()
-            }}
-          />
-        ) : page.key === 'home' ? (
-          <Overview data={data} open={openDetail} />
-        ) : page.key === 'wallet' ? (
-          <WalletPanel
-            key={params.toString()}
-            data={data}
-            salonId={params.get('salon')}
-            fromSalon={params.get('from') === 'salons'}
-            initialView={params.get('view') === 'balances' ? 'balances' : 'withdrawals'}
-            pendingOnly={params.get('filter') === 'pending'}
-            update={update}
-            busy={busy || saving}
-            refresh={refresh}
-          />
         ) : (
-          <Records
-            key={params.toString()}
-            initialFilter={params.get('filter') ?? undefined}
-            view={page.key}
-            data={data}
-            open={openDetail}
-          />
+          <>
+            <header className={styles.title}>
+              {creating && <BackLink href={page.href} label="بازگشت به فهرست سالن‌ها" />}
+              <h1>{creating ? 'ایجاد سالن' : page.title}</h1>
+              {page.key === 'salons' && !creating && (
+                <Link className={styles.primary} href="/admin?tab=salons&create=1">
+                  <Plus size={17} aria-hidden /> ایجاد سالن
+                </Link>
+              )}
+              <span>
+                <CalendarDays size={17} />
+                {date(new Date().toISOString())}
+              </span>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="به‌روزرسانی اطلاعات"
+                title="به‌روزرسانی اطلاعات"
+                onClick={refresh}
+                disabled={busy}
+              >
+                {busy ? <Skeleton width={17} height={17} radius="50%" /> : <RefreshCw size={17} />}
+              </button>
+            </header>
+            {notice && !creating && (
+              <div className={styles.notice}>
+                <Alert success>{notice}</Alert>
+              </div>
+            )}
+            {creating ? (
+              <SalonWizard
+                key={params.get('user')}
+                mode="admin"
+                suffix={suffix}
+                data={data}
+                initialPhone={data.users.find((user) => user.id === params.get('user'))?.phone}
+                refresh={refresh}
+                onCreated={(salon) => {
+                  setNotice('«' + salon.name + '» با موفقیت ثبت شد.')
+                  router.replace(page.href)
+                  void refresh()
+                }}
+              />
+            ) : page.key === 'home' ? (
+              <Overview data={data} open={openDetail} />
+            ) : page.key === 'wallet' ? (
+              <WalletPanel
+                key={params.toString()}
+                data={data}
+                salonId={params.get('salon')}
+                fromSalon={params.get('from') === 'salons'}
+                initialView={params.get('view') === 'balances' ? 'balances' : 'withdrawals'}
+                pendingOnly={params.get('filter') === 'pending'}
+                update={update}
+                busy={busy || saving}
+                refresh={refresh}
+              />
+            ) : (
+              <Records
+                key={params.toString()}
+                initialFilter={params.get('filter') ?? undefined}
+                view={page.key}
+                data={data}
+                open={openDetail}
+              />
+            )}
+          </>
         )}
       </main>
       {menuOpen && (
@@ -404,6 +432,9 @@ function AdminPanel({ suffix }: { suffix: string }) {
           busy={false}
         >
           <SidebarMenu {...menu} close={() => setMenuOpen(false)} />
+          <Link className={styles.secondary} href="/admin?tab=account" onClick={() => setMenuOpen(false)}>
+            <CircleUserRound size={17} aria-hidden="true" /> حساب کاربری
+          </Link>
           <AppVersion className={styles.version} />
         </Dialog>
       )}

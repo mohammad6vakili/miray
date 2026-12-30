@@ -40,7 +40,7 @@
     width: 38px;
     height: 4px;
     border-radius: 5px;
-    background: #dedce1;
+    background: light-dark(#dedce1, #2c2530);
   }
   dialog.sheet[open][aria-modal]::backdrop {
     background: #23162259;

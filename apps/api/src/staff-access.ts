@@ -59,6 +59,7 @@ export async function staffSalons(
   tenantId: string | null,
   includePhotos: boolean,
   token?: string,
+  acceptInvitation = true,
 ) {
   const salons: Salon[] = []
   for (const grant of await invitations(db, userId, tenantId, token)) {
@@ -81,7 +82,7 @@ export async function staffSalons(
           [salon.id, branchCapacity(salon, salon.at.getTime()), limit, grant.id, userId, grant.invitedAt],
         )
         if (!member) return null
-        if (!token && !member.joined) {
+        if (acceptInvitation && !token && !member.joined) {
           await q(
             'UPDATE staff SET joined_at=statement_timestamp() WHERE id=$1 AND user_id=$2 AND joined_at IS NULL',
             [grant.id, userId],

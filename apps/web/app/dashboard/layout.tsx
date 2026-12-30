@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
+import { ProfileTheme } from '@/components/ProfileTheme'
 import { api, ApiError, canCreateSalon, onSessionChange, type AuthState, type Salon } from '@/lib/api'
 import { dashboardRedirect, dashboardSalon, loginDestination, personalView } from '@/lib/salon-routes'
 import { PortalFrame } from './PortalFrame'
@@ -163,6 +164,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
         refresh,
       }}
     >
+      <ProfileTheme theme={session.user.theme} />
       <MobileSheets.Provider value={true}>
         {canCreate ? (
           <RegistrationFrame key={session.user.id}>{children}</RegistrationFrame>

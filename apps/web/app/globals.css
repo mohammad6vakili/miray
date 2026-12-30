@@ -31,14 +31,35 @@
 :root {
   --primary: #9c0041;
   --primary-hover: #810036;
+  --primary-action: #9c0041;
+  --primary-action-hover: #810036;
   --ink: #211b20;
   --muted: #696169;
   --border: #e9e6ea;
   --blush: #fbf1f5;
+  --surface: #fff;
+  --surface-muted: #f6f4f6;
   --control-height: 42px;
   --control-radius: 10px;
   --field-font: 15px;
   color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #ff91bf;
+  --primary-hover: #ffb1d0;
+  --primary-action: #a32058;
+  --primary-action-hover: #b93069;
+  --ink: #f4edf1;
+  --muted: #bcafbb;
+  --border: #413743;
+  --blush: #392431;
+  --surface: #241e27;
+  --surface-muted: #1a161e;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
 }
 @media (max-width: 760px), (pointer: coarse) {
   :root {
@@ -58,7 +79,7 @@ p {
 }
 body {
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   font-family: 'Shabnam', Tahoma, sans-serif;
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
@@ -133,7 +154,7 @@ a {
   text-decoration: none;
 }
 :focus-visible {
-  outline: 3px solid #9c0041;
+  outline: 3px solid var(--primary);
   outline-offset: 4px;
 }
 ::selection {
@@ -153,9 +174,9 @@ a {
 :where(input, textarea) {
   appearance: none;
   min-width: 0;
-  border: 1px solid #ddd8dc;
+  border: 1px solid light-dark(#ddd8dc, #514454);
   border-radius: var(--control-radius);
-  background: #fff;
+  background: var(--surface);
   padding: 8px 12px;
   font-size: var(--field-font);
   line-height: 1.6;

@@ -7,7 +7,7 @@
   padding: 0;
   border-radius: 22px;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   box-shadow: 0 26px 90px #21111d38;
   overscroll-behavior: contain;
 }
@@ -78,7 +78,7 @@
 }
 .header .close {
   margin-inline-start: auto;
-  background: #f7f6f8;
+  background: light-dark(#f7f6f8, #241e27);
   color: var(--muted);
 }
 .preview {
@@ -119,11 +119,11 @@
   width: var(--size);
   height: var(--size);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--surface);
   pointer-events: none;
 }
 .picture {
-  background: white;
+  background: var(--surface);
   position: absolute;
   pointer-events: none;
   max-width: none;
@@ -163,7 +163,7 @@
 .zoom span {
   min-width: 48px;
   text-align: center;
-  background: #f7f6f8;
+  background: light-dark(#f7f6f8, #241e27);
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -192,7 +192,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-action);
   border: 2px solid #fff;
   box-shadow: 0 1px 6px #51032352;
 }
@@ -200,7 +200,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-action);
   border: 2px solid #fff;
   box-shadow: 0 1px 6px #51032352;
 }
@@ -213,7 +213,7 @@
   gap: 6px;
   border-radius: 12px;
   padding: 10px 2px;
-  background: #f8f7f9;
+  background: light-dark(#f8f7f9, #241e27);
   font-size: 12px;
 }
 .tools svg {
@@ -227,7 +227,7 @@
 }
 .error {
   margin-top: 10px;
-  color: #b82039;
+  color: light-dark(#b82039, #eb99a6);
 }
 .actions {
   gap: 10px;
@@ -241,7 +241,7 @@
   min-height: 44px;
 }
 .actions .confirm {
-  background: var(--primary);
+  background: var(--primary-action);
   color: white;
   border-color: transparent;
   flex: 1.8;
@@ -253,7 +253,7 @@
   }
   .actions .confirm:enabled:hover {
     color: white;
-    background: var(--primary-hover);
+    background: var(--primary-action-hover);
   }
 }
 @media (max-width: 800px) {

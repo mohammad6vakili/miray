@@ -14,7 +14,7 @@ import c from './PortalFrame.module.css'
 import s from './dashboard.module.css'
 
 export function PortalFrame({ children }: { children: ReactNode }) {
-  const { customer, salon, user, view } = useDashboard()
+  const { customer, salon, user, view, providerMode } = useDashboard()
   const path = usePathname()
   const home = customer ? '/dashboard/customer' : '/dashboard/provider'
   const Home = customer ? House : CalendarDays
@@ -23,7 +23,7 @@ export function PortalFrame({ children }: { children: ReactNode }) {
     { href: home, label: customer ? 'خانه' : 'برنامهٔ من', Icon: Home },
     { href: accountHref(view), label: 'حساب کاربری', Icon: CircleUserRound },
     ...(customer ? [{ href: accountHref('customer', true), label: 'کیف پول شخصی', Icon: Wallet }] : []),
-    ...(canManage ? [{ href: '/dashboard', label: 'پنل سالن', Icon: LayoutGrid }] : []),
+    ...(canManage && !providerMode ? [{ href: '/dashboard', label: 'پنل سالن', Icon: LayoutGrid }] : []),
   ]
   return (
     <div className={s.shell + ' ' + c.frame}>

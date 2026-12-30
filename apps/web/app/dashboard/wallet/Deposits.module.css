@@ -16,14 +16,14 @@
 }
 .presets > button:enabled:hover {
   border-color: var(--primary);
-  background: #fdf7fa;
+  background: light-dark(#fdf7fa, #3e1e2e);
 }
 .presets > button[aria-pressed='true'] {
   border-color: var(--primary);
   background: var(--blush);
 }
 .presets > button[aria-pressed='true']:enabled:hover {
-  background: #f6e2eb;
+  background: light-dark(#f6e2eb, #4d2839);
 }
 .actions {
   border-top: 1px solid var(--line);
@@ -81,11 +81,11 @@
   margin-block: 12px 0;
 }
 .deposit:enabled {
-  background: white;
+  background: var(--surface);
   color: var(--brand);
 }
 .deposit:enabled:hover {
-  background: #ffedf4;
+  background: light-dark(#ffedf4, #411b2a);
 }
 .deposit:disabled {
   background: #ffffffaa;

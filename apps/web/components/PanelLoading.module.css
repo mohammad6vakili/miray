@@ -73,9 +73,9 @@
 
 .content[data-launch] .panel {
   padding: clamp(18px, 6vw, 30px);
-  border: 1px solid #eee0e7;
+  border: 1px solid light-dark(#eee0e7, #593647);
   border-radius: 20px;
-  background: #fff;
+  background: var(--surface);
   box-shadow:
     0 18px 48px #3510210d,
     0 2px 5px #35102106;
@@ -98,7 +98,7 @@
   width: 48px;
   height: 48px;
   margin-bottom: 14px;
-  border: 1px solid #efdae4;
+  border: 1px solid light-dark(#efdae4, #5b3446);
   border-radius: 14px;
   background: var(--blush);
   color: var(--primary);
@@ -110,7 +110,7 @@
   margin: 26px 0 16px;
   overflow: hidden;
   border-radius: 4px;
-  background: #f1dfe6;
+  background: light-dark(#f1dfe6, #4b2a37);
 }
 
 .track[data-waiting='true']::after {
@@ -120,7 +120,7 @@
   width: 50%;
   margin: auto;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--primary), #cf648b);
+  background: linear-gradient(90deg, var(--primary-action), #cf648b);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -180,13 +180,13 @@
 }
 
 .launchPrimary {
-  background: var(--primary);
+  background: var(--primary-action);
   color: white;
 }
 
 .launchPrimary:hover,
 .launchPrimary[aria-disabled='true'] {
-  background: var(--primary-hover);
+  background: var(--primary-action-hover);
 }
 
 .launchPrimary[aria-disabled='true'] {
@@ -194,12 +194,12 @@
 }
 
 .launchSecondary {
-  background: white;
-  border-color: #ded5dc;
+  background: var(--surface);
+  border-color: light-dark(#ded5dc, #563850);
   color: var(--ink);
 }
 
 .launchSecondary:hover {
   background: var(--blush);
-  border-color: #cfb5c1;
+  border-color: light-dark(#cfb5c1, #87546c);
 }

@@ -55,7 +55,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  background: #f3f2f5;
+  background: light-dark(#f3f2f5, #2c2530);
   border-radius: 13px;
 }
 .kinds button {
@@ -69,7 +69,7 @@
   font-weight: 500;
 }
 .kinds button[aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   color: var(--brand);
   font-weight: 600;
   box-shadow: 0 1px 4px #29161e12;
@@ -102,9 +102,9 @@
   color: var(--brand);
 }
 .branches button {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
-  border: 1px solid #ddd8dc;
+  border: 1px solid light-dark(#ddd8dc, #553950);
 }
 .branches button span {
   flex: none;
@@ -113,7 +113,7 @@
   width: 17px;
   height: 17px;
   color: white;
-  border: 1px solid #c5bcc2;
+  border: 1px solid light-dark(#c5bcc2, #835875);
   border-radius: 5px;
 }
 .branches button[aria-pressed='true'] {
@@ -131,7 +131,7 @@
 .footer {
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
 }
 .footer button {
   min-height: 44px;

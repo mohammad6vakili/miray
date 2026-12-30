@@ -270,11 +270,12 @@ export class StaffController {
   ) {}
 
   private async withRoster(req: Request, salonId: string, mutate?: Mutation, ownerOnly = false) {
-    const { user, tenantId, token } = await this.access.salonAccount(req)
+    const { user, tenantId, token, providerMode } = await this.access.salonAccount(req)
     if (tenantId && tenantId !== salonId) throw new NotFoundException('سالن پیدا نشد.')
     const grant = (await invitations(this.db, user.id, id(salonId), token)).find(
-      (invitation) => invitation.ownerId !== user.id,
+      (invitation) => providerMode || invitation.ownerId !== user.id,
     )
+    if (providerMode && (!grant || ownerOnly || mutate)) throw forbidden()
     if (ownerOnly && grant) throw forbidden()
     const ownerId = grant?.ownerId ?? user.id
     return this.db.transaction(
@@ -302,7 +303,9 @@ export class StaffController {
           ])
           if (!current) throw forbidden()
         }
-        let visible = actor ? restrictRoster(roster, actor) : roster
+        let visible = actor
+          ? restrictRoster(roster, providerMode ? { ...actor, role: 'member' } : actor)
+          : roster
         if (mutate) {
           await mutate({ q, salon, ownerId, ownerPhone: user.phone, roster: visible, actor })
           const updated = await readRoster(q, salon, at)

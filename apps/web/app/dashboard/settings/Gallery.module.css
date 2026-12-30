@@ -40,7 +40,7 @@
 }
 .thumbs button {
   padding: 2px;
-  background: white;
+  background: var(--surface);
   border: 2px solid transparent;
   overflow: hidden;
   border-radius: 11px;

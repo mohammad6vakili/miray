@@ -54,7 +54,7 @@
   content: '';
   position: absolute;
   inset: 3px auto auto 3px;
-  background: white;
+  background: var(--surface);
   width: 13px;
   height: 13px;
   border-radius: 50%;
@@ -114,13 +114,13 @@
   gap: 8px;
   border-top: 1px solid var(--line);
   padding-top: 12px;
-  background: white;
+  background: var(--surface);
 }
 .actions button:first-child {
   flex: 1;
 }
 .clear {
-  color: #af2238;
+  color: light-dark(#af2238, #ea99a6);
   min-height: var(--control-height);
   padding-inline: 8px;
 }

@@ -130,7 +130,15 @@ export function recommendPlan(providers: number, branches: number, features: rea
   return tier.id
 }
 
-export type User = { id: string; phone: string; name: string; isAdmin: boolean; avatar?: string | null }
+export type Theme = 'light' | 'dark'
+export type User = {
+  id: string
+  phone: string
+  name: string
+  isAdmin: boolean
+  avatar?: string | null
+  theme?: Theme
+}
 
 export function passwordError(password: string) {
   if (!password.trim()) return 'رمز عبور را وارد کنید.'
@@ -428,13 +436,20 @@ export type Session = {
   salons: Salon[]
   tenantId: string | null
   customer?: SalonPortal
+  providerMode?: boolean
   workspaceOrigin?: string
 }
 export const salonSetupCookie = 'miray_setup'
 // Verified phone numbers can only continue onboarding until a named account exists.
 export type PendingRegistration = { needsSalon: true; phone: string }
 export type AuthState = Session | PendingRegistration
-export type AuthStart = { step: 'password' | 'code' }
+export type AuthStart = {
+  step: 'password' | 'code' | 'password-setup'
+  needsName?: boolean
+  joining?: boolean
+}
+export type SalonEntryRole = 'owner' | 'staff' | 'provider' | 'customer'
+export type SalonRoleChoice = { roles: SalonEntryRole[] }
 // Workspace memberships are resolved only for the current salon host.
 export function ownedSalon(session: Session) {
   return session.salons.find((salon) => !salon.staff)
@@ -505,6 +520,7 @@ export type PaymentReview = {
   createdAt: string
 }
 export type AdminData = {
+  profile: User
   walletPending?: number
   users: User[]
   salons: (Salon & { owner: User })[]

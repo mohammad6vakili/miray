@@ -20,7 +20,7 @@
 }
 .link {
   min-height: 42px;
-  color: #544f5a;
+  color: light-dark(#544f5a, #c2b5c3);
   font-size: 14px;
 }
 .link + .link {
@@ -56,7 +56,7 @@ button.link {
 .link:hover,
 .trigger:hover {
   color: var(--ink);
-  background: #f8f7f8;
+  background: light-dark(#f8f7f8, #241e27);
 }
 .link[aria-current] {
   background: var(--blush);
@@ -73,7 +73,7 @@ button.link {
   line-height: 1.6;
   font-weight: 600;
   color: var(--primary);
-  background: #f5e3ea;
+  background: light-dark(#f5e3ea, #4c2937);
 }
 .trigger .count + svg {
   margin-inline-start: 0;

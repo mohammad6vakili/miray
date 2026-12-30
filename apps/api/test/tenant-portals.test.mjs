@@ -154,6 +154,15 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   await rosterHost.send(path + '/' + added.id, 'PATCH', { invited: true, version: added.version }, 200)
   const team = client(base, 'yas-admin.localhost')
   assert.equal((await passwordLogin(team, workerPhone)).salons[0].staff.kind, 'provider')
+  const providerEntry = client(base, 'yas-admin.localhost')
+  assert.deepEqual(await passwordLogin(providerEntry, workerPhone, 'entry'), {
+    roles: ['provider', 'customer'],
+  })
+  await providerEntry.send('/auth/role', 'POST', { role: 'provider' })
+  assert.equal((await providerEntry.send('/me')).providerMode, true)
+  await providerEntry.send('/salons/' + fromAdmin.id + '/settings', 'GET', undefined, 403)
+  await providerEntry.send(path + '/export', 'GET', undefined, 403)
+  assert.equal((await providerEntry.send(path)).members.find((row) => row.id === added.id).canSchedule, false)
   await root.send('/auth/login', 'POST', { phone: workerPhone, password: testPassword }, 403)
   await two.send('/auth/login', 'POST', { phone: workerPhone, password: testPassword }, 403)
   const otherRegistered = await admin.send('/admin/salons', 'POST', {
@@ -186,18 +195,22 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   await customer.send('/auth/start', 'POST', { phone }, 403)
   assert.deepEqual(await customer.send('/auth/start', 'POST', { phone, intent: 'customer' }), {
     step: 'code',
+    needsName: true,
+    joining: true,
   })
   const registration = await customer.send('/auth/verify', 'POST', {
     phone,
     code: '1234',
     intent: 'customer',
     name: 'سارا نوری',
-    password: testPassword,
   })
   assert.equal(registration.customer.id, salon.id)
   assert.equal((await customer.send('/me')).customer.id, salon.id)
+  const secondCustomer = client(base, 'laleh.localhost:3412')
+  await secondCustomer.send('/auth/login', 'POST', { phone, password: testPassword, intent: 'customer' }, 403)
+  await secondCustomer.send('/auth/start', 'POST', { phone, intent: 'entry' })
   assert.equal(
-    (await passwordLogin(client(base, 'laleh.localhost:3412'), phone, 'customer')).user.id,
+    (await secondCustomer.send('/auth/verify', 'POST', { phone, code: '1234', intent: 'customer' })).user.id,
     registration.user.id,
   )
   await admin.send('/admin' + pathToPay, 'PATCH', { suspended: true })
@@ -211,16 +224,26 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   await admin.send('/admin' + pathToPay, 'PATCH', { suspended: false })
 
   const dual = client(base, 'yas.localhost:3412')
-  await passwordLogin(dual, ownerPhone, 'customer')
+  assert.deepEqual(await dual.send('/auth/start', 'POST', { phone: ownerPhone, intent: 'entry' }), {
+    step: 'password',
+  })
+  assert.deepEqual(await passwordLogin(dual, ownerPhone, 'entry'), { roles: ['owner', 'customer'] })
+  await dual.send('/me', 'GET', undefined, 401)
+  await dual.send('/auth/role', 'POST', { role: 'provider' }, 403)
+  await dual.copy().send('/auth/role', 'POST', { role: 'owner' }, 401, 'laleh.localhost:3412')
+  assert.equal((await dual.send('/auth/role', 'POST', { role: 'customer' })).step, 'code')
+  await dual.send('/auth/role', 'POST', { role: 'owner' }, 401)
+  await dual.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234', intent: 'customer' })
   await dual.send('/salons/' + salon.id + '/settings', 'GET', undefined, 403)
   await dual.send(
     '/me/password',
     'PATCH',
     { currentPassword: testPassword, password: 'new-valid-password-2026' },
-    200,
+    403,
   )
   assert.equal((await dual.send('/me')).customer.id, salon.id)
-  await one.send('/me', 'GET', undefined, 401)
+  await dual.send('/me/theme', 'PATCH', { theme: 'dark' })
+  assert.equal((await one.send('/me')).user.theme, 'dark')
 })
 
 test('a salon handoff can recover a lost creation or launch response without a duplicate salon', async (t) => {

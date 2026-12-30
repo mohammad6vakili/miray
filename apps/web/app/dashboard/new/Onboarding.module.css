@@ -20,7 +20,7 @@
   grid-template-columns: 35% minmax(0, 1fr);
   min-height: min(575px, 72dvh);
   border-radius: 22px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   overflow: clip;
   box-shadow:
@@ -32,7 +32,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(160deg, #fcf7f9, #fcfbfc);
+  background: linear-gradient(160deg, light-dark(#fcf7f9, #3c202b), light-dark(#fcfbfc, #241e27));
   border-inline-end: 1px solid var(--line);
 }
 .poster {
@@ -84,7 +84,7 @@
   display: grid;
   place-items: center;
   color: var(--brand);
-  background: white;
+  background: var(--surface);
   border-radius: 14px;
   flex: none;
 }
@@ -140,7 +140,7 @@
   inset-inline-start: calc(var(--marker) / 2 - 1px);
   width: 2px;
   height: calc(100% + 16px - var(--marker));
-  background: linear-gradient(var(--brand), var(--brand)) top / 100% 0% no-repeat #eae5e8;
+  background: linear-gradient(var(--brand), var(--brand)) top / 100% 0% no-repeat light-dark(#eae5e8, #2c2530);
   transition: background-size 320ms;
 }
 .progress li[data-done='true']::after {
@@ -154,9 +154,9 @@
   flex: none;
   border-radius: 50%;
   font-size: 14px;
-  background: white;
+  background: var(--surface);
   color: var(--muted);
-  border: 1px solid #e6dfe3;
+  border: 1px solid light-dark(#e6dfe3, #56384a);
   transition:
     background 180ms,
     color 180ms;
@@ -172,7 +172,7 @@
   box-shadow: 0 0 0 4px #9c004111;
 }
 .progress li[data-done='true'] .number {
-  background: #f7e6ed;
+  background: light-dark(#f7e6ed, #4d2837);
   border-color: transparent;
   color: var(--brand);
 }
@@ -236,8 +236,8 @@
   margin-inline-start: auto;
 }
 .actions button:disabled {
-  background: #e8e5e7;
-  color: #6d6268;
+  background: light-dark(#e8e5e7, #2c2530);
+  color: light-dark(#6d6268, #c2b5c3);
   opacity: 1;
   cursor: not-allowed;
 }
@@ -306,7 +306,7 @@
     border-color 180ms;
 }
 .plan:hover {
-  border-color: #dbacc0;
+  border-color: light-dark(#dbacc0, #8c5069);
 }
 .plan:has(.perks) input {
   grid-row: span 2;
@@ -317,7 +317,7 @@
   height: 18px;
   padding: 3px;
   border-radius: 50%;
-  border-color: #c6bcc1;
+  border-color: light-dark(#c6bcc1, #84586e);
   background-clip: content-box;
   cursor: pointer;
 }
@@ -326,7 +326,7 @@
   border-color: var(--brand);
 }
 .plan:has(:checked) {
-  background: #fff7fa;
+  background: light-dark(#fff7fa, #411b29);
   border-color: var(--brand);
 }
 .plan:has(:checked) .planName {
@@ -372,7 +372,7 @@
   }
   .sidebar {
     border: 0;
-    background: white;
+    background: var(--surface);
   }
   .poster {
     block-size: 88px;
@@ -560,10 +560,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid #ebe3e7;
+  border: 1px solid light-dark(#ebe3e7, #573847);
   border-radius: 12px;
   padding: 10px 14px;
-  background: #fff;
+  background: var(--surface);
   text-decoration: none;
 }
 .owned small {

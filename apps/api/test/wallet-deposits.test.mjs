@@ -18,9 +18,19 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   const other = await create('studio')
   const personal = '/me/wallet'
   const salonDeposits = path + '/deposits'
-  const checkout = (path, body) => owner.send(path + '/checkout', 'POST', body)
+  async function customerAt(host, mobile) {
+    const customer = client(base, host)
+    await customer.send('/auth/start', 'POST', { phone: mobile, intent: 'customer' })
+    await customer.send('/auth/verify', 'POST', { phone: mobile, code: '1234', intent: 'customer' })
+    return customer
+  }
+  const customer = await customerAt('atelier.localhost', phone)
+  const otherCustomer = await customerAt('studio.localhost', other.phone)
+  const checkout = (path, body) =>
+    (path === personal ? customer : owner).send(path + '/checkout', 'POST', body)
 
-  assert.equal((await owner.send(personal)).available, 0)
+  await owner.send(personal, 'GET', undefined, 403)
+  assert.equal((await customer.send(personal)).available, 0)
   assert.deepEqual(await owner.send(path + '/balance'), { available: 0, held: 0 })
   await visitor.send(personal, 'GET', undefined, 401)
   await admin.send(personal, 'GET', undefined, 403)
@@ -29,7 +39,12 @@ test('wallet deposits credit the authenticated destination once after gateway ve
 
   for (const amount of [0, 99, 100.2, -100, '100', 1_000_000_001]) {
     for (const dest of [personal, salonDeposits])
-      await owner.send(dest + '/checkout', 'POST', { amount, requestId: randomUUID() }, 400)
+      await (dest === personal ? customer : owner).send(
+        dest + '/checkout',
+        'POST',
+        { amount, requestId: randomUUID() },
+        400,
+      )
   }
 
   const amount = 123_456
@@ -37,19 +52,19 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   const [started, same] = await Promise.all([checkout(personal, order), checkout(personal, order)])
   assert.deepEqual(started, same)
   const personalReturn = callback(started)
-  assert.equal((await owner.send(personal)).deposits[0].status, 'pending')
-  assert.equal((await owner.send(personal)).available, 0)
-  await owner.send(personal + '/checkout', 'POST', { ...order, amount: amount + 200 }, 409)
+  assert.equal((await customer.send(personal)).deposits[0].status, 'pending')
+  assert.equal((await customer.send(personal)).available, 0)
+  await customer.send(personal + '/checkout', 'POST', { ...order, amount: amount + 200 }, 409)
   await owner.send(salonDeposits + '/verify', 'POST', personalReturn, 404)
-  await other.owner.send(personal + '/verify', 'POST', personalReturn, 404)
-  await owner.send(personal + '/verify', 'POST', { ...personalReturn, authority: 'wrong' }, 409)
-  const cancelled = await owner.send(personal + '/verify', 'POST', callback(started, 'NOK'))
+  await otherCustomer.send(personal + '/verify', 'POST', personalReturn, 404)
+  await customer.send(personal + '/verify', 'POST', { ...personalReturn, authority: 'wrong' }, 409)
+  const cancelled = await customer.send(personal + '/verify', 'POST', callback(started, 'NOK'))
   assert.deepEqual(cancelled, { status: 'cancelled', amount, refId: null })
-  assert.equal((await owner.send(personal)).available, 0)
+  assert.equal((await customer.send(personal)).available, 0)
   const results = await Promise.all([
-    owner.send(personal + '/verify', 'POST', personalReturn),
-    owner.send(personal + '/verify', 'POST', { checkoutId: started.checkoutId }),
-    owner.send(personal + '/verify', 'POST', personalReturn),
+    customer.send(personal + '/verify', 'POST', personalReturn),
+    customer.send(personal + '/verify', 'POST', { checkoutId: started.checkoutId }),
+    customer.send(personal + '/verify', 'POST', personalReturn),
   ])
   assert.ok(
     results.every(
@@ -57,15 +72,15 @@ test('wallet deposits credit the authenticated destination once after gateway ve
     ),
   )
   assert.deepEqual(await checkout(personal, order), results[0])
-  const profileWallet = await owner.send(personal)
+  const profileWallet = await customer.send(personal)
   assert.equal(profileWallet.available, amount)
   assert.equal(profileWallet.deposits.length, 1)
   assert.deepEqual(await owner.send(path + '/balance'), { available: 0, held: 0 })
-  assert.equal((await other.owner.send(personal)).available, 0)
+  assert.equal((await otherCustomer.send(personal)).available, 0)
 
   const salonOrder = await checkout(salonDeposits, { amount, requestId: randomUUID() })
   const salonReturn = callback(salonOrder)
-  await owner.send(personal + '/verify', 'POST', salonReturn, 404)
+  await customer.send(personal + '/verify', 'POST', salonReturn, 404)
   await other.owner.send(salonDeposits + '/verify', 'POST', salonReturn, 404)
   const foreignHost = client(base, 'studio.localhost')
   // The owner of one salon cannot use a different salon's host to make a deposit.
@@ -81,7 +96,7 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   assert.equal(wallet.entries[0].refId, verified.refId)
   assert.equal(wallet.entries[0].kind, 'deposit')
   assert.equal(wallet.entries[0].description, 'افزایش موجودی آنلاین')
-  assert.equal((await owner.send(personal)).available, amount)
+  await customer.send(personal, 'GET', undefined, 403)
   const overview = await admin.send('/admin/wallet')
   assert.deepEqual(
     overview.entries.find((e) => e.salonId === salon.id),
@@ -92,7 +107,8 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   await admin.send('/admin/salons/' + salon.id, 'PATCH', { suspended: false })
   const tenant = client(base, 'atelier.localhost')
   await tenant.login(phone)
-  assert.equal((await tenant.send(personal)).available, amount)
+  await tenant.send(personal, 'GET', undefined, 403)
+  assert.equal((await customer.send(personal)).available, amount)
   assert.equal((await tenant.send(salonDeposits)).available, amount)
 
   const current = (await admin.send('/admin')).salons.find((item) => item.id === salon.id)
@@ -119,11 +135,7 @@ test('wallet deposits credit the authenticated destination once after gateway ve
   const session = await staff.login(member.phone)
   assert.ok(session.salons.every((item) => item.staff))
   await staff.send(salonDeposits, 'GET', undefined, 404)
-  const staffOrder = await staff.send(personal + '/checkout', 'POST', {
-    amount: 400,
-    requestId: randomUUID(),
-  })
-  await staff.send(personal + '/verify', 'POST', callback(staffOrder))
-  assert.equal((await staff.send(personal)).available, 400)
-  assert.equal((await owner.send(personal)).available, amount)
+  await staff.send(personal, 'GET', undefined, 403)
+  await staff.send(personal + '/checkout', 'POST', { amount: 400, requestId: randomUUID() }, 403)
+  assert.equal((await customer.send(personal)).available, amount)
 })

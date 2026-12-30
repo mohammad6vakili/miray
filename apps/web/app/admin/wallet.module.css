@@ -45,8 +45,8 @@
   color: var(--primary);
 }
 .totals > div:first-child {
-  background: linear-gradient(120deg, #fff 10%, #fcf2f6);
-  border-color: #ead4df;
+  background: linear-gradient(120deg, var(--surface) 10%, light-dark(#fcf2f6, #3e1e2b));
+  border-color: light-dark(#ead4df, #5a3547);
   color: var(--primary);
 }
 .totals strong,
@@ -89,14 +89,14 @@
   font-weight: 680;
 }
 .views span {
-  background: var(--primary);
+  background: var(--primary-action);
   color: #fff;
   font-size: 12px;
   padding-inline: 6px;
   border-radius: 8px;
 }
 .iban {
-  background: #f8f7f9;
+  background: light-dark(#f8f7f9, #241e27);
   padding: 7px 12px;
   border-radius: 10px;
 }
@@ -120,11 +120,11 @@
   justify-content: center;
   gap: 8px;
   color: var(--primary);
-  border: 1px dashed #cbabc0;
+  border: 1px dashed light-dark(#cbabc0, #885476);
   border-radius: 10px;
   min-height: 52px;
   padding: 6px 10px;
-  background: #fdf9fb;
+  background: light-dark(#fdf9fb, #3c202e);
 }
 .upload input {
   position: absolute;
@@ -152,11 +152,11 @@
 }
 .reviews {
   padding: 14px 18px;
-  border: 1px solid #f1e3c0;
+  border: 1px solid light-dark(#f1e3c0, #5d5132);
   margin-bottom: 16px;
   border-radius: 14px;
-  background: #fffbef;
-  color: #744e1e;
+  background: light-dark(#fffbef, #41381b);
+  color: light-dark(#744e1e, #e8c69b);
   font-size: 13px;
 }
 .reviews ul {
@@ -169,7 +169,7 @@
   flex-wrap: wrap;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #f1e3c0;
+  border-top: 1px solid light-dark(#f1e3c0, #5d5132);
   overflow-wrap: anywhere;
 }
 @media (max-width: 740px) {

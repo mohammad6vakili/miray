@@ -24,8 +24,8 @@
   gap: 4px;
 }
 .credit {
-  color: #14664d;
-  background: #effaf6;
+  color: light-dark(#14664d, #99ead2);
+  background: light-dark(#effaf6, #1f3c32);
   padding: 7px 12px;
   border-radius: 12px;
   flex-wrap: wrap;
@@ -53,7 +53,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #efedf0;
+  background: light-dark(#efedf0, #2c2530);
   padding: 3px;
 }
 .periods button {
@@ -70,7 +70,7 @@
   color: var(--brand);
 }
 .periods button[aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 5px #40122e14;
   font-weight: 700;
 }
@@ -165,11 +165,11 @@
   margin-top: 5px;
 }
 .features li svg {
-  color: #15845f;
+  color: light-dark(#15845f, #98ebd0);
 }
 .features .unavailable,
 .features .unavailable svg {
-  color: #786e75;
+  color: light-dark(#786e75, #c2b5c3);
 }
 .limits {
   margin-top: auto;
@@ -373,8 +373,8 @@ a.sms {
   color: var(--muted);
 }
 .status {
-  color: #09694d;
-  background: #e8fbf3;
+  color: light-dark(#09694d, #96eed4);
+  background: light-dark(#e8fbf3, #1d3f31);
   font-size: 12px;
   font-weight: 500;
   padding: 2px 10px;
@@ -385,8 +385,8 @@ a.sms {
   background: var(--fill);
 }
 .upcoming {
-  color: #5e4b82;
-  background: #f2eff8;
+  color: light-dark(#5e4b82, #b8a2e1);
+  background: light-dark(#f2eff8, #2a213b);
 }
 .record .receipt {
   padding: 2px 14px 12px;

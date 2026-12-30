@@ -96,8 +96,12 @@ export async function api<T>(
   if (
     !setup &&
     ((method === 'POST' &&
-      ['/auth/login', '/auth/verify', '/auth/reset', '/auth/logout', '/auth/launch'].includes(path)) ||
-      (method === 'PATCH' && path === '/me/password'))
+      !result.roles &&
+      result.step !== 'code' &&
+      ['/auth/login', '/auth/role', '/auth/verify', '/auth/reset', '/auth/logout', '/auth/launch'].includes(
+        path,
+      )) ||
+      (method === 'PATCH' && ['/me/password', '/me/theme'].includes(path)))
   ) {
     try {
       localStorage.setItem(sessionEvent, String(Date.now()))

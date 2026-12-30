@@ -9,7 +9,7 @@
     serif;
   font-variation-settings: 'opsz' 75;
   letter-spacing: -0.05em;
-  color: #201820;
+  color: light-dark(#201820, #e9dfe9);
 }
 .brand svg {
   height: 1em;

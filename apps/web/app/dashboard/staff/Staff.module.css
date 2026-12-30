@@ -6,7 +6,7 @@
 }
 .empty,
 .roster {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
 }
@@ -140,13 +140,13 @@ button.person:hover {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 100px 18px;
 }
 .cols {
-  background: #fbfafb;
+  background: light-dark(#fbfafb, #241e27);
   color: var(--muted);
   font-weight: 500;
   padding-block: 10px;
 }
 .person {
-  background: white;
+  background: var(--surface);
   color: var(--ink);
 }
 .person:last-child {
@@ -180,7 +180,7 @@ button.person:hover {
   font-variant-numeric: tabular-nums;
 }
 .shift[data-leave='true'] {
-  color: #925511;
+  color: light-dark(#925511, #edc497);
 }
 .todayLabel {
   display: none;
@@ -199,16 +199,16 @@ button.person:hover {
   border-radius: 30px;
 }
 .status[data-state='joined'] {
-  background: #e8f8f2;
-  color: #09694d;
+  background: light-dark(#e8f8f2, #1f3d32);
+  color: light-dark(#09694d, #96eed4);
 }
 .status[data-state='pending'] {
-  background: #fff5e3;
-  color: #82500f;
+  background: light-dark(#fff5e3, #41331b);
+  color: light-dark(#82500f, #edc797);
 }
 .arrow,
 .options button svg:last-child {
-  color: #908993;
+  color: light-dark(#908993, #c2b5c3);
 }
 .noResults {
   text-align: center;
@@ -223,7 +223,7 @@ button.person:hover {
   display: grid;
   gap: 6px;
   font-size: 13px;
-  color: #625a65;
+  color: light-dark(#625a65, #c2b5c3);
   overflow-wrap: anywhere;
 }
 .options {
@@ -239,7 +239,7 @@ button.person:hover {
 }
 .options button {
   min-height: 46px;
-  background: white;
+  background: var(--surface);
   border: 0;
   color: var(--ink);
   padding: 8px;
@@ -250,7 +250,7 @@ button.person:hover {
   margin-inline-start: auto;
 }
 .options button[data-danger='true'] {
-  color: #b82039;
+  color: light-dark(#b82039, #eb99a6);
 }
 .invitation {
   white-space: pre-line;
@@ -418,7 +418,7 @@ button.person:hover {
     border: 1px solid var(--line);
     border-radius: 14px;
     padding: 4px;
-    background: white;
+    background: var(--surface);
   }
   .tabs button {
     flex-grow: 1;
