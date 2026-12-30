@@ -99,7 +99,7 @@ export function handleFailure(err: unknown) {
 export function useValidation<K extends string>(rules: Record<K, (value: string) => string>) {
   const id = useId()
   const [errors, setErrors] = useState<Partial<Record<K, string>>>({})
-  function validate(form: HTMLFormElement) {
+  function validate(form: HTMLFormElement, focus = true) {
     const data = new FormData(form)
     const next: Partial<Record<K, string>> = {}
     let first: K | undefined
@@ -111,7 +111,7 @@ export function useValidation<K extends string>(rules: Record<K, (value: string)
       }
     }
     setErrors(next)
-    if (first) form.querySelector<HTMLElement>('[name="' + first + '"]')?.focus()
+    if (first && focus) form.querySelector<HTMLElement>('[name="' + first + '"]')?.focus()
     return !first
   }
   function input(name: K) {

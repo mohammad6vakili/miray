@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { KeyRound } from 'lucide-react'
-import { FieldError } from '@/components/Controls'
+import { FieldError, validation } from '@/components/Controls'
 import { PasswordField } from '@/components/PasswordField'
 import { api, ApiError, passwordError } from '@/lib/api'
 import { Dialog, handleFailure, Notice, useValidation } from '../shared'
@@ -49,8 +49,7 @@ function PasswordDialog({ close, done }: { close: () => void; done: () => void }
   const fields = useValidation({
     currentPassword: (value) => (value ? '' : 'رمز عبور فعلی را وارد کنید.'),
     password: passwordError,
-    confirmation: (value) =>
-      value === password && value ? '' : 'تکرار رمز عبور باید با رمز جدید یکسان باشد.',
+    confirmation: (value) => validation.passwordConfirmation(value, password),
   })
 
   async function submit(event: FormEvent<HTMLFormElement>) {

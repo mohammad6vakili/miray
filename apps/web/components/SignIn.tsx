@@ -34,6 +34,7 @@ import { PanelLoading } from './PanelLoading'
 import s from './SignIn.module.css'
 
 const blank = ['', '', '', '']
+const incompleteCode = 'کد تأیید را کامل وارد کنید.'
 
 export function SignIn({
   register = false,
@@ -121,7 +122,7 @@ export function SignIn({
     if (!numbers) next[start] = ''
     else next.splice(start, numbers.length, ...numbers.slice(0, digits.length - start))
     setDigits(next)
-    setError('')
+    setError(error === incompleteCode && next.includes('') ? incompleteCode : '')
     if (numbers) focus(Math.min(digits.length - 1, start + numbers.length))
   }
 
@@ -215,29 +216,22 @@ export function SignIn({
       return
     }
     const firstEmpty = digits.indexOf('')
-    if (firstEmpty !== -1) {
-      setError('کد تأیید را کامل وارد کنید.')
-      focus(firstEmpty)
+    const newPasswordError = resetting ? passwordError(password) : ''
+    const repeatError = resetting
+      ? validation.passwordConfirmation(String(fields.get('confirmation') ?? ''), password)
+      : ''
+    setError(firstEmpty === -1 ? '' : incompleteCode)
+    setPasswordIssue(newPasswordError)
+    setConfirmationIssue(repeatError)
+    if (firstEmpty !== -1 || newPasswordError || repeatError) {
+      if (firstEmpty !== -1) focus(firstEmpty)
+      else
+        form
+          .querySelector<HTMLInputElement>(newPasswordError ? '[name=password]' : '[name=confirmation]')
+          ?.focus()
       return
     }
-    if (resetting) {
-      const message = passwordError(password)
-      if (message) {
-        setPasswordIssue(message)
-        form.querySelector<HTMLInputElement>('[name=password]')?.focus()
-        return
-      }
-      const confirmation = fields.get('confirmation')
-      if (confirmation !== password) {
-        setConfirmationIssue(
-          confirmation ? 'تکرار رمز عبور باید با رمز جدید یکسان باشد.' : 'رمز عبور جدید را دوباره وارد کنید.',
-        )
-        form.querySelector<HTMLInputElement>('[name=confirmation]')?.focus()
-        return
-      }
-    }
     setBusy(true)
-    setError('')
     try {
       if (resetting) {
         await api('/auth/reset', 'POST', { phone, code: digits.join(''), password })
@@ -391,9 +385,13 @@ export function SignIn({
                 required
                 aria-invalid={!!passwordIssue}
                 aria-describedby={passwordIssue ? 'auth-password-error' : undefined}
-                onChange={() => {
-                  setPasswordIssue('')
-                  setConfirmationIssue('')
+                onChange={({ currentTarget }) => {
+                  const { form, value } = currentTarget
+                  setPasswordIssue(resetting && passwordIssue ? passwordError(value) : '')
+                  if (confirmationIssue && form) {
+                    const confirmation = String(new FormData(form).get('confirmation') ?? '')
+                    setConfirmationIssue(validation.passwordConfirmation(confirmation, value))
+                  }
                 }}
                 message={<FieldError id="auth-password-error" message={passwordIssue} />}
               />
@@ -409,7 +407,12 @@ export function SignIn({
                 required
                 aria-invalid={!!confirmationIssue}
                 aria-describedby={confirmationIssue ? 'auth-confirmation-error' : undefined}
-                onChange={() => setConfirmationIssue('')}
+                onChange={({ currentTarget }) => {
+                  const { form, value } = currentTarget
+                  if (!confirmationIssue || !form) return
+                  const password = String(new FormData(form).get('password') ?? '')
+                  setConfirmationIssue(validation.passwordConfirmation(value, password))
+                }}
                 message={<FieldError id="auth-confirmation-error" message={confirmationIssue} />}
               />
             </div>

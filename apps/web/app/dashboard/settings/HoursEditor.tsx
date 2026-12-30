@@ -27,17 +27,20 @@ export function time(text: string) {
 
 export function issue(shifts: Day['shifts'], index: number) {
   const { start, end } = shifts[index]
-  if (!branchTime.test(start) || !branchTime.test(end)) {
-    return {
-      start: !branchTime.test(start),
-      end: !branchTime.test(end),
-      message: 'ساعت را مثل ۰۹:۳۰ وارد کنید.',
-    }
-  }
-  if (end <= start) return { start: false, end: true, message: 'پایان باید بعد از شروع باشد.' }
-  if (index && start < shifts[index - 1].end) {
-    return { start: true, end: false, message: 'شیفت دوم را بعد از شیفت اول بگذارید.' }
-  }
+  const validStart = branchTime.test(start)
+  const previousEnd = shifts[index - 1]?.end
+  const formatError = 'ساعت را مثل ۰۹:۳۰ وارد کنید.'
+  const startError = !validStart
+    ? formatError
+    : previousEnd && branchTime.test(previousEnd) && start < previousEnd
+      ? 'شیفت دوم را بعد از شیفت اول بگذارید.'
+      : ''
+  const endError = !branchTime.test(end)
+    ? formatError
+    : validStart && end <= start
+      ? 'پایان باید بعد از شروع باشد.'
+      : ''
+  if (startError || endError) return { start: startError, end: endError }
 }
 
 type ShiftProps = {
@@ -60,44 +63,46 @@ export function ShiftFields({ day, shifts, index, busy, error, change }: ShiftPr
       if (next !== value) change(shifts.map((item, n) => (n === index ? { ...item, [key]: next } : item)))
     }
 
+    const message = error?.[key]
+    const id = errorId + '-' + key
     return (
-      <Input
-        aria-label={(key === 'start' ? 'شروع' : 'پایان') + (second ? ' شیفت دوم ' : ' شیفت اول ') + day}
-        aria-invalid={!!error?.[key]}
-        aria-describedby={error?.[key] ? errorId : undefined}
-        autoComplete="off"
-        dir="ltr"
-        inputMode="numeric"
-        maxLength={5}
-        placeholder={key === 'start' ? '۰۹:۰۰' : '۱۸:۰۰'}
-        disabled={busy}
-        value={value}
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => edit(englishDigits(event.currentTarget.value))}
-        onBlur={() => edit(time(value))}
-      />
+      <div className={h.timeField}>
+        <Input
+          aria-label={(key === 'start' ? 'شروع' : 'پایان') + (second ? ' شیفت دوم ' : ' شیفت اول ') + day}
+          aria-invalid={!!message}
+          aria-describedby={message ? id : undefined}
+          autoComplete="off"
+          dir="ltr"
+          inputMode="numeric"
+          maxLength={5}
+          placeholder={key === 'start' ? '۰۹:۰۰' : '۱۸:۰۰'}
+          disabled={busy}
+          value={value}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => edit(englishDigits(event.currentTarget.value))}
+          onBlur={() => edit(time(value))}
+        />
+        <FieldError id={id} message={message} />
+      </div>
     )
   }
 
   return (
-    <div className={h.shift}>
-      <div className={h.times + ' ' + s.field}>
-        {field('start')}
-        <span>تا</span>
-        {field('end')}
-        {(second || shifts.length === 1) && (
-          <button
-            type="button"
-            disabled={busy}
-            aria-label={action}
-            title={action}
-            onClick={() => change(second ? [shifts[0]] : [...shifts, { start: '', end: '' }])}
-          >
-            {second ? <Minus size={17} /> : <Plus size={17} />}
-          </button>
-        )}
-      </div>
-      <FieldError id={errorId} message={error?.message} />
+    <div className={h.shift + ' ' + h.times + ' ' + s.field}>
+      {field('start')}
+      <span>تا</span>
+      {field('end')}
+      {(second || shifts.length === 1) && (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={action}
+          title={action}
+          onClick={() => change(second ? [shifts[0]] : [...shifts, { start: '', end: '' }])}
+        >
+          {second ? <Minus size={17} /> : <Plus size={17} />}
+        </button>
+      )}
     </div>
   )
 }
@@ -126,7 +131,7 @@ export function HoursEditor({ hours, staff, busy, save, close }: Props) {
   function validate(target: number | 'all') {
     if (target === 'all' && isBranchHours(schedule)) return true
     if (target !== 'all' && !schedule[target].some((_, i) => issue(schedule[target], i))) return true
-    setChecked(target)
+    setChecked((current) => (current === 'all' ? 'all' : target))
     requestAnimationFrame(() => {
       const field = form.current?.querySelector<HTMLInputElement>('input[aria-invalid=true]')
       field?.focus({ preventScroll: true })

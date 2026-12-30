@@ -29,6 +29,10 @@ export const validation = {
     if (!text) return label + ' را وارد کنید.'
     return Array.from(text).length < min ? label + ' را کامل وارد کنید.' : ''
   },
+  passwordConfirmation(value: string, password: string) {
+    if (!value) return 'رمز عبور جدید را دوباره وارد کنید.'
+    return value === password ? '' : 'تکرار رمز عبور باید با رمز جدید یکسان باشد.'
+  },
 }
 
 export function FieldError({ message, id }: { message?: string; id?: string }) {

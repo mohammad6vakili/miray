@@ -77,21 +77,29 @@
 }
 .times {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 38px;
-  align-items: center;
+  align-items: start;
   gap: 8px;
+}
+.timeField {
+  display: grid;
+  min-width: 0;
 }
 .times input[dir] {
   text-align: center;
   padding-inline: 2px;
   font-weight: 500;
 }
-.times span {
+.times > span {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
   font-size: 13px;
   color: var(--muted);
   font-weight: 400;
 }
 .times button {
   min-height: 38px;
+  margin-block-start: calc((var(--control-height) - 38px) / 2);
   border-radius: 10px;
   background: var(--fill);
   color: var(--muted);

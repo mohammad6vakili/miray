@@ -132,18 +132,13 @@ export function WithdrawalDialog({ withdrawal: w, salon, busy, onClose, update }
 
   function submit(action: Decision) {
     if (busy || reading) return
-    const invalid = action === 'rejected' && validation.required(reason, 'دلیل رد درخواست', 2)
-    if (invalid) {
-      setReasonError(invalid)
-      reasonInput.current?.focus()
-      return
-    }
-    if (fileError || (action === 'paid' && !attachment)) {
-      if (!fileError) setFileError('فیش واریز را پیوست کنید.')
-      fileInput.current?.focus()
-      return
-    }
-    setConfirm(action)
+    const invalidReason = action === 'rejected' ? validation.required(reason, 'دلیل رد درخواست', 2) : ''
+    const invalidFile = fileError || (action === 'paid' && !attachment ? 'فیش واریز را پیوست کنید.' : '')
+    setReasonError(invalidReason)
+    setFileError(invalidFile)
+    if (invalidReason) reasonInput.current?.focus()
+    else if (invalidFile) fileInput.current?.focus()
+    else setConfirm(action)
   }
 
   return (

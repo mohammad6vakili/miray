@@ -220,13 +220,17 @@ export function SalonWizard(props: WizardProps) {
     event.preventDefault()
     if (saving) return
     if (step === 0) {
-      const valid = fields.validate(event.currentTarget)
+      const form = event.currentTarget
+      const valid = fields.validate(form, !phoneError)
       if (phoneError) {
         setPhoneTouched(true)
-        event.currentTarget.querySelector<HTMLInputElement>('[name="ownerPhone"]')?.focus()
+        form.querySelector<HTMLInputElement>('[name="ownerPhone"]')?.focus()
+      }
+      if (!valid || phoneError) return
+      if (status !== 'available') {
+        form.querySelector<HTMLInputElement>('[name="slug"]')?.focus()
         return
       }
-      if (!valid || status !== 'available') return
       setOwnerDraft(normalizeFullName(ownerName))
       goTo(1)
     } else if (step === 1) {
@@ -505,11 +509,7 @@ export function SalonWizard(props: WizardProps) {
                 disabled={saving}
               />
             )}
-            <button
-              className={s.primary}
-              type="submit"
-              disabled={saving || (step === 0 && !!slug && status !== 'available')}
-            >
+            <button className={s.primary} type="submit" disabled={saving}>
               {step < 2 ? 'ادامه' : finalAction}
               {step < 2 || (plan && !admin) ? (
                 <ArrowLeft size={17} aria-hidden />
