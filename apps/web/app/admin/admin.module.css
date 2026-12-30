@@ -1,5 +1,5 @@
 .shell,
-.center {
+.recovery {
   --background: #f8f7f8;
   --text-muted: #676270;
   min-height: 100dvh;
@@ -12,7 +12,7 @@
   grid-template-columns: 222px minmax(0, 1fr);
 }
 .shell :where(button, a),
-.center :where(button, a) {
+.recovery :where(button, a) {
   transition:
     color 0.16s,
     border-color 0.16s,
@@ -25,17 +25,84 @@
 .shell button:disabled {
   opacity: 0.55;
 }
-.center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 24px;
-  gap: 14px;
+.recovery {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(ellipse at 88% 0%, #f7e6ee, transparent 50%),
+    radial-gradient(ellipse at 0% 100%, #f6ebee, transparent 42%), var(--background);
+}
+.recoveryLayout {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  width: min(100%, 420px);
+}
+.recoveryCard {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: clamp(20px, 6vw, 32px);
+  border: 1px solid #ede3e8;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow:
+    0 18px 56px #3510210d,
+    0 2px 5px #35102106;
   text-align: center;
 }
-.center h1 {
-  font-size: 20px;
+.recoveryIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid #efdae4;
+  border-radius: 16px;
+  background: var(--blush);
+  color: var(--primary);
+  margin-bottom: 16px;
+}
+.recoveryCopy h1 {
+  font-size: clamp(18px, 5vw, 22px);
+  line-height: 1.5;
+}
+.recoveryCopy p {
+  max-width: 31ch;
+  margin: 8px auto 0;
+  color: var(--text-muted);
+  line-height: 1.85;
+}
+.recoveryActions {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 22px;
+}
+.recoveryActions .primary {
+  width: min(100%, 210px);
+}
+.recoveryActions .primary[aria-disabled='true'] {
+  cursor: wait;
+  background: var(--primary-hover);
+}
+.recoveryActions .link {
+  padding-inline: 10px;
+  min-height: var(--control-height);
+}
+.recoveryActions .link:hover {
+  background: var(--blush);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .retrying {
+    animation: turn 0.9s linear infinite;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .aside {
   background: #fff;

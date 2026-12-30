@@ -5,11 +5,13 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  ArrowRight,
   CalendarDays,
   ChevronLeft,
   CircleUserRound,
   Globe,
   LayoutGrid,
+  LockKeyhole,
   LogOut,
   Menu,
   MessagesSquare,
@@ -20,6 +22,7 @@ import {
   PhoneCall,
   Wallet,
   WalletCards,
+  WifiOff,
 } from 'lucide-react'
 import { api, ApiError, onSessionChange, type AuthState, type AdminData } from '@/lib/api'
 import { MobileSheets } from '@/components/Modal'
@@ -37,6 +40,7 @@ import { WalletPanel } from './WalletPanel'
 import styles from './admin.module.css'
 
 type View = RecordView | 'home' | 'wallet'
+type LoadIssue = 'unavailable' | 'denied'
 const overview = { key: 'home', title: 'نمای کلی', href: '/admin', Icon: LayoutGrid } as const
 const sections = [
   {
@@ -79,6 +83,72 @@ export function Admin({ suffix }: { suffix: string }) {
   )
 }
 
+function AdminAccess({
+  issue,
+  busy,
+  retry,
+}: {
+  issue: LoadIssue
+  busy: boolean
+  retry: () => Promise<void>
+}) {
+  const denied = issue === 'denied'
+  const Icon = denied ? LockKeyhole : WifiOff
+
+  return (
+    <main className={styles.recovery}>
+      <div className={styles.recoveryLayout}>
+        <Brand />
+        <section className={styles.recoveryCard} aria-labelledby="admin-access-title">
+          <div className={styles.recoveryIcon} aria-hidden="true">
+            <Icon size={24} strokeWidth={1.7} />
+          </div>
+          <div className={styles.recoveryCopy} role="alert">
+            <h1 id="admin-access-title">
+              {denied ? 'دسترسی به پنل مدیریت محدود است' : 'اطلاعات پنل بارگیری نشد'}
+            </h1>
+            <p>
+              {denied
+                ? 'فقط مدیران میرای به این پنل دسترسی دارند.'
+                : 'ممکن است ارتباط موقتاً قطع شده باشد. چند لحظه دیگر دوباره تلاش کنید.'}
+            </p>
+          </div>
+          <div className={styles.recoveryActions}>
+            {denied ? (
+              <>
+                <Link className={styles.primary} href="/dashboard">
+                  رفتن به پنل سالن
+                </Link>
+                <LogoutButton className={styles.link} disabled={busy} redirectTo="/login">
+                  خروج از حساب
+                </LogoutButton>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.primary}
+                  aria-disabled={busy}
+                  onClick={() => {
+                    if (!busy) void retry()
+                  }}
+                >
+                  <RefreshCw size={16} className={busy ? styles.retrying : undefined} aria-hidden="true" />
+                  <span aria-live="polite">{busy ? 'در حال بررسی…' : 'تلاش دوباره'}</span>
+                </button>
+                <Link className={styles.link} href="/">
+                  <ArrowRight size={15} aria-hidden="true" />
+                  بازگشت به سایت
+                </Link>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  )
+}
+
 function AdminPanel({ suffix }: { suffix: string }) {
   const params = useSearchParams()
   const router = useRouter()
@@ -89,8 +159,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
   const detail = trail.at(-1)
   const creating = page.key === 'salons' && params.get('create') === '1'
   const salonDetail = page.key === 'salons' && !creating ? params.get('detail') : null
-  const [issue, setIssue] = useState('')
-  const [denied, setDenied] = useState(false)
+  const [issue, setIssue] = useState<LoadIssue>()
   const [busy, setBusy] = useState(true)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
@@ -100,24 +169,20 @@ function AdminPanel({ suffix }: { suffix: string }) {
   const refresh = useCallback(async () => {
     const request = ++sequence.current
     setBusy(true)
-    setIssue('')
     try {
-      const next = await api<AdminData>('/admin')
+      const next = await api<AdminData>('/admin', 'GET', undefined, undefined, { quiet: true })
       if (request !== sequence.current) return
-      setDenied(false)
+      setIssue(undefined)
       setData(next)
     } catch (error) {
       if (request !== sequence.current) return
       setData(undefined)
       if (error instanceof ApiError && error.status === 401) {
+        setIssue(undefined)
         router.replace('/login?next=' + encodeURIComponent(window.location.pathname + window.location.search))
         return
       }
-      if (error instanceof ApiError && error.status === 403) {
-        setDenied(true)
-      } else {
-        setIssue('دریافت اطلاعات ممکن نشد. اتصال خود را بررسی کنید.')
-      }
+      setIssue(error instanceof ApiError && error.status === 403 ? 'denied' : 'unavailable')
     } finally {
       if (request === sequence.current) setBusy(false)
     }
@@ -127,7 +192,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
     void refresh()
     const unsubscribe = onSessionChange(() => {
       setData(undefined)
-      setDenied(false)
+      setIssue(undefined)
       setTrail([])
       setMenuOpen(false)
       setNotice('')
@@ -205,35 +270,13 @@ function AdminPanel({ suffix }: { suffix: string }) {
     }
   }
 
-  if (!data && !denied && !issue) return <AdminSkeleton overview={page.key === 'home'} />
-
-  if (!data)
-    return (
-      <main className={styles.center}>
-        <Link href="/">
-          <Brand />
-        </Link>
-        {denied ? (
-          <>
-            <h1>دسترسی به این صفحه محدود است</h1>
-            <p>این بخش فقط برای مدیران میرای است.</p>
-            <Link className={styles.primary} href="/dashboard">
-              رفتن به پنل سالن
-            </Link>
-            <LogoutButton className={styles.link} disabled={busy} redirectTo="/login">
-              خروج از حساب
-            </LogoutButton>
-          </>
-        ) : (
-          <>
-            <Alert>{issue}</Alert>
-            <button type="button" className={styles.secondary} onClick={refresh}>
-              تلاش دوباره
-            </button>
-          </>
-        )}
-      </main>
+  if (!data) {
+    return issue ? (
+      <AdminAccess issue={issue} busy={busy} retry={refresh} />
+    ) : (
+      <AdminSkeleton overview={page.key === 'home'} />
     )
+  }
 
   const pending: Partial<Record<View, number>> = {
     wallet: data.walletPending,
