@@ -14,7 +14,7 @@ import s from '../dashboard.module.css'
 
 export default function Account() {
   const dashboard = useDashboard()
-  const { user, saveName, tenantId, canCreate } = dashboard
+  const { user, saveName, tenantId, canCreate, customer } = dashboard
   const owned = ownedSalon(dashboard)
   // Follow profile updates from another tab until the user starts editing.
   const [draft, setDraft] = useState<string>()
@@ -77,10 +77,8 @@ export default function Account() {
             </span>
             <span className={s.subtle}>
               {owned
-                ? '«' +
-                  owned.name +
-                  '» با این شماره ثبت شده است. برای ثبت سالن مستقل، با شمارهٔ دیگری حساب بسازید.'
-                : 'با این شماره وارد میرای می‌شوید.'}
+                ? '«' + owned.name + '» با این شماره ثبت شده است.'
+                : 'برای ورود به این حساب از این شماره استفاده کنید.'}
             </span>
           </label>
           {saved && saved === user.name && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
@@ -103,7 +101,11 @@ export default function Account() {
             <Wallet size={17} aria-hidden /> کیف پول شخصی <ChevronLeft size={16} aria-hidden />
           </Link>
         )}
-        <LogoutButton className={s.danger} redirectTo={tenantId ? '/login' : '/'} disabled={busy}>
+        <LogoutButton
+          className={s.danger}
+          redirectTo={customer ? '/login?as=customer' : tenantId ? '/login' : '/'}
+          disabled={busy}
+        >
           <LogOut size={18} />
           خروج از حساب
         </LogoutButton>

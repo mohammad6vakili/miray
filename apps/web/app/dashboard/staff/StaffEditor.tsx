@@ -30,6 +30,7 @@ import c from './StaffEditor.module.css'
 type Props = {
   mode: 'profile' | 'hours' | 'exceptions'
   member?: StaffMember
+  ownProfile?: boolean
   roster: StaffRoster
   busy: boolean
   back?: BackAction
@@ -37,9 +38,19 @@ type Props = {
   save: (body: StaffChanges) => void
 }
 
-export function StaffEditor({ mode, member, roster, busy, back, close, save }: Props) {
+export function StaffEditor({ mode, member, ownProfile, roster, busy, back, close, save }: Props) {
   if (mode === 'profile')
-    return <Profile back={back} member={member} roster={roster} busy={busy} close={close} save={save} />
+    return (
+      <Profile
+        back={back}
+        member={member}
+        ownProfile={ownProfile}
+        roster={roster}
+        busy={busy}
+        close={close}
+        save={save}
+      />
+    )
   if (!member) return null
   const branches = roster.branches.filter((branch) => branch.active && member.branchIds.includes(branch.id))
   const branchHours = branches.length === 1 ? branches[0].hours : null
@@ -79,8 +90,9 @@ const kinds = [
   { value: 'employee', icon: BriefcaseBusiness },
 ] as const
 
-function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'>) {
+function Profile({ member, ownProfile, roster, busy, back, close, save }: Omit<Props, 'mode'>) {
   const { user } = useDashboard()
+  const ownerProfile = ownProfile || member?.phone === user.phone
   const photoButton = useRef<HTMLButtonElement>(null)
   const branchGroup = useRef<HTMLDivElement>(null)
   const avatarErrorId = useId()
@@ -104,14 +116,14 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
   const providerBlocked = full && needsSlot
   const [kind, setKind] = useState<StaffKind>(member?.kind ?? (providerBlocked ? 'employee' : 'provider'))
   const [role, setRole] = useState<StaffRole>(member?.role ?? 'member')
-  const [phone, setPhone] = useState(member?.phone ?? '')
+  const [phone, setPhone] = useState(member?.phone ?? (ownerProfile ? user.phone : ''))
   const phoneChanged = !!member && !member.invited && normalizePhone(phone) !== member.phone
-  const passwordRequired = !member || !!member.needsInitialPassword || phoneChanged
+  const passwordRequired = !ownerProfile && (!member || !!member.needsInitialPassword || phoneChanged)
   const fields = useValidation({
     password: (value) => (!member?.invited && (passwordRequired || value) ? passwordError(value) : ''),
     name: fullNameError,
     phone: (value) => {
-      if (member?.invited) return ''
+      if (ownerProfile || member?.invited) return ''
       const phone = normalizePhone(value)
       return (
         validation.phone(value) ||
@@ -144,7 +156,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
     const form = new FormData(event.currentTarget)
     const name = normalizeFullName(String(form.get('name')))
     const specialty = String(form.get('specialty')).trim()
-    const changed: StaffChanges = {}
+    const changed: StaffChanges = ownProfile ? { ownProfile: true } : {}
     const password = form.get('password')
     if (typeof password === 'string' && password) changed.password = password
     const nextPhone = normalizePhone(String(form.get('phone')))
@@ -164,7 +176,12 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
   }
 
   return (
-    <Dialog back={back} title={member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'} busy={busy} close={close}>
+    <Dialog
+      back={back}
+      title={ownProfile ? 'ثبت پروفایل خدمت‌دهندهٔ مالک' : member ? 'ویرایش مشخصات همکار' : 'افزودن همکار'}
+      busy={busy}
+      close={close}
+    >
       <form className={c.form} onSubmit={submit} noValidate>
         <div>
           <div className={c.upload}>
@@ -223,7 +240,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
               disabled={busy}
               autoComplete="off"
               maxLength={100}
-              defaultValue={member?.name}
+              defaultValue={member?.name ?? (ownProfile ? user.name : '')}
               placeholder="مثلاً نازنین کریمی"
             />
             {fields.message('name')}
@@ -235,7 +252,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
               {...fields.input('phone')}
               type="tel"
               dir="ltr"
-              readOnly={!!member?.invited}
+              readOnly={!!ownerProfile || !!member?.invited}
               disabled={busy}
               autoComplete="off"
               maxLength={30}
@@ -257,7 +274,11 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
                 key={value}
                 type="button"
                 aria-pressed={kind === value}
-                disabled={busy || (providerBlocked && value === 'provider')}
+                disabled={
+                  busy ||
+                  (!!ownerProfile && value === 'employee') ||
+                  (providerBlocked && value === 'provider')
+                }
                 onClick={() => setKind(value)}
               >
                 <Icon size={16} />
@@ -267,7 +288,7 @@ function Profile({ member, roster, busy, back, close, save }: Omit<Props, 'mode'
           </div>
           {providerBlocked && <p className={s.subtle}>ظرفیت خدمت‌دهندگان پلن تکمیل است.</p>}
         </div>
-        {!member?.invited && (
+        {!ownerProfile && !member?.invited && (
           <PasswordField
             {...fields.input('password')}
             label="رمز عبور اولیهٔ همکار"

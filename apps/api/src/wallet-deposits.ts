@@ -31,7 +31,7 @@ import { lockedSalon } from './subscriptions.js'
 import { field, id, type Fields } from './validation.js'
 import { moveFunds, walletBalance, walletDepositDescription } from './wallet-ledger.js'
 
-type Wallet = { userId: string; salonId?: string }
+type Wallet = { userId: string; salonId?: string; customer?: boolean }
 type Order = WalletDeposit & { authority: string }
 const columns = 'id,amount::float8 AS amount,state AS status,ref_id AS "refId",created_at AS "createdAt"'
 const where = 'actor_id=$1 AND salon_id IS NOT DISTINCT FROM $2::uuid'
@@ -123,6 +123,7 @@ export class WalletDepositService {
       const existing = await prepare()
       if (existing) return existing
       const callback = new URL(wallet.salonId ? '/dashboard/wallet' : '/dashboard/account/wallet', origin)
+      if (wallet.customer) callback.searchParams.set('as', 'customer')
       if (wallet.salonId) callback.searchParams.set('salonId', wallet.salonId)
       callback.searchParams.set('depositId', checkoutId)
       const description = wallet.salonId
@@ -186,9 +187,10 @@ export class PersonalWalletController {
   ) {}
 
   private async wallet(req: Request) {
-    const { user } = await this.access.session(req)
-    if (user.isAdmin) throw new ForbiddenException('کیف پول شخصی برای حساب مدیر در دسترس نیست.')
-    return { userId: user.id }
+    const { user, tenantId, customer } = await this.access.session(req)
+    if (!tenantId || user.isAdmin)
+      throw new ForbiddenException('برای استفاده از کیف پول شخصی از آدرس سالن وارد شوید.')
+    return { userId: user.id, customer: !!customer }
   }
 
   @Get()

@@ -71,15 +71,15 @@ const menuGroups = sections.map((group) => ({
 }))
 const views = menuGroups.flatMap((group) => group.links)
 
-export function Admin() {
+export function Admin({ suffix }: { suffix: string }) {
   return (
     <MobileSheets.Provider value={true}>
-      <AdminPanel />
+      <AdminPanel suffix={suffix} />
     </MobileSheets.Provider>
   )
 }
 
-function AdminPanel() {
+function AdminPanel({ suffix }: { suffix: string }) {
   const params = useSearchParams()
   const router = useRouter()
   const tab = params.get('tab')
@@ -319,6 +319,7 @@ function AdminPanel() {
           <SalonWizard
             key={params.get('user')}
             mode="admin"
+            suffix={suffix}
             data={data}
             initialPhone={data.users.find((user) => user.id === params.get('user'))?.phone}
             refresh={refresh}

@@ -2,7 +2,7 @@ import { Brand } from './Brand'
 import { Strands } from './Strands'
 import s from './PanelLoading.module.css'
 
-export function PanelLoading() {
+export function PanelLoading({ title = 'در حال آماده‌سازی پنل شما…' }: { title?: string }) {
   return (
     <main className={s.screen}>
       <Strands className={s.strands} />
@@ -10,7 +10,7 @@ export function PanelLoading() {
       <div className={s.content}>
         <Brand />
         <div className={s.track} aria-hidden="true" />
-        <p role="status">در حال آماده‌سازی پنل شما…</p>
+        <p role="status">{title}</p>
       </div>
     </main>
   )

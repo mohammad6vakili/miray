@@ -22,9 +22,12 @@ import {
   englishDigits,
   persianDigits,
   formatNumber,
+  fullNameError,
+  normalizeFullName,
   passwordError,
   type AuthStart,
   type AuthState,
+  type SalonPortal,
 } from '@/lib/api'
 import { normalizePhone } from '@/lib/numbers'
 import { signInDestination } from '@/lib/salon-routes'
@@ -41,24 +44,30 @@ export function SignIn({
   invite = false,
   hasSessionCookie,
   reset = false,
+  portal = null,
+  customer = false,
 }: {
   register?: boolean
   invite?: boolean
   hasSessionCookie: boolean
   reset?: boolean
+  portal?: SalonPortal | null
+  customer?: boolean
 }) {
   const query = useSearchParams()
+  const intent = customer ? 'customer' : register ? 'setup' : 'workspace'
   const loginHref = (recovery = false) => {
     const params = new URLSearchParams(query.toString())
     params.delete('reset')
     if (recovery) params.set('reset', '1')
-    return '/login' + (params.size ? '?' + params : '')
+    return (register ? '/register' : '/login') + (params.size ? '?' + params : '')
   }
   const mobile = useRef<HTMLInputElement>(null)
   const boxes = useRef<(HTMLInputElement | null)[]>([])
   const [resetting, setResetting] = useState(reset)
   const [resetDone, setResetDone] = useState(false)
   const [passwordIssue, setPasswordIssue] = useState('')
+  const [nameIssue, setNameIssue] = useState('')
   const [confirmationIssue, setConfirmationIssue] = useState('')
   const [phone, setPhone] = useState('')
   const [digits, setDigits] = useState(blank)
@@ -69,20 +78,20 @@ export function SignIn({
   const resendAt = useRef(0)
   const [resendWait, setResendWait] = useState(0)
 
-  const enterPanel = useCallback(
-    (state: AuthState) => {
-      location.replace(signInDestination(state, new URLSearchParams(location.search), register))
-      setRedirecting(true)
-    },
-    [register],
-  )
+  const enterPanel = useCallback((state: AuthState) => {
+    location.replace(signInDestination(state, new URLSearchParams(location.search)))
+    setRedirecting(true)
+  }, [])
 
   useEffect(() => {
     if (!hasSessionCookie) return
     let active = true
     api<AuthState>('/me')
       .then((session) => {
-        if (active) enterPanel(session)
+        if (!active) return
+        if (portal && ('needsSalon' in session || !!session.customer !== customer)) setRedirecting(false)
+        else if (!portal && !register && 'user' in session && !session.user.isAdmin) setRedirecting(false)
+        else enterPanel(session)
       })
       .catch(() => {
         if (active) setRedirecting(false)
@@ -90,7 +99,7 @@ export function SignIn({
     return () => {
       active = false
     }
-  }, [enterPanel, hasSessionCookie])
+  }, [enterPanel, hasSessionCookie, portal, customer, register])
 
   const countingDown = resendWait > 0
   useEffect(() => {
@@ -157,7 +166,7 @@ export function SignIn({
       const mobileNumber = normalizePhone(phone)
       let next: AuthStart['step'] = 'code'
       if (resetting) await api('/auth/request', 'POST', { phone: mobileNumber, purpose: 'reset' })
-      else next = (await api<AuthStart>('/auth/start', 'POST', { phone: mobileNumber })).step
+      else next = (await api<AuthStart>('/auth/start', 'POST', { phone: mobileNumber, intent })).step
       setPhone(mobileNumber)
       setDigits(blank)
       setStep(next)
@@ -181,6 +190,7 @@ export function SignIn({
     setResendWait(0)
     setDigits(blank)
     setPasswordIssue('')
+    setNameIssue('')
     setConfirmationIssue('')
     setResetDone(false)
   }
@@ -207,7 +217,7 @@ export function SignIn({
       setError('')
       setBusy(true)
       try {
-        enterPanel(await api<AuthState>('/auth/login', 'POST', { phone, password }))
+        enterPanel(await api<AuthState>('/auth/login', 'POST', { phone, password, intent }))
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 401) setPasswordIssue(reason.message)
       } finally {
@@ -216,18 +226,25 @@ export function SignIn({
       return
     }
     const firstEmpty = digits.indexOf('')
-    const newPasswordError = resetting ? passwordError(password) : ''
-    const repeatError = resetting
-      ? validation.passwordConfirmation(String(fields.get('confirmation') ?? ''), password)
-      : ''
+    const name = normalizeFullName(String(fields.get('name') ?? ''))
+    const enrolling = customer && !resetting
+    const nameError = enrolling ? fullNameError(name) : ''
+    const newPasswordError = resetting || enrolling ? passwordError(password) : ''
+    const repeatError =
+      resetting || enrolling
+        ? validation.passwordConfirmation(String(fields.get('confirmation') ?? ''), password)
+        : ''
     setError(firstEmpty === -1 ? '' : incompleteCode)
+    setNameIssue(nameError)
     setPasswordIssue(newPasswordError)
     setConfirmationIssue(repeatError)
-    if (firstEmpty !== -1 || newPasswordError || repeatError) {
+    if (firstEmpty !== -1 || nameError || newPasswordError || repeatError) {
       if (firstEmpty !== -1) focus(firstEmpty)
       else
         form
-          .querySelector<HTMLInputElement>(newPasswordError ? '[name=password]' : '[name=confirmation]')
+          .querySelector<HTMLInputElement>(
+            nameError ? '[name=name]' : newPasswordError ? '[name=password]' : '[name=confirmation]',
+          )
           ?.focus()
       return
     }
@@ -245,6 +262,8 @@ export function SignIn({
       const result = await api<AuthState>('/auth/verify', 'POST', {
         phone,
         code: digits.join(''),
+        intent,
+        ...(enrolling && { name, password }),
       })
       enterPanel(result)
     } catch (reason) {
@@ -265,10 +284,19 @@ export function SignIn({
 
   if (redirecting) return <PanelLoading />
 
+  const newCustomer = step === 'code' && customer && !resetting
   const title = {
-    phone: resetting ? 'بازیابی رمز عبور' : invite ? 'ورود به پنل همکاران' : 'ورود یا ثبت‌نام در میرای',
+    phone: resetting
+      ? 'بازیابی رمز عبور'
+      : customer
+        ? 'ورود یا ثبت‌نام مشتریان'
+        : portal
+          ? 'ورود مدیر و همکاران'
+          : register
+            ? 'ساخت سالن'
+            : 'ورود به میرای',
     password: 'رمز عبور را وارد کنید',
-    code: resetting ? 'تعیین رمز عبور جدید' : 'کد تأیید را وارد کنید',
+    code: resetting ? 'تعیین رمز عبور جدید' : newCustomer ? 'ساخت حساب مشتری' : 'کد تأیید را وارد کنید',
   }
   const submitLabel = {
     phone: resetting ? 'دریافت کد تأیید' : 'ادامه',
@@ -307,13 +335,15 @@ export function SignIn({
               ? 'کد تأیید به شمارهٔ حساب شما ارسال می‌شود.'
               : invite
                 ? 'شماره موبایلی را وارد کنید که سالن برای دعوت شما ثبت کرده است.'
-                : 'شمارهٔ موبایل خود را وارد کنید تا ادامه دهید.'}
+                : portal
+                  ? portal.name
+                  : 'شمارهٔ موبایل خود را وارد کنید تا ادامه دهید.'}
           </p>
         )}
         <form key={step + (resetting ? '-reset' : '')} onSubmit={submit} noValidate aria-busy={busy}>
           {step === 'code' ? (
             <>
-              {resetting && <p className={s.codeLabel}>کد تأیید</p>}
+              {(resetting || newCustomer) && <p className={s.codeLabel}>کد تأیید</p>}
               <div className={s.code} dir="ltr" role="group" aria-label="کد تأیید چهاررقمی">
                 {digits.map((digit, index) => (
                   <Input
@@ -374,12 +404,28 @@ export function SignIn({
             <input type="hidden" name="phone" autoComplete="username" value={phone} />
           )}
           <FieldError message={error} id="login-error" />
-          {(step === 'password' || (step === 'code' && resetting)) && (
+          {newCustomer && (
+            <div className={s.password}>
+              <label htmlFor="customer-name">نام و نام خانوادگی</label>
+              <Input
+                id="customer-name"
+                name="name"
+                autoComplete="name"
+                maxLength={100}
+                readOnly={busy}
+                aria-invalid={!!nameIssue}
+                aria-describedby={nameIssue ? 'customer-name-error' : undefined}
+                onChange={(event) => nameIssue && setNameIssue(fullNameError(event.currentTarget.value))}
+              />
+              <FieldError message={nameIssue} id="customer-name-error" />
+            </div>
+          )}
+          {(step === 'password' || (step === 'code' && resetting) || newCustomer) && (
             <div className={s.password}>
               <PasswordField
                 name="password"
                 label={resetting ? 'رمز عبور جدید' : 'رمز عبور'}
-                autoComplete={resetting ? 'new-password' : 'current-password'}
+                autoComplete={resetting || newCustomer ? 'new-password' : 'current-password'}
                 autoFocus={step === 'password'}
                 readOnly={busy}
                 required
@@ -387,7 +433,7 @@ export function SignIn({
                 aria-describedby={passwordIssue ? 'auth-password-error' : undefined}
                 onChange={({ currentTarget }) => {
                   const { form, value } = currentTarget
-                  setPasswordIssue(resetting && passwordIssue ? passwordError(value) : '')
+                  setPasswordIssue((resetting || newCustomer) && passwordIssue ? passwordError(value) : '')
                   if (confirmationIssue && form) {
                     const confirmation = String(new FormData(form).get('confirmation') ?? '')
                     setConfirmationIssue(validation.passwordConfirmation(confirmation, value))
@@ -397,11 +443,11 @@ export function SignIn({
               />
             </div>
           )}
-          {step === 'code' && resetting && (
+          {step === 'code' && (resetting || newCustomer) && (
             <div className={s.password}>
               <PasswordField
                 name="confirmation"
-                label="تکرار رمز عبور جدید"
+                label={newCustomer ? 'تکرار رمز عبور' : 'تکرار رمز عبور جدید'}
                 autoComplete="new-password"
                 readOnly={busy}
                 required
@@ -452,6 +498,13 @@ export function SignIn({
               }}
             >
               فراموشی رمز عبور
+            </Link>
+          </div>
+        )}
+        {!resetting && (step === 'phone' || (step === 'password' && !portal)) && (portal || !register) && (
+          <div className={s.help}>
+            <Link href={portal ? (customer ? '/login' : '/login?as=customer') : '/register'}>
+              {portal ? (customer ? 'ورود مدیر و همکاران' : 'ورود یا ثبت‌نام مشتریان') : 'ساخت سالن جدید'}
             </Link>
           </div>
         )}

@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation'
+import { platformSuffix, requestHost } from '@/lib/portal'
 import { Suspense } from 'react'
 import { AdminSkeleton } from './AdminSkeleton'
 import { Admin } from './Admin'
@@ -7,10 +9,13 @@ export const metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function Page() {
+export default async function Page() {
+  const host = (await requestHost()).replace(/:\d+$/, '').replace(/\.$/, '')
+  const suffix = platformSuffix(host)
+  if (host !== suffix) notFound()
   return (
     <Suspense fallback={<AdminSkeleton />}>
-      <Admin />
+      <Admin suffix={suffix} />
     </Suspense>
   )
 }

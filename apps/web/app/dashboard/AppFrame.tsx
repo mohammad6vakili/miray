@@ -7,10 +7,8 @@ import {
   ArrowUpLeft,
   BookOpen,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronLeft,
-  ChevronsUpDown,
   CircleUserRound,
   Crown,
   Ellipsis,
@@ -36,7 +34,7 @@ import { hasFeature, persianDigits, staffRoleLabels, type Salon } from '@/lib/ap
 import { Avatar } from './account/Avatar'
 import { useSmsBalance } from './sms/Balance'
 import { useWalletBalance } from './wallet/Balance'
-import { Dialog, fa, isActive, Notice, planName, useDashboard } from './shared'
+import { fa, isActive, Notice, planName, useDashboard } from './shared'
 import s from './dashboard.module.css'
 import f from './AppFrame.module.css'
 
@@ -55,7 +53,7 @@ const wallet = { href: '/dashboard/wallet', Icon: Wallet, title: 'کیف پول'
 const sms = { href: '/dashboard/sms', Icon: MessageSquareText, title: 'پنل پیامک', short: 'پیامک' }
 const domain = { href: '/dashboard/domain', Icon: Globe2, title: 'دامنه سالن', short: 'دامنه' }
 const account = { href: '/dashboard/account', Icon: CircleUserRound, title: 'حساب کاربری', short: 'حساب' }
-const addSalon = { href: '/dashboard/new', Icon: Plus, title: 'ساخت سالن خودم' }
+const providerPanel = { href: '/dashboard/provider', Icon: CalendarDays, title: 'پنل خدمت‌دهنده' }
 
 const salonTabs = [home, staff, subscription, sms]
 const salonGroups: MenuGroup[] = [
@@ -68,18 +66,23 @@ const moreGroups = salonGroups.map((group) => ({
   links: group.links.filter((link) => !salonTabs.some((tab) => tab.href === link.href)),
 }))
 
-function Navigation({ more, switchSalon }: { more: () => void; switchSalon: () => void }) {
+function Navigation({ more }: { more: () => void }) {
   const path = usePathname()
-  const { tenantId, salon, canCreate } = useDashboard()
+  const { tenantId, salon } = useDashboard()
   const member = salon?.staff
-  const work = member?.role === 'member' ? [program] : [program, staff]
+  const workHome = member?.kind === 'provider' ? { ...program, href: providerPanel.href } : program
+  const work = member?.role === 'member' ? [workHome] : [workHome, staff]
   const mobileTabs = member ? [...work, account] : salonTabs
   const groups = member
     ? [
         { id: 'work', title: 'کارهای روزانه', links: work },
-        { id: 'account', title: 'حساب من', links: canCreate ? [addSalon, account] : [account] },
+        { id: 'account', title: 'حساب من', links: [account] },
       ]
-    : salonGroups
+    : salonGroups.map((group) =>
+        group.id === 'salon' && salon?.provider
+          ? { ...group, links: [...group.links, providerPanel] }
+          : group,
+      )
   return (
     <aside className={f.sidebar}>
       <Link href={tenantId ? '/dashboard' : '/'} className={f.brand} aria-label="میرای">
@@ -105,7 +108,7 @@ function Navigation({ more, switchSalon }: { more: () => void; switchSalon: () =
         scrollable
       />
       <div className={f.salonFooter}>
-        {salon && <SalonIdentity salon={salon} switchSalon={switchSalon} />}
+        {salon && <SalonIdentity salon={salon} />}
         <AppVersion className={f.version} />
       </div>
       <nav
@@ -146,15 +149,17 @@ function SalonIcon({ salon }: { salon: Salon }) {
   )
 }
 
-function salonAddress(salon: Salon) {
+function salonAddress(salon: Salon, origin?: string) {
   return salon.domain && salon.domainStatus === 'active' && hasFeature(salon, 'domain')
     ? salon.domain
-    : salon.slug + '.getmiray.ir'
+    : origin
+      ? new URL(origin).host
+      : salon.slug + '.getmiray.ir'
 }
 
-function SalonIdentity({ salon, switchSalon }: { salon: Salon; switchSalon: () => void }) {
-  const { canSwitch } = useDashboard()
-  const address = salonAddress(salon)
+function SalonIdentity({ salon }: { salon: Salon }) {
+  const { workspaceOrigin } = useDashboard()
+  const address = salonAddress(salon, workspaceOrigin)
   const identity = (
     <>
       <SalonIcon salon={salon} />
@@ -168,20 +173,6 @@ function SalonIdentity({ salon, switchSalon }: { salon: Salon; switchSalon: () =
       </span>
     </>
   )
-  if (canSwitch)
-    return (
-      <button
-        className={f.salon}
-        type="button"
-        aria-haspopup="dialog"
-        title="انتخاب سالن"
-        aria-label={'انتخاب سالن، ' + salon.name + '، ' + address}
-        onClick={switchSalon}
-      >
-        {identity}
-        <ChevronsUpDown size={16} aria-hidden />
-      </button>
-    )
   if (salon.staff) return <div className={f.salon}>{identity}</div>
   return (
     <Link className={f.salon} href={settings.href} title={settings.title}>
@@ -283,17 +274,9 @@ function Toolbar({ profile }: { profile: () => void }) {
   )
 }
 
-function ProfileMenu({
-  close,
-  switchSalon,
-  more,
-}: {
-  close: () => void
-  switchSalon: () => void
-  more: boolean
-}) {
+function ProfileMenu({ close, more }: { close: () => void; more: boolean }) {
   const path = usePathname()
-  const { salon, tenantId, user, canCreate, canSwitch } = useDashboard()
+  const { salon, tenantId, user } = useDashboard()
   return (
     <Modal
       titleId="profile-menu-title"
@@ -343,18 +326,9 @@ function ProfileMenu({
             <ChevronLeft size={16} />
           </Link>
         )}
-        {canSwitch && !more && (
-          <button type="button" onClick={switchSalon}>
-            <Store size={19} />
-            انتخاب سالن
-            <ChevronLeft size={16} />
-          </button>
-        )}
-        {canCreate && (
-          <Link href="/dashboard/new" onClick={close}>
-            <Plus size={19} />
-            {addSalon.title}
-            <ChevronLeft size={16} />
+        {(salon?.provider || salon?.staff?.kind === 'provider') && (
+          <Link href={providerPanel.href} onClick={close}>
+            <CalendarDays size={19} /> پنل خدمت‌دهنده <ChevronLeft size={16} />
           </Link>
         )}
         {!tenantId && (
@@ -370,43 +344,10 @@ function ProfileMenu({
         </LogoutButton>
       </div>
       <div className={more ? f.mobileFooter : undefined}>
-        {more && salon && <SalonIdentity salon={salon} switchSalon={switchSalon} />}
+        {more && salon && <SalonIdentity salon={salon} />}
         <AppVersion className={f.version} />
       </div>
     </Modal>
-  )
-}
-
-function SalonPicker({ select, close }: { select: (id: string) => void; close: () => void }) {
-  const { salon, salons } = useDashboard()
-  return (
-    <Dialog title="انتخاب سالن" close={close}>
-      <div className={s.stack}>
-        {salons.map((item) => (
-          <button
-            key={item.id}
-            className={s.listButton}
-            aria-pressed={item.id === salon?.id}
-            onClick={() => {
-              close()
-              select(item.id)
-            }}
-          >
-            <SalonIcon salon={item} />
-            <span className={s.grow}>
-              <b>{item.name}</b>
-              <span className={s.subtle}>
-                <bdi dir="ltr">{salonAddress(item)}</bdi>
-              </span>
-              <span className={s.subtle}>
-                {item.staff ? membership(item) : 'مالک سالن · ' + membership(item)}
-              </span>
-            </span>
-            {item.id === salon?.id && <Check size={18} />}
-          </button>
-        ))}
-      </div>
-    </Dialog>
   )
 }
 
@@ -428,23 +369,16 @@ export function RegistrationFrame({ children }: { children: ReactNode }) {
   )
 }
 
-export function AppFrame({
-  children,
-  selectSalon,
-}: {
-  children: ReactNode
-  selectSalon: (id: string) => void
-}) {
-  const { salon, canSwitch } = useDashboard()
+export function AppFrame({ children }: { children: ReactNode }) {
+  const { salon } = useDashboard()
   const path = usePathname()
-  const [menu, setMenu] = useState<'profile' | 'more' | 'salon' | null>(null)
+  const [menu, setMenu] = useState<'profile' | 'more' | null>(null)
   useEffect(() => setMenu(null), [path])
   const profile = () => setMenu('profile')
-  const switchSalon = () => setMenu('salon')
   const close = () => setMenu(null)
   return (
     <div className={s.shell + ' ' + f.frame} data-standalone={!salon}>
-      {salon && <Navigation more={() => setMenu('more')} switchSalon={switchSalon} />}
+      {salon && <Navigation more={() => setMenu('more')} />}
       <Toolbar profile={profile} />
       <main className={f.main}>
         {salon?.suspended && path !== '/dashboard/new' && (
@@ -456,10 +390,7 @@ export function AppFrame({
         )}
         {children}
       </main>
-      {(menu === 'profile' || menu === 'more') && (
-        <ProfileMenu close={close} switchSalon={switchSalon} more={menu === 'more'} />
-      )}
-      {canSwitch && menu === 'salon' && <SalonPicker close={close} select={selectSalon} />}
+      {(menu === 'profile' || menu === 'more') && <ProfileMenu close={close} more={menu === 'more'} />}
     </div>
   )
 }

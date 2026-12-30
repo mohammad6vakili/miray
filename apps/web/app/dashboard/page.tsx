@@ -194,7 +194,8 @@ function SmsCard({ salon }: { salon: Salon }) {
 }
 
 function AddressCard({ salon }: { salon: Salon }) {
-  const address = salon.slug + '.getmiray.ir'
+  const { workspaceOrigin } = useDashboard()
+  const address = workspaceOrigin ? new URL(workspaceOrigin).host : salon.slug + '.getmiray.ir'
   const { text, copied, fallback, copy } = useCopyAddress(address)
   return (
     <section className={h.card + ' ' + h.domain}>

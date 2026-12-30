@@ -3,7 +3,7 @@ import { api, ApiError, type Salon, type StaffMember, type StaffRoster } from '@
 import { handleFailure, useDashboard } from '../shared'
 import { tehranDay } from '../settings/calendar'
 
-export type StaffChanges = Partial<StaffMember> & { password?: string }
+export type StaffChanges = Partial<StaffMember> & { password?: string; ownProfile?: true }
 
 export function useToday() {
   const [day, setDay] = useState(() => tehranDay())

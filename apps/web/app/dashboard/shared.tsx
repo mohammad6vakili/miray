@@ -18,6 +18,7 @@ import {
   hasFeature,
   plans,
   type Salon,
+  type SalonCreated,
   type PendingRegistration,
   type Session,
   type Plan,
@@ -31,10 +32,9 @@ import s from './dashboard.module.css'
 type DashboardContext = Session & {
   salon: Salon | null
   canCreate: boolean
-  canSwitch: boolean
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
-  finishSetup: (salon: Salon, ownerName: string, choice: PlanChoice | null) => void
+  finishSetup: (salon: SalonCreated, choice: PlanChoice | null) => void
   refresh: () => Promise<void>
 }
 type RegistrationContext = PendingRegistration & Pick<DashboardContext, 'refresh' | 'finishSetup'>
@@ -74,9 +74,11 @@ export function usePeriodEnd(until: string | null | undefined, reload: () => voi
 }
 
 export function redirectLogin() {
-  window.location.replace(
-    '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search),
-  )
+  const { pathname, search } = window.location
+  const customer = pathname === '/dashboard/customer' || new URLSearchParams(search).get('as') === 'customer'
+  const params = new URLSearchParams({ next: pathname + search })
+  if (customer) params.set('as', 'customer')
+  window.location.replace((pathname === '/dashboard/new' ? '/register' : '/login') + '?' + params)
 }
 
 export function errorMessage(err: unknown) {

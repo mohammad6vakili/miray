@@ -88,7 +88,7 @@ type DomainAction =
   | { kind: 'remove'; domain: string; domainStatus: Salon['domainStatus'] }
 
 export default function Domain() {
-  const { salon, saveSalon, refresh } = useDashboard()
+  const { salon, saveSalon, refresh, workspaceOrigin } = useDashboard()
   const [domain, setDomain] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [action, setAction] = useState<DomainAction>()
@@ -103,7 +103,8 @@ export default function Domain() {
   const allowed = hasFeature(salon, 'domain')
   const connected = salon.domainStatus === 'active' && allowed
   const path = '/salons/' + salon.id + '/domain'
-  const mirayAddress = salon.slug + '.getmiray.ir'
+  const mirayOrigin = workspaceOrigin ?? 'https://' + salon.slug + '.getmiray.ir'
+  const mirayAddress = new URL(mirayOrigin).host
   const removingCurrentHost =
     action?.kind === 'remove' && window.location.hostname.replace(/\.$/, '') === action.domain
   const pending = (action?.kind === 'remove' ? action.domainStatus : salon.domainStatus) === 'pending'
@@ -138,7 +139,7 @@ export default function Domain() {
       const next = await api<Salon>(path, removing ? 'DELETE' : 'POST', details)
       // The current domain can no longer resolve this tenant after removal.
       if (removingCurrentHost) {
-        window.location.replace('https://' + mirayAddress + '/login')
+        window.location.replace(mirayOrigin + '/login')
         return
       }
       saveSalon(next)

@@ -10,7 +10,7 @@ test('a verified phone can register a salon but has no account until the owner n
   const { user: manager } = await admin.login(adminPhone)
   assert.equal(manager.isAdmin, true)
   assert.equal(manager.name, 'مدیر میرای')
-  const owner = client(base)
+  const owner = client(base, 'localhost', new Map(), { followLaunch: true })
   const phone = ownerPhone
   const otp = { phone, code: '۱۲۳۴' }
   const pending = { needsSalon: true, phone }
@@ -61,7 +61,7 @@ test('a verified phone can register a salon but has no account until the owner n
 
   // Another login must not replace the name collected by the salon form.
   for (const name of [undefined, 'ناقص']) {
-    const returning = client(base)
+    const returning = client(base, 'aftab.localhost')
     const loggedIn = await returning.send('/auth/login', 'POST', {
       phone,
       password: salonContact.password,
@@ -91,7 +91,7 @@ test('logging out cancels a pending registration without creating an account', a
 
 test('profile photos are private to the account, normalized and removable', async (t) => {
   const base = await boot(t)
-  const owner = client(base)
+  const owner = client(base, 'localhost', new Map(), { followLaunch: true })
   const admin = client(base)
   const update = (avatar, status) => owner.send('/me/avatar', 'PATCH', { avatar }, status)
   const prefix = 'data:image/jpeg;base64,'
@@ -125,7 +125,7 @@ test('profile photos are private to the account, normalized and removable', asyn
   ]) {
     await update(invalid, 400)
   }
-  assert.equal((await client(base).login(ownerPhone)).user.avatar, avatar)
+  assert.equal((await client(base, 'rose.localhost').login(ownerPhone)).user.avatar, avatar)
   assert.equal((await admin.login(adminPhone)).user.avatar, null)
   assert.ok((await admin.send('/admin')).users.every((user) => !('avatar' in user)))
   await admin.send('/me/avatar', 'PATCH', { avatar: null })
@@ -136,9 +136,9 @@ test('profile photos are private to the account, normalized and removable', asyn
 
 test('owner, tenant, admin and public contact flows on a disposable database', async (t) => {
   const base = await boot(t)
-  const a = client(base),
-    b = client(base),
-    c = client(base),
+  const a = client(base, 'localhost', new Map(), { followLaunch: true }),
+    b = client(base, 'localhost', new Map(), { followLaunch: true }),
+    c = client(base, 'localhost', new Map(), { followLaunch: true }),
     admin = client(base)
   const availability = '/salons/availability/'
   await a.send(availability + 'rose', 'GET', undefined, 401)
@@ -161,9 +161,8 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal(first.user.name, 'مالک سالن')
   const path = '/salons/' + salon.id
   const another = { ...salonContact, ownerName: 'ملیکا نوری', name: 'سالن دوم', slug: 'rose-two' }
-  const blocked = await a.send(availability + another.slug, 'GET', undefined, 409)
-  assert.equal(blocked.code, 'SALON_ALREADY_OWNED')
-  assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
+  await a.send(availability + another.slug, 'GET', undefined, 403)
+  await a.send('/salons', 'POST', another, 403)
   assert.deepEqual(
     (await a.send('/me')).salons.map((s) => s.id),
     [salon.id],
@@ -363,7 +362,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   assert.equal((await custom.login(ownerPhone)).tenantId, salon.id)
   await admin.send('/admin' + path, 'PATCH', { suspended: true })
   assert.deepEqual(await c.send(availability + 'rose'), { status: 'taken' })
-  assert.equal((await a.send('/salons', 'POST', another, 409)).code, blocked.code)
+  await a.send('/salons', 'POST', another, 403)
   await custom.send('/me', 'GET', undefined, 404)
   await a.send(path + '/subscribe', 'POST', { ...purchase, requestId: randomUUID() }, 403)
   await admin.send('/admin' + path, 'PATCH', { suspended: false })

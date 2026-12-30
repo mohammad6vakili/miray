@@ -172,7 +172,10 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
     if (invited) {
       requirePlan(roster)
       if (!member.active) throw new ConflictException('برای دعوت، ابتدا عضو و شعبهٔ او را فعال کنید.')
-      if (member.phone === process.env.MIRAY_ADMIN_PHONE || member.phone === context.ownerPhone)
+      if (
+        member.phone === process.env.MIRAY_ADMIN_PHONE ||
+        (member.phone === context.ownerPhone && member.kind !== 'provider')
+      )
         throw invalid()
     }
     if (invited === member.invited) return
@@ -196,8 +199,9 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
       }
       await q(
         `UPDATE staff SET user_id=(SELECT id FROM users WHERE phone=$3), invited_at=statement_timestamp(),
-                          joined_at=NULL, initial_password_hash=NULL, version=version+1 WHERE salon_id=$1 AND id=$2`,
-        [...key, member.phone],
+                          joined_at=CASE WHEN $3=$4 THEN statement_timestamp() END,
+                          initial_password_hash=NULL, version=version+1 WHERE salon_id=$1 AND id=$2`,
+        [...key, member.phone, context.ownerPhone],
       )
     } else {
       await q(
@@ -243,6 +247,8 @@ async function updateMember(context: Context, memberId: string, body: Fields) {
   const passwordHash = 'password' in data ? await hashPassword(data.password) : null
   const mobile = 'phone' in data ? staffPhone(data.phone, context.ownerPhone) : member.phone
   const next = await profile(data, roster, member)
+  if (mobile === context.ownerPhone && next.kind !== 'provider')
+    throw new BadRequestException('پروفایل مالک فقط می‌تواند خدمت‌دهنده باشد.')
   await unique(
     q(
       `UPDATE staff SET name=$3,kind=$4,role=$5,specialty=$6,avatar=$7,phone=$8,
@@ -266,7 +272,9 @@ export class StaffController {
   private async withRoster(req: Request, salonId: string, mutate?: Mutation, ownerOnly = false) {
     const { user, tenantId, token } = await this.access.salonAccount(req)
     if (tenantId && tenantId !== salonId) throw new NotFoundException('سالن پیدا نشد.')
-    const [grant] = await invitations(this.db, user.id, id(salonId), token)
+    const grant = (await invitations(this.db, user.id, id(salonId), token)).find(
+      (invitation) => invitation.ownerId !== user.id,
+    )
     if (ownerOnly && grant) throw forbidden()
     const ownerId = grant?.ownerId ?? user.id
     return this.db.transaction(
@@ -324,14 +332,18 @@ export class StaffController {
       salonId,
       async ({ q, salon, ownerId, ownerPhone, roster }) => {
         requirePlan(roster)
-        requireKeys(data, profileKeys)
-        const mobile = staffPhone(data.phone, ownerPhone)
+        requireKeys(data, [...profileKeys, 'ownProfile'])
         const member = await profile(data, roster)
-        const passwordHash = await hashPassword(data.password)
+        const ownProfile = data.ownProfile === true
+        if (ownProfile && (phone(data.phone) !== ownerPhone || member.kind !== 'provider')) throw invalid()
+        const mobile = ownProfile ? ownerPhone : staffPhone(data.phone, ownerPhone)
+        const passwordHash = ownProfile ? null : await hashPassword(data.password)
         const [row] = await unique(
           q<{ id: string }>(
-            `INSERT INTO staff(salon_id,owner_id,name,phone,role,kind,specialty,avatar,initial_password_hash)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+            `INSERT INTO staff(salon_id,owner_id,name,phone,role,kind,specialty,avatar,initial_password_hash,user_id,invited_at,joined_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CASE WHEN $10::bool THEN $2::uuid END,
+             CASE WHEN $10 THEN statement_timestamp() END,CASE WHEN $10 THEN statement_timestamp() END)
+           RETURNING id`,
             [
               salon.id,
               ownerId,
@@ -342,6 +354,7 @@ export class StaffController {
               member.specialty,
               member.avatar,
               passwordHash,
+              ownProfile,
             ],
           ),
           'این شماره قبلاً به کارکنان سالن اضافه شده است.',

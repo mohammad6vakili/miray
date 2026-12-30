@@ -1,17 +1,20 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import { api, ApiError, canCreateSalon, onSessionChange, type AuthState, type Salon } from '@/lib/api'
 import {
-  dashboardSalon,
-  planDestination,
-  setupDestination,
-  signInDestination,
-  type PlanChoice,
-} from '@/lib/salon-routes'
+  api,
+  ApiError,
+  canCreateSalon,
+  onSessionChange,
+  type AuthState,
+  type Salon,
+  type SalonCreated,
+} from '@/lib/api'
+import { dashboardSalon, setupDestination, signInDestination, type PlanChoice } from '@/lib/salon-routes'
+import { PortalFrame } from './PortalFrame'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
 import { WalletBalanceProvider } from './wallet/Balance'
@@ -19,16 +22,6 @@ import { AppFrame, RegistrationFrame } from './AppFrame'
 import { DashboardSkeleton } from './DashboardSkeleton'
 import { RouteProgress } from './RouteProgress'
 import s from './dashboard.module.css'
-
-const storageKey = 'miray:salon'
-
-function remember(id: string) {
-  try {
-    localStorage.setItem(storageKey, id)
-  } catch {
-    /* Switching still works in memory. */
-  }
-}
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
@@ -45,12 +38,11 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null)
   const session = state && 'user' in state ? state : null
   const registration = state && 'needsSalon' in state ? state : null
-  const [salonId, setSalonId] = useState('')
+  const [launching, setLaunching] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
   const path = usePathname()
   const pending = useRef(0)
-  const setupRedirect = useRef<string | null>(null)
 
   const refresh = useCallback(async () => {
     const current = ++pending.current
@@ -61,23 +53,12 @@ function DashboardContent({ children }: { children: ReactNode }) {
       if (pending.current !== current) return
       if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
         setState(null)
-        setSalonId('')
         // An explicit refresh (for example the domain status button) can also lose tenant access.
         if (err.status !== 401) setError(err.message)
       }
       throw err
     }
     if (pending.current !== current) return
-    let restored = ''
-    try {
-      restored = localStorage.getItem(storageKey) || ''
-    } catch {
-      /* Storage is optional. */
-    }
-    const currentPath = window.location.pathname
-    setSalonId((previous) =>
-      'needsSalon' in next ? '' : (dashboardSalon(next, currentPath, previous || restored)?.id ?? ''),
-    )
     setError('')
     setState(next)
   }, [])
@@ -89,7 +70,6 @@ function DashboardContent({ children }: { children: ReactNode }) {
     update()
     const unsubscribe = onSessionChange(() => {
       setState(null)
-      setSalonId('')
       update()
     })
     window.addEventListener('focus', update)
@@ -100,38 +80,44 @@ function DashboardContent({ children }: { children: ReactNode }) {
     }
   }, [refresh, path])
 
-  const salon = session ? (dashboardSalon(session, path, salonId) ?? null) : null
+  const salon = session ? (dashboardSalon(session) ?? null) : null
   const canCreate = !!session && canCreateSalon(session)
-  const canSwitch = !!session && !session.tenantId && session.salons.length > 1
   // A prepaid successor takes effect on the server even if this tab stays open.
   usePeriodEnd(salon?.expiresAt, () => refresh().catch((err) => setError(errorMessage(err))))
 
   const admin = session?.user.isAdmin
   const adminRedirect = admin && path !== '/dashboard/account'
   const personal = path === '/dashboard/account' || path === '/dashboard/account/wallet'
-  const needsSetup =
-    canCreate && path !== '/dashboard/new' && !personal && (!salon || path === '/dashboard/subscription')
-  const restricted =
-    !!salon?.staff &&
-    path !== '/dashboard' &&
-    !personal &&
-    path !== '/dashboard/new' &&
-    !(path === '/dashboard/staff' && salon.staff.role !== 'member')
-  const blockedSetup = !!session && !canCreate && path === '/dashboard/new'
+  const setup = path === '/dashboard/new'
+  const needsSetup = canCreate && !setup
+  const isCustomer = !!session?.customer
+  const provider = salon?.provider ?? (salon?.staff?.kind === 'provider' ? salon.staff : undefined)
+  const customerPage = path === '/dashboard/customer'
+  const providerPage = path === '/dashboard/provider'
+  const blockedPanel =
+    !!session &&
+    !canCreate &&
+    (setup ||
+      (path === '/dashboard' && salon?.staff?.kind === 'provider' && salon.staff.role === 'member') ||
+      (isCustomer && !customerPage && !personal) ||
+      (customerPage && !isCustomer) ||
+      (providerPage && !provider) ||
+      (!!salon?.staff &&
+        path !== '/dashboard' &&
+        !personal &&
+        !providerPage &&
+        !(path === '/dashboard/staff' && salon.staff.role !== 'member')))
   useEffect(() => {
-    if (!blockedSetup) setupRedirect.current = null
-    if (registration && path !== '/dashboard/new')
-      router.replace(signInDestination(registration, new URLSearchParams(window.location.search), true))
+    if (launching) return
+    if (registration && !setup)
+      router.replace(signInDestination(registration, new URLSearchParams(window.location.search)))
     else if (adminRedirect) router.replace('/admin')
     else if (needsSetup) router.replace('/dashboard/new' + window.location.search)
-    else if (blockedSetup)
-      router.replace(
-        setupRedirect.current ??
-          planDestination(session, new URLSearchParams(window.location.search)) ??
-          '/dashboard',
-      )
-    else if (restricted) router.replace('/dashboard')
-  }, [registration, path, session, adminRedirect, needsSetup, blockedSetup, restricted, router])
+    else if (blockedPanel)
+      router.replace(isCustomer ? '/dashboard/customer' : provider ? '/dashboard/provider' : '/dashboard')
+  }, [registration, setup, adminRedirect, needsSetup, blockedPanel, isCustomer, provider, launching, router])
+
+  if (launching) return <PanelLoading title="در حال انتقال به آدرس سالن شما…" />
 
   if (registration && path === '/dashboard/new') {
     return (
@@ -143,7 +129,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
     )
   }
 
-  if (!session || adminRedirect || needsSetup || blockedSetup || restricted) {
+  if (!session || adminRedirect || needsSetup || blockedPanel) {
     if (!error) return state ? <PanelLoading /> : <DashboardSkeleton path={path} />
 
     return (
@@ -170,56 +156,44 @@ function DashboardContent({ children }: { children: ReactNode }) {
         ? prev
         : {
             ...prev,
-            salons: prev.salons.some((x) => x.id === next.id)
-              ? prev.salons.map((x) => (x.id === next.id ? { ...x, ...next } : x))
-              : [next, ...prev.salons.filter((s) => s.staff)],
+            salons: prev.salons.map((current) =>
+              current.id === next.id ? { ...current, ...next } : current,
+            ),
           },
     )
-    setSalonId(next.id)
-    remember(next.id)
   }
   const saveName = (name: string) => {
     pending.current++
     setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
 
-  function finishSetup(next: Salon, ownerName: string, choice: PlanChoice | null) {
-    if (registration) {
-      // The server has replaced the setup-only cookie. Load the new account
-      // before rendering any dashboard or subscription content.
-      pending.current++
-      remember(next.id)
-      window.location.replace(setupDestination(choice))
-      return
-    }
-    // Saving the owner redirects away from /new, even if the user skipped a preselected plan.
-    setupRedirect.current = setupDestination(choice)
-    saveName(ownerName)
-    saveSalon(next)
-  }
-
-  function selectSalon(id: string) {
-    remember(id)
-    startTransition(() => {
-      setSalonId(id)
-      router.push('/dashboard')
-    })
+  function finishSetup(next: SalonCreated, choice: PlanChoice | null) {
+    pending.current++
+    setLaunching(true)
+    const target = new URL('/launch', next.launch.origin)
+    target.search = new URL(setupDestination(choice), location.origin).search
+    target.hash = next.launch.token
+    window.location.replace(target)
   }
 
   return (
-    <Dashboard.Provider
-      value={{ ...session, salon, canCreate, canSwitch, saveSalon, saveName, finishSetup, refresh }}
-    >
-      <SmsProvider
-        key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
-        salon={salon?.staff ? null : salon}
-      >
-        <WalletBalanceProvider>
-          <MobileSheets.Provider value={true}>
-            <AppFrame selectSalon={selectSalon}>{children}</AppFrame>
-          </MobileSheets.Provider>
-        </WalletBalanceProvider>
-      </SmsProvider>
+    <Dashboard.Provider value={{ ...session, salon, canCreate, saveSalon, saveName, finishSetup, refresh }}>
+      <MobileSheets.Provider value={true}>
+        {canCreate ? (
+          <RegistrationFrame key={session.user.id}>{children}</RegistrationFrame>
+        ) : isCustomer || providerPage || (salon?.staff?.kind === 'provider' && personal) ? (
+          <PortalFrame>{children}</PortalFrame>
+        ) : (
+          <SmsProvider
+            key={[session.user.id, salon?.id, salon?.staff?.id, salon?.staff?.role].join('/')}
+            salon={salon?.staff ? null : salon}
+          >
+            <WalletBalanceProvider>
+              <AppFrame>{children}</AppFrame>
+            </WalletBalanceProvider>
+          </SmsProvider>
+        )}
+      </MobileSheets.Provider>
     </Dashboard.Provider>
   )
 }

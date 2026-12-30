@@ -540,3 +540,34 @@
     appearance: auto;
   }
 }
+
+.owned {
+  width: min(100% - 32px, 800px);
+  margin: 0 auto 28px;
+}
+
+.owned h2 {
+  font-size: 1rem;
+}
+.owned ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.owned a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #ebe3e7;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #fff;
+  text-decoration: none;
+}
+.owned small {
+  display: block;
+  color: var(--muted);
+  text-align: right;
+}

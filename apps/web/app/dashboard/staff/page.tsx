@@ -13,8 +13,9 @@ import { useStaff, useToday, type StaffChanges } from './useStaff'
 import s from '../dashboard.module.css'
 import c from './Staff.module.css'
 
-type Action = { type: StaffAction; member?: StaffMember }
+type Action = { type: StaffAction; member?: StaffMember; ownProfile?: boolean }
 function Staff({ salon }: { salon: Salon }) {
+  const { user, refresh } = useDashboard()
   const { roster, save, reload, busy, error, path } = useStaff(salon)
   const [dialog, setDialog] = useState<Action>()
   const [message, setMessage] = useState('')
@@ -49,6 +50,7 @@ function Staff({ salon }: { salon: Salon }) {
   async function submit(body: StaffChanges) {
     const result = await save(member, body)
     if (!result) return
+    if (dialog?.ownProfile || member?.phone === user.phone) void refresh().catch(handleFailure)
     const next = result.members.find((m) => (member ? m.id === member.id : m.phone === body.phone))
     if (next && (body.invited || !member)) {
       show(body.invited ? 'share' : 'details', next)
@@ -108,6 +110,17 @@ function Staff({ salon }: { salon: Salon }) {
             {editable && <Skeleton height="var(--control-height)" radius="var(--control-radius)" />}
           </div>
         )}
+        {editable &&
+          !members.some((person) => person.phone === user.phone) &&
+          (limit == null || enabled < limit) && (
+            <button
+              className={s.secondary}
+              type="button"
+              onClick={() => setDialog({ type: 'profile', ownProfile: true })}
+            >
+              <Plus size={17} /> ثبت خودم به‌عنوان خدمت‌دهنده
+            </button>
+          )}
         {roster && owner && members.length > 0 && (
           <div className={s.actions}>
             <button
@@ -193,6 +206,7 @@ function Staff({ salon }: { salon: Salon }) {
                 <StaffEditor
                   back={member ? backToMember : undefined}
                   mode={dialog.type}
+                  ownProfile={dialog.ownProfile}
                   member={member}
                   roster={roster}
                   busy={busy}

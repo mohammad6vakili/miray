@@ -62,7 +62,15 @@ function ScheduleSkeleton({ showTeam }: { showTeam: boolean }) {
   )
 }
 
-export function StaffHome({ salon, membership }: { salon: Salon; membership: NonNullable<Salon['staff']> }) {
+export function StaffHome({
+  salon,
+  membership,
+  personalOnly = false,
+}: {
+  salon: Salon
+  membership: NonNullable<Salon['staff']>
+  personalOnly?: boolean
+}) {
   const { roster, error, reload } = useStaff(salon)
   const today = useToday()
   const member = roster?.members.find((m) => m.id === membership.id)
@@ -78,7 +86,7 @@ export function StaffHome({ salon, membership }: { salon: Salon; membership: Non
           </button>
         </Notice>
       ) : !member || !roster ? (
-        <ScheduleSkeleton showTeam={membership.role !== 'member'} />
+        <ScheduleSkeleton showTeam={!personalOnly && membership.role !== 'member'} />
       ) : (
         <div className={c.myGrid}>
           <div className={s.stack}>
@@ -94,7 +102,7 @@ export function StaffHome({ salon, membership }: { salon: Salon; membership: Non
                 <span>دسترسی من</span>
                 <span className={s.badge}>{staffRoleLabels[member.role]}</span>
               </div>
-              {member.role !== 'member' && (
+              {!personalOnly && member.role !== 'member' && (
                 <Link className={s.secondary} href="/dashboard/staff">
                   <UsersRound size={17} /> برنامهٔ همکاران <ChevronLeft size={16} />
                 </Link>

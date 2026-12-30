@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import { ConfirmDialog } from './ConfirmDialog'
 
 type Props = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'onClick'> & {
-  redirectTo: '/' | '/login' | '/register'
+  redirectTo: '/' | '/login' | '/login?as=customer' | '/register'
   changePhone?: boolean
 }
 

@@ -1,6 +1,12 @@
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { SignIn } from '@/components/SignIn'
-export const metadata = { title: 'ورود یا ثبت‌نام' }
-export default async function Register() {
-  return <SignIn register hasSessionCookie={(await cookies()).has('miray_session')} />
+import { requestHost, requestPortal } from '@/lib/portal'
+
+export const metadata = { title: 'ساخت سالن' }
+
+export default async function Register({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+  if (await requestPortal(await requestHost())) redirect('/login?as=customer')
+  const reset = (await searchParams).reset === '1'
+  return <SignIn register reset={reset} hasSessionCookie={!reset && (await cookies()).has('miray_session')} />
 }

@@ -73,7 +73,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     [a.id, b.id],
   )
   const review = (plan, months) => service.quote(s, a.id, { plan, months, amount: 1, creditUsed: 1000 })
-  const origin = 'http://localhost:3000'
+  const origin = 'http://studio.localhost:3000'
   const purchase = (quote, key = quote.id) => ({
     ...quote,
     quoteId: quote.id,
@@ -98,7 +98,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     return result.salon
   }
   const status = (code) => (err) => err.status === code
-  const me = async () => (await access.describe(a, null)).salons[0]
+  const me = async () => (await access.describe(a, s)).salons[0]
   const custom = () => access.tenant({ get: () => 'studio.example.com' })
   assert.equal(await periodEnd(q, '2028-01-31T08:00:00Z', 1), '2028-02-29T08:00:00.000Z')
   assert.equal(await periodEnd(q, '2027-01-30T21:00:00Z', 1), '2027-02-27T21:00:00.000Z')
@@ -115,7 +115,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
     async () => {
       const start = await service.checkout(other, b.id, purchase(restart), origin)
       const returned = callback(start)
-      const { billingRevision } = (await access.describe(b, null)).salons[0]
+      const { billingRevision } = (await access.describe(b, other)).salons[0]
       const grant = await service.subscribe(
         other,
         admin.id,
@@ -126,7 +126,7 @@ test('transactional reviews, prorated upgrades, deferred changes, credit and ten
       assert.equal(late.status, 'review')
       assert.equal(late.refId, String(orders.get(returned.authority).refId))
       assert.deepEqual(await service.verify(other, b.id, returned), late)
-      const [salon] = (await access.describe(b, null)).salons
+      const [salon] = (await access.describe(b, other)).salons
       assert.equal(salon.plan, 'infinite')
       assert.equal(salon.billingRevision, grant.billingRevision)
       assert.deepEqual(await q('SELECT action FROM payments WHERE salon_id=$1', [other]), [

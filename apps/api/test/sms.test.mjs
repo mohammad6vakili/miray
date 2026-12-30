@@ -60,16 +60,16 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
   const otherScope = { ownerId: other, salonId: second }
   const owner = db.scoped(scope)
   const gateway = new SmsPaymentsController(db, new Access(db))
-  const session = async (userId) => {
+  const session = async (userId, host, tenantId) => {
     const token = randomUUID()
     await db.query(
-      "INSERT INTO sessions(token_hash,user_id,host,expires_at) VALUES ($1,$2,'localhost',now()+interval '1 hour')",
-      [hash(token), userId],
+      "INSERT INTO sessions(token_hash,user_id,host,tenant_id,expires_at) VALUES ($1,$2,$3,$4,now()+interval '1 hour')",
+      [hash(token), userId, host, tenantId],
     )
-    return { cookies: { [sessionCookie]: token }, get: () => 'localhost:3000' }
+    return { cookies: { [sessionCookie]: token }, get: () => host + ':3000' }
   }
-  const request = await session(ownerId)
-  const otherRequest = await session(other)
+  const request = await session(ownerId, 'one.localhost', salonId)
+  const otherRequest = await session(other, 'two.localhost', second)
   const charge = async (quantity, req = request, id = salonId) => {
     const order = await gateway.checkout(req, id, purchase(quantity))
     const result = await gateway.confirm(req, id, callback(order))
@@ -122,6 +122,7 @@ test('salon SMS billing, monthly allowances and central dispatch', async (t) => 
       const returned = callback(order)
       const payment = orders.get(returned.authority)
       assert.equal(payment.amount, 24_000)
+      assert.equal(payment.callback.origin, 'http://one.localhost:3000')
       assert.equal(payment.callback.pathname, '/dashboard/sms')
       assert.equal(payment.callback.searchParams.get('salonId'), salonId)
       assert.equal(payment.callback.searchParams.get('checkoutId'), order.checkoutId)

@@ -23,7 +23,7 @@ import {
   type Period,
   type Plan,
   salonSlugPattern,
-  type Salon,
+  type SalonCreated,
   type SlugAvailability,
 } from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
@@ -53,7 +53,7 @@ const steps = [
   {
     label: 'مشخصات سالن',
     title: 'سالن خود را بسازید',
-    description: 'با هر شمارهٔ موبایل یک سالن می‌سازید. شعبه‌ها را بعداً اضافه کنید.',
+    description: 'برای این سالن یک آدرس مستقل انتخاب کنید. شعبه‌ها را بعداً از پنل همین سالن اضافه کنید.',
     hint: 'نام مالک و آدرس اینترنتی',
     photo: 'studio-menu',
   },
@@ -106,11 +106,12 @@ function Progress({ step, back }: { step: number; back: (index: number) => void 
 }
 
 type WizardProps =
-  | ({ mode: 'owner'; initialPlan: PlanChoice | null } & ReturnType<typeof useSalonSetup>)
+  | ({ mode: 'owner'; suffix: string; initialPlan: PlanChoice | null } & ReturnType<typeof useSalonSetup>)
   | {
       mode: 'admin'
       data: AdminData
       initialPhone?: string
+      suffix: string
       refresh: () => Promise<void>
       onCreated: (salon: AdminData['salons'][number]) => void
     }
@@ -118,6 +119,7 @@ type WizardProps =
 export function SalonWizard(props: WizardProps) {
   const admin = props.mode === 'admin'
   const { refresh } = props
+  const suffix = props.suffix
   const initialPlan = admin ? null : props.initialPlan
   const endpoint = admin ? '/admin/salons' : '/salons'
   const Heading = admin ? 'h2' : 'h1'
@@ -141,9 +143,7 @@ export function SalonWizard(props: WizardProps) {
     ? ''
     : existing?.isAdmin
       ? 'شمارهٔ مدیر میرای نمی‌تواند مالک سالن باشد.'
-      : existing && props.data.salons.some((salon) => salon.owner.id === existing.id)
-        ? 'با این شماره قبلاً یک سالن ثبت شده است.'
-        : validation.phone(phoneDraft)
+      : validation.phone(phoneDraft)
   const showPhoneError = !!phoneError && (phoneTouched || !!existing)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
@@ -204,8 +204,7 @@ export function SalonWizard(props: WizardProps) {
         if (!controller.signal.aborted) setCheck({ slug, status: result.status })
       } catch (err) {
         if (controller.signal.aborted) return
-        if (err instanceof ApiError && (err.code === 'SALON_ALREADY_OWNED' || err.status === 403))
-          void refresh().catch(handleFailure)
+        if (err instanceof ApiError && err.status === 403) void refresh().catch(handleFailure)
         handleFailure(err)
         setCheck({ slug, status: 'failed' })
       }
@@ -261,18 +260,14 @@ export function SalonWizard(props: WizardProps) {
         })
         props.onCreated(result)
       } else {
-        const result = await api<Salon>(endpoint, 'POST', payload)
-        props.finishSetup(result, owner, review)
+        const result = await api<SalonCreated>(endpoint, 'POST', payload)
+        props.finishSetup(result, review)
       }
     } catch (err) {
       if (err instanceof ApiError && [400, 409].includes(err.status)) {
         setReview(undefined)
         goTo(0)
-        if (
-          err.code === 'SALON_ALREADY_OWNED' ||
-          err.code === 'OWNER_NAME_MISMATCH' ||
-          err.code === 'ADMIN_OWNER'
-        ) {
+        if (err.code === 'OWNER_NAME_MISMATCH' || err.code === 'ADMIN_OWNER') {
           if (!admin) setCheck({ slug, status: 'failed' })
           void refresh().catch(handleFailure)
         } else if (err.status === 409 && (!admin || err.code === 'SALON_SLUG_TAKEN')) {
@@ -313,7 +308,9 @@ export function SalonWizard(props: WizardProps) {
               <div>
                 <strong>{name.trim() || 'راه‌اندازی سالن'}</strong>
                 {salonSlugPattern.test(slug) ? (
-                  <bdi dir="ltr">{slug}.getmiray.ir</bdi>
+                  <bdi dir="ltr">
+                    {slug}.{suffix}
+                  </bdi>
                 ) : (
                   <bdi>
                     مرحلهٔ {formatNumber(step + 1)} از {formatNumber(steps.length)}
@@ -372,6 +369,7 @@ export function SalonWizard(props: WizardProps) {
                     <Input
                       {...(existing ? { name: 'ownerName', readOnly: true } : ownerInput)}
                       id="owner-name"
+                      readOnly={!!existing || (!admin && !needsPassword)}
                       aria-describedby={
                         existing
                           ? 'owner-phone'
@@ -450,7 +448,7 @@ export function SalonWizard(props: WizardProps) {
                       autoComplete="off"
                       placeholder="نام به انگلیسی"
                     />
-                    .getmiray.ir
+                    .{suffix}
                   </span>
                   {fields.message('slug')}
                   <div
@@ -551,7 +549,9 @@ export function SalonWizard(props: WizardProps) {
               <div>
                 <dt>آدرس اینترنتی</dt>
                 <dd>
-                  <bdi dir="ltr">{slug}.getmiray.ir</bdi>
+                  <bdi dir="ltr">
+                    {slug}.{suffix}
+                  </bdi>
                 </dd>
               </div>
               <div>

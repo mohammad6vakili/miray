@@ -13,15 +13,28 @@ import {
   UnauthorizedException,
   ConflictException,
 } from '@nestjs/common'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { AuthStart, AuthState, User } from '../../../packages/contracts/index.js'
-import { Access, cookie, hash, hostOf, issueSession, sessionCookie, sessionHash } from './access.js'
+import type { AuthStart, AuthState, SalonPortal, User } from '../../../packages/contracts/index.js'
+import {
+  Access,
+  adminHost,
+  asUser,
+  cookie,
+  hash,
+  hostOf,
+  issueSession,
+  salonOrigin,
+  sessionCookie,
+  sessionHash,
+} from './access.js'
 import { Database, type Query } from './database.js'
 import { hashPassword, matchesPassword } from './password.js'
 import { production } from './env.js'
 import { thumbnail } from './thumbnail.js'
 import { digits, field, fullName, phone, type Fields } from './validation.js'
+
+type CodePurpose = 'signup' | 'reset' | 'customer'
 
 const challengeCookie = 'miray_otp'
 const challengeHash = (req: Request, token: string = req.cookies[challengeCookie] || '') =>
@@ -45,22 +58,40 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthStart> {
     const mobile = phone(data.phone)
-    const tenantId = await this.access.tenant(req)
+    const portal = await this.authPortal(req, mobile)
     const [account] = await this.db.query('SELECT 1 FROM users WHERE phone=$1', [mobile])
     if (account || mobile === process.env.MIRAY_ADMIN_PHONE) return { step: 'password' }
-    if (tenantId) throw new ForbiddenException('برای ساخت حساب به وب‌سایت میرای بروید.')
-    await this.issueCode(req, res, mobile, 'signup')
+    if (portal && data.intent !== 'customer')
+      throw new ForbiddenException('برای دسترسی به پنل، با مدیر سالن تماس بگیرید.')
+    await this.issueCode(req, res, mobile, portal ? 'customer' : 'signup')
     return { step: 'code' }
+  }
+
+  @Get('portal')
+  async portal(@Req() req: Request) {
+    return { salon: await this.access.portal(req) }
+  }
+
+  private async authPortal(req: Request, mobile: string) {
+    const portal = await this.access.portal(req)
+    if (mobile === process.env.MIRAY_ADMIN_PHONE && !adminHost(req))
+      throw new ForbiddenException('برای ورود به مدیریت میرای از وب‌سایت اصلی وارد شوید.')
+    return portal
   }
 
   @Post('auth/request')
   async request(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.access.tenant(req)
-    await this.issueCode(req, res, phone(data.phone), data.purpose === 'reset' ? 'reset' : 'signup')
+    const mobile = phone(data.phone)
+    const portal = await this.authPortal(req, mobile)
+    const purpose =
+      data.purpose === 'reset' ? 'reset' : portal && data.intent === 'customer' ? 'customer' : 'signup'
+    if (portal && purpose === 'signup')
+      throw new ForbiddenException('ساخت حساب تیم از پنل مدیر سالن انجام می‌شود.')
+    await this.issueCode(req, res, mobile, purpose)
     return { ok: true }
   }
 
-  private async issueCode(req: Request, res: Response, mobile: string, purpose: 'signup' | 'reset') {
+  private async issueCode(req: Request, res: Response, mobile: string, purpose: CodePurpose) {
     requireVerification()
     const token = randomBytes(32).toString('base64url')
     await this.db.transaction(async (q) => {
@@ -73,13 +104,7 @@ export class AuthController {
     res.cookie(challengeCookie, token, { ...cookie, maxAge: 5 * 60_000 })
   }
 
-  private async consumeCode(
-    q: Query,
-    req: Request,
-    mobile: string,
-    code: unknown,
-    purpose: 'signup' | 'reset',
-  ) {
+  private async consumeCode(q: Query, req: Request, mobile: string, code: unknown, purpose: CodePurpose) {
     if (digits(field(code, 'کد تأیید', 4)) !== '1234') throw new BadRequestException('کد تأیید درست نیست.')
     const [challenge] = await q(
       'DELETE FROM otp_requests WHERE token_hash=$1 AND phone=$2 AND purpose=$3 AND expires_at>now() RETURNING phone',
@@ -95,8 +120,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthState> {
     requireVerification()
-    if (await this.access.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای ثبت‌نام کنید.')
     const mobile = phone(data.phone)
+    const portal = await this.authPortal(req, mobile)
+    if (portal) return this.registerCustomer(req, res, data, mobile, portal)
     const registration = { needsSalon: true, phone: mobile } as const
     const setCookie = await this.db.transaction(async (q) => {
       await this.consumeCode(q, req, mobile, data.code, 'signup')
@@ -111,10 +137,78 @@ export class AuthController {
     return registration
   }
 
+  private async registerCustomer(
+    req: Request,
+    res: Response,
+    data: Fields,
+    mobile: string,
+    portal: SalonPortal,
+  ) {
+    if (data.intent !== 'customer' || portal.suspended)
+      throw new ForbiddenException('ثبت‌نام در این سالن در دسترس نیست.')
+    const name = fullName(data.name)
+    const passwordHash = await hashPassword(data.password)
+    const id = randomUUID()
+    const setCookie = await this.db.transaction(
+      async (q) => {
+        await this.consumeCode(q, req, mobile, data.code, 'customer')
+        const [created] = await q(
+          'INSERT INTO users(id,phone,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT(phone) DO NOTHING RETURNING id',
+          [id, mobile, name, passwordHash],
+        )
+        if (!created) throw new ConflictException('این شماره حساب دارد. با رمز عبور وارد شوید.')
+        await this.addCustomer(q, portal.id, id)
+        return issueSession(q, req, { userId: id, customer: true, tenantId: portal.id })
+      },
+      { salonId: portal.id, customerUserId: id },
+    )
+    res.clearCookie(challengeCookie, cookie)
+    setCookie(res)
+    return { user: asUser({ id, phone: mobile, name }), salons: [], tenantId: portal.id, customer: portal }
+  }
+
+  private addCustomer(q: Query, salonId: string, userId: string) {
+    return q('INSERT INTO salon_customers(salon_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [
+      salonId,
+      userId,
+    ])
+  }
+
+  @Post('auth/launch')
+  async launch(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const portal = await this.access.portal(req)
+    const invalid = () => new UnauthorizedException('برای ادامه، با شماره و رمز عبور وارد سالن شوید.')
+    if (!portal || typeof data.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(data.token)) throw invalid()
+    const token = hash(data.token)
+    const setCookie = await this.db.transaction(
+      async (q) => {
+        // A password reset and a handoff both lock the account before issuing or revoking sessions.
+        const [account] = await q(
+          `SELECT u.id FROM users u JOIN salon_launches l ON l.user_id=u.id
+         WHERE l.token_hash=$1 AND l.host=$2 AND l.salon_id=$3 AND l.expires_at>now() FOR UPDATE OF u`,
+          [token, hostOf(req), portal.id],
+        )
+        if (!account) throw invalid()
+        const [launch] = await q<{ user_id: string }>(
+          `DELETE FROM salon_launches l WHERE token_hash=$1 AND host=$2 AND salon_id=$3 AND expires_at>now()
+         AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=l.onboarding_session AND expires_at>now())
+         RETURNING user_id`,
+          [token, hostOf(req), portal.id],
+        )
+        if (!launch) throw invalid()
+        return issueSession(q, req, { userId: launch.user_id, tenantId: portal.id })
+      },
+      { launchHash: token },
+    )
+    setCookie(res)
+    return { ok: true }
+  }
+
   @Post('auth/login')
   async login(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const mobile = phone(data.phone)
-    const tenantId = await this.access.tenant(req)
+    const portal = await this.authPortal(req, mobile)
+    const tenantId = portal?.id ?? null
     const [record] = await this.db.query<Omit<User, 'isAdmin'> & { password_hash: string | null }>(
       'SELECT id,phone,name,avatar,password_hash FROM users WHERE phone=$1',
       [mobile],
@@ -122,24 +216,38 @@ export class AuthController {
     const invalid = () => new UnauthorizedException('شماره موبایل یا رمز عبور درست نیست.')
     if (!(await matchesPassword(data.password, record?.password_hash))) throw invalid()
     const { password_hash, ...account } = record
-    const session = await this.access.describe(account, tenantId, true)
-    const setCookie = await this.db.transaction(async (q) => {
-      const [current] = await q('SELECT 1 FROM users WHERE id=$1 AND password_hash=$2 FOR UPDATE', [
-        account.id,
-        password_hash,
-      ])
-      if (!current) throw invalid()
-      return issueSession(q, req, { userId: account.id })
-    })
+    const user = asUser(account)
+    if (!portal && !user.isAdmin && data.intent !== 'setup')
+      throw new ForbiddenException(
+        'برای ورود، آدرس سالن خود را باز کنید. برای ثبت سالن جدید، «ساخت سالن» را بزنید.',
+      )
+    const customer = portal && data.intent === 'customer'
+    if (customer && portal.suspended)
+      throw new ForbiddenException('ورود به حساب مشتری در این سالن در دسترس نیست.')
+    const session = customer
+      ? { user, salons: [], tenantId, customer: portal }
+      : await this.access.describe(account, tenantId, true)
+    const setCookie = await this.db.transaction(
+      async (q) => {
+        const [current] = await q('SELECT 1 FROM users WHERE id=$1 AND password_hash=$2 FOR UPDATE', [
+          account.id,
+          password_hash,
+        ])
+        if (!current) throw invalid()
+        if (customer) await this.addCustomer(q, portal.id, account.id)
+        return issueSession(q, req, { userId: account.id, customer: !!customer, tenantId })
+      },
+      customer ? { salonId: portal.id, customerUserId: account.id } : undefined,
+    )
     setCookie(res)
-    return session
+    return portal && !customer ? { ...session, workspaceOrigin: salonOrigin(req, portal.slug) } : session
   }
 
   @Post('auth/reset')
   async reset(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     requireVerification()
-    await this.access.tenant(req)
     const mobile = phone(data.phone)
+    await this.authPortal(req, mobile)
     const password = await hashPassword(data.password)
     const found = await this.db.transaction(async (q) => {
       const [account] = await q<{ id: string }>('SELECT id FROM users WHERE phone=$1 FOR UPDATE', [mobile])
@@ -155,9 +263,16 @@ export class AuthController {
     return { ok: true }
   }
 
+  private async profileSession(req: Request) {
+    const session = await this.access.session(req, { includePhotos: true })
+    if (!session.tenantId && !session.user.isAdmin)
+      throw new ForbiddenException('برای مدیریت حساب از آدرس سالن وارد شوید.')
+    return session
+  }
+
   @Patch('me/password')
   async changePassword(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { user } = await this.access.session(req)
+    const { user, customer, tenantId } = await this.profileSession(req)
     const [record] = await this.db.query<{ password_hash: string | null }>(
       'SELECT password_hash FROM users WHERE id=$1',
       [user.id],
@@ -173,7 +288,7 @@ export class AuthController {
       if (!updated) throw new ConflictException('رمز عبور تغییر کرده است. دوباره وارد شوید.')
       await q('DELETE FROM sessions WHERE user_id=$1 OR pending_phone=$2', [user.id, user.phone])
       await q("DELETE FROM otp_requests WHERE phone=$1 AND purpose='reset'", [user.phone])
-      return issueSession(q, req, { userId: user.id })
+      return issueSession(q, req, { userId: user.id, customer: !!customer, tenantId })
     })
     setCookie(res)
     return { ok: true }
@@ -181,7 +296,10 @@ export class AuthController {
 
   @Post('auth/logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.db.query('DELETE FROM sessions WHERE token_hash=$1', [sessionHash(req)])
+    await this.db.query('DELETE FROM sessions WHERE token_hash=$1 AND host=$2', [
+      sessionHash(req),
+      hostOf(req),
+    ])
     res.clearCookie(sessionCookie, cookie)
     return { ok: true }
   }
@@ -193,7 +311,7 @@ export class AuthController {
 
   @Patch('me')
   async profile(@Req() req: Request, @Body() data: Fields) {
-    const session = await this.access.session(req, { includePhotos: true })
+    const session = await this.profileSession(req)
     const name = fullName(data.name)
     await this.db.query('UPDATE users SET name=$1 WHERE id=$2', [name, session.user.id])
     return { ...session, user: { ...session.user, name } }
@@ -201,7 +319,7 @@ export class AuthController {
 
   @Patch('me/avatar')
   async avatar(@Req() req: Request, @Body() data: Fields) {
-    const { user } = await this.access.session(req)
+    const { user } = await this.profileSession(req)
     const avatar = await thumbnail(data.avatar, 'عکس پروفایل')
     await this.db.query('UPDATE users SET avatar=$1 WHERE id=$2', [avatar, user.id])
     return { ok: true }

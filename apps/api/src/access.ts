@@ -14,6 +14,7 @@ import {
   type PendingRegistration,
   type User,
   type Salon,
+  type SalonPortal,
 } from '../../../packages/contracts/index.js'
 import { Database, type Query } from './database.js'
 import { production } from './env.js'
@@ -42,18 +43,32 @@ export const hostOf = (req: Request) =>
 export async function issueSession(
   q: Query,
   req: Request,
-  identity: { userId: string } | PendingRegistration,
+  identity: { userId: string; customer?: boolean; tenantId?: string | null } | PendingRegistration,
 ) {
   const token = randomBytes(32).toString('base64url')
   const setup = 'needsSalon' in identity
   const seconds = setup ? 30 * 60 : 86400
-  await q('DELETE FROM sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash(req)])
+  await q('DELETE FROM sessions WHERE host=$2 AND (expires_at<=now() OR token_hash=$1)', [
+    sessionHash(req),
+    hostOf(req),
+  ])
   await q(
-    `INSERT INTO sessions(token_hash,user_id,pending_phone,host,expires_at)
-     VALUES ($1,$2,$3,$4,now()+$5 * interval '1 second')`,
-    [hash(token), setup ? null : identity.userId, setup ? identity.phone : null, hostOf(req), seconds],
+    `INSERT INTO sessions(token_hash,user_id,pending_phone,host,customer,tenant_id,expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,now()+$7 * interval '1 second')`,
+    [
+      hash(token),
+      setup ? null : identity.userId,
+      setup ? identity.phone : null,
+      hostOf(req),
+      !setup && identity.customer === true,
+      setup ? null : (identity.tenantId ?? null),
+      seconds,
+    ],
   )
-  return (res: Response) => res.cookie(sessionCookie, token, { ...cookie, maxAge: seconds * 1000 })
+  return Object.assign(
+    (res: Response) => res.cookie(sessionCookie, token, { ...cookie, maxAge: seconds * 1000 }),
+    { tokenHash: hash(token) },
+  )
 }
 
 export function paymentOrigin(req: Request) {
@@ -64,6 +79,18 @@ export function paymentOrigin(req: Request) {
     return 'http://' + host + ':' + port
   }
   return 'https://' + host
+}
+
+export function adminHost(req: Request) {
+  const host = hostOf(req)
+  return host === 'localhost' || host === (process.env.MIRAY_ROOT_DOMAIN?.toLowerCase() || 'getmiray.ir')
+}
+
+export function salonOrigin(req: Request, slug: string) {
+  const origin = new URL(paymentOrigin(req))
+  const root = origin.protocol === 'http:' ? 'localhost' : process.env.MIRAY_ROOT_DOMAIN || 'getmiray.ir'
+  origin.hostname = slug + '.' + root
+  return origin.origin
 }
 
 export function asUser(record: Omit<User, 'isAdmin'>): User {
@@ -90,7 +117,7 @@ export class Access {
     return { needsSalon: true, phone: pending.phone }
   }
 
-  async tenant(req: Request): Promise<string | null> {
+  async portal(req: Request): Promise<SalonPortal | null> {
     const host = hostOf(req)
     if (
       ['127.0.0.1', '[::1]'].includes(host) ||
@@ -101,31 +128,56 @@ export class Access {
     const root = platformDomains.find((suffix) => host.endsWith('.' + suffix))
     const slug = root && host.slice(0, -root.length - 1)
     const [salon] = slug
-      ? await this.db.scoped({ slug })<{ id: string }>('SELECT id FROM salons WHERE slug=$1', [slug])
-      : await this.db.scoped({ domain: host, domainPlans: domainPlans.join(',') })<{ id: string }>(
-          `SELECT id FROM salons WHERE domain=$1 AND domain_status='active'
+      ? await this.db.scoped({ slug })<SalonPortal>(
+          'SELECT id, name, slug, suspended FROM salons WHERE slug=$1',
+          [slug],
+        )
+      : await this.db.scoped({ domain: host, domainPlans: domainPlans.join(',') })<SalonPortal>(
+          `SELECT id, name, slug, suspended FROM salons WHERE domain=$1 AND domain_status='active'
           AND ${domainEligible}`,
           [host],
         )
     if (!salon) throw new NotFoundException('این آدرس سالن فعال نیست.')
-    return salon.id
+    return salon
+  }
+
+  async tenant(req: Request) {
+    return (await this.portal(req))?.id ?? null
   }
 
   private async identity(req: Request, includePhotos = false) {
     const token = sessionHash(req)
-    const [account] = await this.db.query<Omit<User, 'isAdmin'>>(
-      `SELECT u.id,u.name,u.phone${includePhotos ? ',u.avatar' : ''}
+    const [account] = await this.db.query<
+      Omit<User, 'isAdmin'> & { customer: boolean; tenant_id: string | null }
+    >(
+      `SELECT u.id,u.name,u.phone,s.customer,s.tenant_id${includePhotos ? ',u.avatar' : ''}
        FROM users u JOIN sessions s ON s.user_id=u.id
        WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()`,
       [token, hostOf(req)],
     )
     if (!account) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
-    return { user: asUser(account), tenantId: await this.tenant(req), token }
+    const { customer, tenant_id, ...record } = account
+    const portal = await this.portal(req)
+    if (tenant_id !== (portal?.id ?? null)) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
+    return { user: asUser(record), tenantId: portal?.id ?? null, portal, token, customer }
   }
 
   async session(req: Request, { includePhotos = false } = {}): Promise<Session> {
-    const { user, tenantId, token } = await this.identity(req, includePhotos)
-    return this.describe(user, tenantId, includePhotos, token)
+    const { user, tenantId, portal, token, customer } = await this.identity(req, includePhotos)
+    if (user.isAdmin && !adminHost(req)) throw adminOnly()
+    if (customer) {
+      if (!portal || portal.suspended || user.isAdmin)
+        throw new ForbiddenException('ورود به حساب مشتری در این سالن در دسترس نیست.')
+      const [membership] = await this.db.scoped({ salonId: portal.id, customerUserId: user.id })(
+        'SELECT 1 FROM salon_customers WHERE salon_id=$1 AND user_id=$2',
+        [portal.id, user.id],
+      )
+      if (!membership) throw new ForbiddenException('حساب شما در این سالن فعال نیست.')
+      return { user, salons: [], tenantId, customer: portal }
+    }
+    const session = await this.describe(user, tenantId, includePhotos, token)
+    if (portal) session.workspaceOrigin = salonOrigin(req, portal.slug)
+    return session
   }
 
   async describe(
@@ -140,16 +192,28 @@ export class Access {
       if (tenantId) throw adminOnly()
       return { user, salons: [], tenantId: null }
     }
+    if (!tenantId) return { user, salons: [], tenantId: null }
     const salons = await this.db.scoped({ ownerId: account.id, salonId: tenantId })<Salon>(
       `SELECT ${salonColumns}${includePhotos ? ',logo' : ''}
-       FROM salons WHERE owner_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY created_at DESC`,
+       FROM salons WHERE owner_id=$1 AND id=$2`,
       [account.id, tenantId],
     )
-    if (!tenantId || !salons.length) {
-      salons.push(...(await staffSalons(this.db, user.id, tenantId, includePhotos, token)))
-    }
-    if (tenantId && !salons.length) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
+    const memberships = await staffSalons(this.db, user.id, tenantId, includePhotos, token)
+    const owner = salons[0]
+    if (owner) {
+      if (memberships[0]?.staff?.kind === 'provider') owner.provider = memberships[0].staff
+    } else salons.push(...memberships)
+    if (!salons.length) throw new ForbiddenException('این شماره به مدیریت این سالن دسترسی ندارد.')
     return { user, salons, tenantId }
+  }
+
+  async setup(req: Request) {
+    if (await this.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
+    const registration = await this.registration(req)
+    if (registration) return registration
+    const { user } = await this.identity(req)
+    if (user.isAdmin) throw adminOnly()
+    return user
   }
 
   // Authenticating a non-admin is not authorization for a salon.
@@ -157,13 +221,15 @@ export class Access {
   async salonAccount(req: Request) {
     const session = await this.identity(req)
     if (session.user.isAdmin) throw adminOnly()
+    if (!session.tenantId || session.customer)
+      throw new ForbiddenException('برای مدیریت، از آدرس همان سالن وارد شوید.')
     return session
   }
 
   async own(req: Request, salonId: string) {
     const { user, tenantId } = await this.salonAccount(req)
     const [salon] = await this.db.scoped({ ownerId: user.id, salonId: tenantId })<Salon>(
-      `SELECT ${salonColumns} FROM salons WHERE id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR id=$3)`,
+      `SELECT ${salonColumns} FROM salons WHERE id=$1 AND owner_id=$2 AND id=$3`,
       [id(salonId), user.id, tenantId],
     )
     if (!salon) throw new NotFoundException('سالن پیدا نشد.')
@@ -172,7 +238,8 @@ export class Access {
 
   async admin(req: Request) {
     const { user, tenantId } = await this.identity(req)
-    if (tenantId || !user.isAdmin) throw new ForbiddenException('اجازهٔ مدیریت پلتفرم را ندارید.')
+    if (tenantId || !user.isAdmin || !adminHost(req))
+      throw new ForbiddenException('اجازهٔ مدیریت پلتفرم را ندارید.')
     return user
   }
 }

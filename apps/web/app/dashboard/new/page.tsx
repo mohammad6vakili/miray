@@ -1,12 +1,6 @@
-'use client'
+import { platformSuffix, requestHost } from '@/lib/portal'
+import { OwnerWizard } from './OwnerWizard'
 
-import { useSearchParams } from 'next/navigation'
-import { planChoice } from '@/lib/salon-routes'
-import { useSalonSetup } from '../shared'
-import { SalonWizard } from './SalonWizard'
-
-export default function CreateSalon() {
-  const setup = useSalonSetup()
-  const query = useSearchParams()
-  return <SalonWizard mode="owner" {...setup} initialPlan={planChoice(query)} />
+export default async function CreateSalon() {
+  return <OwnerWizard suffix={platformSuffix(await requestHost())} />
 }

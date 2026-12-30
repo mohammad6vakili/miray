@@ -17,6 +17,8 @@ type Scope =
   | { slug: string }
   | { domain: string; domainPlans: string }
   | { contact: true }
+  | { launchHash: string }
+  | { customerUserId: string; salonId: string }
 
 const apiDir = join(root, 'apps/api')
 
@@ -74,6 +76,8 @@ export class Database implements OnModuleInit, OnModuleDestroy {
         await exec('GRANT SELECT ON payment_links, customer_checkouts TO miray_app')
         await exec('GRANT SELECT, INSERT, UPDATE (state,ref_id) ON sms_checkouts TO miray_app')
         await exec('GRANT SELECT, INSERT, UPDATE ON staff TO miray_app')
+        await exec('GRANT SELECT, INSERT, DELETE ON salon_launches TO miray_app')
+        await exec('GRANT SELECT, INSERT ON salon_customers TO miray_app')
         await exec('GRANT SELECT, INSERT, DELETE ON staff_branches TO miray_app')
         await exec('GRANT SELECT, INSERT ON sms_payments, sms_usage TO miray_app')
         await exec('GRANT UPDATE (status) ON sms_usage TO miray_app')

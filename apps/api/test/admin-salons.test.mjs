@@ -70,8 +70,8 @@ test('admin salon registration on behalf of an owner', async (t) => {
         await create({ ...data, ...change }, 400)
       const blocked = await create({ ...data, ownerPhone: adminPhone }, 400)
       assert.equal(blocked.code, 'ADMIN_OWNER')
-      const duplicate = await create({ ...data, ownerPhone: phone, ownerName }, 409)
-      assert.equal(duplicate.code, 'SALON_ALREADY_OWNED')
+      const mismatch = await create({ ...data, ownerPhone: phone }, 409)
+      assert.equal(mismatch.code, 'OWNER_NAME_MISMATCH')
       for (const slug of ['admin', 'AFTAB']) {
         const conflict = await create({ ...data, slug, plan: 'pro', months: 3 }, 409)
         assert.equal(conflict.code, 'SALON_SLUG_TAKEN')
@@ -110,8 +110,8 @@ test('admin salon registration on behalf of an owner', async (t) => {
         salon,
       )
       assert.ok(!payments.some((p) => p.salonId === salon.id))
-      const account = client(base)
-      await account.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
+      const account = client(base, salon.slug + '.localhost')
+      await client(base).send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
       const loggedIn = await account.login(ownerPhone)
       assert.equal(loggedIn.user.id, salon.owner.id)
       assert.deepEqual(
@@ -129,7 +129,7 @@ test('admin salon registration on behalf of an owner', async (t) => {
   )
 
   await t.test(
-    'concurrent registrations for one mobile create exactly one salon and one admin grant',
+    'concurrent admin registrations keep a single owner and separate salons and grants',
     async () => {
       const grant = { ...data, ownerPhone: '09120000003', plan: 'pro', months: 3 }
       const pending = client(base)
@@ -138,31 +138,35 @@ test('admin salon registration on behalf of an owner', async (t) => {
         admin.request(path, 'POST', { ...grant, slug: 'lily' }),
         admin.request(path, 'POST', { ...grant, slug: 'iris', ownerPhone: '+۹۸۹۱۲۰۰۰۰۰۰۳' }),
       ])
-      const [created, conflict] = results.sort((a, b) => a.status - b.status)
-      assert.equal(created.status, 201)
-      assert.equal(conflict.status, 409)
-      assert.equal(conflict.result.code, 'SALON_ALREADY_OWNED')
-      const salon = created.result
-      assert.equal(salon.plan, grant.plan)
-      assert.ok(Date.parse(salon.expiresAt) > Date.now())
-      await pending.send('/salons/' + salon.id + '/settings', 'GET', undefined, 401)
+      assert.deepEqual(
+        results.map(({ status }) => status),
+        [201, 201],
+      )
+      const [one, two] = results.map(({ result }) => result)
+      assert.equal(one.owner.id, two.owner.id)
+      assert.notEqual(one.id, two.id)
+      await pending.send('/salons/' + one.id + '/settings', 'GET', undefined, 401)
       const { users, salons, payments } = await admin.send('/admin')
       assert.equal(users.filter((u) => u.phone === grant.ownerPhone).length, 1)
-      assert.equal(salons.filter((s) => s.owner.phone === grant.ownerPhone).length, 1)
-      const grants = payments.filter((p) => p.salonId === salon.id)
-      assert.equal(grants.length, 1)
-      assert.equal(grants[0].source, 'admin')
-      assert.equal(grants[0].action, 'grant')
-      assert.equal(grants[0].amount, 0)
-      assert.equal(grants[0].plan, grant.plan)
-      assert.equal(grants[0].months, grant.months)
-      assert.equal(grants[0].expiresAt, salon.expiresAt)
+      assert.equal(salons.filter((s) => s.owner.phone === grant.ownerPhone).length, 2)
+      for (const salon of [one, two]) {
+        assert.equal(salon.plan, grant.plan)
+        assert.ok(Date.parse(salon.expiresAt) > Date.now())
+        const grants = payments.filter((p) => p.salonId === salon.id)
+        assert.equal(grants.length, 1)
+        assert.equal(grants[0].source, 'admin')
+        assert.equal(grants[0].action, 'grant')
+        assert.equal(grants[0].amount, 0)
+        assert.equal(grants[0].plan, grant.plan)
+        assert.equal(grants[0].months, grant.months)
+        assert.equal(grants[0].expiresAt, salon.expiresAt)
+      }
     },
   )
 
   await t.test('existing staff gain ownership without losing their identity or staff access', async () => {
     const host = await create({ ...data, ownerPhone: '09120000004', slug: 'orchid', plan: 'pro', months: 1 })
-    const manager = client(base)
+    const manager = client(base, 'orchid.localhost')
     await manager.login(host.owner.phone)
     const salonPath = '/salons/' + host.id
     const { branches } = await manager.send(salonPath + '/settings')
@@ -178,7 +182,7 @@ test('admin salon registration on behalf of an owner', async (t) => {
       role: 'member',
     })
     await manager.send(staff + '/' + member.id, 'PATCH', { version: member.version, invited: true })
-    const teammate = client(base)
+    const teammate = client(base, 'orchid.localhost')
     const before = await teammate.login(member.phone)
     assert.equal(before.salons[0].staff.id, member.id)
     const application = { ...data, slug: 'daisy', ownerPhone: member.phone }
@@ -187,14 +191,11 @@ test('admin salon registration on behalf of an owner', async (t) => {
     assert.deepEqual(await teammate.send('/me'), before)
     const personal = await create({ ...application, ownerName: member.name })
     assert.equal(personal.owner.id, before.user.id)
-    const after = await teammate.send('/me')
+    assert.deepEqual(await teammate.send('/me'), before)
+    const after = await client(base, 'daisy.localhost').login(member.phone)
     assert.deepEqual(after.user, before.user)
     assert.deepEqual(
-      after.salons.filter((s) => s.staff),
-      before.salons,
-    )
-    assert.deepEqual(
-      after.salons.filter((s) => !s.staff).map((s) => s.id),
+      after.salons.map((s) => s.id),
       [personal.id],
     )
   })

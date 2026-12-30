@@ -270,17 +270,17 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await tenant.send(a.path, 'PATCH', { name: 'Blocked' }, 404)
       await tenant.send('/admin', 'GET', undefined, 403)
       const root = client(base)
-      assert.equal((await root.login(phone)).salons[0].staff.id, first.id)
+      assert.deepEqual((await root.login(phone)).salons, [])
       const disabled = await a.edit(member, { enabled: false })
       assert.ok(!disabled.active && disabled.invited)
       await tenant.send('/me', 'GET', undefined, 403)
       assert.deepEqual((await root.send('/me')).salons, [])
       const reenabled = await a.edit(disabled, { enabled: true })
-      assert.equal((await root.send('/me')).salons[0].staff.id, member.id)
+      assert.equal((await tenant.send('/me')).salons[0].staff.id, member.id)
       const revoked = await a.edit(reenabled, { invited: false })
       assert.ok(!revoked.invited && !revoked.joined)
       await tenant.send(a.staff, 'GET', undefined, 403)
-      await root.send(a.staff, 'GET', undefined, 404)
+      await root.send(a.staff, 'GET', undefined, 403)
       await a.edit(revoked, { invited: true })
       await tenant.send('/me', 'GET', undefined, 403)
       assert.deepEqual((await root.send('/me')).salons, [])
@@ -307,31 +307,22 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
     await owner.send('/me', 'GET', undefined, 401)
     const staffOnly = await owner.login(phone)
     assert.equal(staffOnly.user.name, north.name)
-    assert.deepEqual(
-      staffOnly.salons.map((s) => s.staff.id),
-      [north.id],
-    )
-
-    // A prior invitation must not consume the account's one ownership slot.
+    assert.deepEqual(staffOnly.salons, [])
     const a = await create('personal', 'pro', account)
     const south = await c.invite(phone, { kind: 'employee', role: 'reception' })
     const mixed = await owner.login(phone)
     assert.equal(mixed.user.id, staffOnly.user.id)
-    assert.equal(mixed.user.name, account.ownerName)
+    assert.equal(mixed.user.name, north.name)
     assert.deepEqual(
-      mixed.salons.filter((s) => !s.staff).map((s) => s.id),
+      mixed.salons.map((s) => s.id),
       [a.salon.id],
     )
-    assert.deepEqual(mixed.salons.flatMap((s) => s.staff?.id ?? []).sort(), [north.id, south.id].sort())
-    await owner.send(
-      '/salons',
-      'POST',
-      { name: 'سالن دوم', slug: 'another', ownerName: account.ownerName },
-      409,
-    )
+    const southLogin = await client(base, 'team-south.localhost').login(phone)
+    assert.equal(southLogin.user.id, mixed.user.id)
+    assert.equal(southLogin.salons[0].staff.id, south.id)
     await owner.send(a.path + '/settings')
     await owner.send(b.path + '/settings', 'GET', undefined, 404)
-    await owner.send(c.staff + '/export', 'GET', undefined, 403)
+    await owner.send(c.staff + '/export', 'GET', undefined, 404)
 
     const tenant = client(base, 'team-north.localhost')
     const session = await tenant.login(phone)
@@ -356,10 +347,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
 
     await b.edit(north, { invited: false })
     await tenant.send('/me', 'GET', undefined, 403)
-    assert.deepEqual(
-      (await owner.send('/me')).salons.map((s) => s.id).sort(),
-      [a.salon.id, c.salon.id].sort(),
-    )
+    assert.deepEqual((await owner.send('/me')).salons.map((s) => s.id).sort(), [a.salon.id])
     await a.addBranch('شعبهٔ جدید')
     assert.equal((await a.read()).branches.length, 2)
   })
@@ -376,8 +364,8 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       const manager = await a.invite('09121110009', { kind: 'employee', role: 'manager' })
       const reception = await a.invite('09121110010', { kind: 'employee', role: 'reception' })
       const peer = await a.add('09121110011', { kind: 'employee', role: 'manager' })
-      const lead = client(base)
-      const desk = client(base)
+      const lead = client(base, 'staff-roles.localhost')
+      const desk = client(base, 'staff-roles.localhost')
       assert.equal((await lead.login(manager.phone)).user.name, manager.name)
       await desk.login(reception.phone)
       const roster = await lead.send(a.staff)
@@ -441,7 +429,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       await a.grant('pro')
       const north = await a.addBranch('دفتر دوم')
       const sixth = await a.invite('09121110107', { branchIds: [a.main, north] })
-      const person = client(base)
+      const person = client(base, 'staff-capacity.localhost')
       await person.login(sixth.phone)
       assert.equal((await a.read()).providerLimit, 20)
       await a.grant('base')
@@ -450,7 +438,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       assert.equal(reduced.members.filter((m) => m.active && m.kind === 'provider').length, 5)
       assert.equal(find(reduced, employee.id).active, true)
       assert.ok(!find(reduced, sixth.id).active && find(reduced, sixth.id).enabled)
-      assert.deepEqual((await person.send('/me')).salons, [])
+      await person.send('/me', 'GET', undefined, 403)
       const paused = await a.edit(providers[0], { enabled: false })
       assert.equal(find(await a.read(), sixth.id).active, true)
       assert.equal((await person.send('/me')).salons[0].staff.id, sixth.id)
@@ -459,7 +447,7 @@ test('staff records, access grants and branch-scoped permissions', async (t) => 
       assert.equal((await a.read()).providerLimit, null)
       await a.edit(paused, { enabled: true })
       await admin.send('/admin' + a.path, 'PATCH', { suspended: true })
-      assert.deepEqual((await person.send('/me')).salons, [])
+      await person.send('/me', 'GET', undefined, 403)
       await owner.send(a.staff, 'POST', entry('09121110108', [a.main]), 403)
       await admin.send('/admin' + a.path, 'PATCH', { suspended: false })
       assert.equal((await person.send('/me')).salons[0].staff.id, sixth.id)

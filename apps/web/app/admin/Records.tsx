@@ -237,13 +237,18 @@ function list({ data, open, view }: Props & { view: RecordView }): Listing {
         })),
       }
     case 'users': {
-      const owned = new Map(data.salons.map((salon) => [salon.owner.id, salon.name]))
+      const owned = new Map<string, string[]>()
+      for (const salon of data.salons) {
+        const names = owned.get(salon.owner.id) ?? []
+        names.push(salon.name)
+        owned.set(salon.owner.id, names)
+      }
       return {
-        headings: ['نام', 'موبایل', 'نقش', 'سالن ثبت‌شده'],
+        headings: ['نام', 'موبایل', 'نقش', 'سالن‌های ثبت‌شده'],
         placeholder: 'نام، شماره موبایل یا نام سالن',
         filters: ['کاربر', 'مالک سالن', 'مدیر میرای'],
         items: data.users.map((u) => {
-          const salonName = owned.get(u.id)
+          const salonName = owned.get(u.id)?.join('، ')
           const role = userRole(u, !!salonName)
           return {
             key: u.id,

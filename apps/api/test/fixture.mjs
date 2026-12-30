@@ -34,7 +34,7 @@ export const invalidFullNames = [
 export function ownerFactory(base) {
   let sequence = 0
   return async () => {
-    const owner = client(base)
+    const owner = client(base, 'localhost', new Map(), { followLaunch: true })
     const phone = '09129' + String(++sequence).padStart(6, '0')
     assert.deepEqual(await owner.login(phone), { needsSalon: true, phone })
     return { owner, phone, ownerName: 'نگار رضایی' }
@@ -97,8 +97,9 @@ export function callback(checkout, status = 'OK') {
   return { checkoutId: checkout.checkoutId, authority: url.pathname.split('/').at(-1), status }
 }
 
-export function client(base, host = 'localhost', cookies = new Map()) {
-  async function raw(path, method = 'GET', data, overrideHost = host) {
+export function client(base, host = 'localhost', cookies = new Map(), { followLaunch = false } = {}) {
+  let currentHost = host
+  async function raw(path, method = 'GET', data, overrideHost = currentHost) {
     const response = await fetch(base + path, {
       method,
       headers: {
@@ -127,15 +128,34 @@ export function client(base, host = 'localhost', cookies = new Map()) {
       expected ?? (method === 'POST' ? 201 : 200),
       method + ' ' + path + ' ' + JSON.stringify(result),
     )
+    if (followLaunch && path === '/salons' && method === 'POST' && result.launch) {
+      await send(
+        '/auth/launch',
+        'POST',
+        { token: result.launch.token },
+        201,
+        new URL(result.launch.origin).host,
+      )
+      currentHost = new URL(result.launch.origin).host
+    }
     return result
   }
   async function login(phone) {
-    const attempt = await request('/auth/login', 'POST', { phone, password: testPassword })
+    const attempt = await request('/auth/login', 'POST', {
+      phone,
+      password: testPassword,
+      intent: currentHost === 'localhost' ? 'setup' : 'workspace',
+    })
     if (attempt.status === 201) return attempt.result
     assert.equal(attempt.status, 401)
     await send('/auth/request', 'POST', { phone })
     return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
   }
-  const copy = () => client(base, host, new Map(cookies))
-  return { send, login, request, raw, copy }
+  const copy = () => client(base, currentHost, new Map(cookies))
+  async function openSalon(salon) {
+    const tenant = client(base, new URL(salon.launch.origin).host)
+    await tenant.send('/auth/launch', 'POST', { token: salon.launch.token })
+    return tenant
+  }
+  return { send, login, request, raw, copy, openSalon }
 }

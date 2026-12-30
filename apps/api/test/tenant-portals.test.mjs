@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { randomUUID } from 'node:crypto'
+import { adminPhone, boot, callback, client, ownerPhone, salonContact, testPassword } from './fixture.mjs'
+
+test('one identity uses separate salon sessions, roles and payments', async (t) => {
+  const base = await boot(t)
+  const root = client(base, 'localhost:3412')
+  const admin = client(base, 'localhost')
+  const ownerName = 'آوا مدنی'
+  const credentials = { phone: ownerPhone, password: testPassword }
+  const setup = { ...salonContact, ownerName, name: 'سالن یاس' }
+  const passwordLogin = (account, phone, intent) =>
+    account.send('/auth/login', 'POST', { phone, password: testPassword, intent })
+
+  assert.deepEqual(await root.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
+  const salon = await root.send('/salons', 'POST', { ...setup, slug: 'yas' })
+  assert.equal(salon.launch.origin, 'http://yas.localhost:3412')
+  const one = client(base, 'yas.localhost:3412')
+  const impostor = client(base, 'laleh.localhost:3412')
+  assert.deepEqual((await root.send('/me')).salons, [])
+  await root.send('/salons/' + salon.id + '/settings', 'GET', undefined, 403)
+  await root.copy().send('/me', 'GET', undefined, 401, 'yas.localhost:3412')
+  await root.send('/auth/login', 'POST', credentials, 403)
+  const second = await root.send('/salons', 'POST', { ...setup, name: 'سالن لاله', slug: 'laleh' })
+  await impostor.send('/auth/launch', 'POST', { token: salon.launch.token }, 401)
+  const double = await Promise.all([
+    one.request('/auth/launch', 'POST', { token: salon.launch.token }),
+    client(base, 'yas.localhost:3412').request('/auth/launch', 'POST', { token: salon.launch.token }),
+  ])
+  assert.deepEqual(double.map((attempt) => attempt.status).sort(), [201, 401])
+  if (double[0].status !== 201) await passwordLogin(one, ownerPhone)
+  assert.deepEqual(
+    new Set((await root.send('/salons/mine')).map(({ id }) => id)),
+    new Set([salon.id, second.id]),
+  )
+  await one.send('/salons/mine', 'GET', undefined, 403)
+  const two = client(base, 'laleh.localhost:3412')
+  await two.send('/auth/launch', 'POST', { token: second.launch.token })
+  assert.equal((await one.send('/me')).user.id, (await two.send('/me')).user.id)
+  assert.deepEqual(
+    (await one.send('/me')).salons.map(({ id }) => id),
+    [salon.id],
+  )
+  const { branches } = await one.send('/salons/' + salon.id + '/settings')
+  assert.equal(branches.length, 1)
+  await two.send('/salons/' + salon.id + '/wallet', 'GET', undefined, 404)
+  await one.send('/salons/' + second.id + '/payments', 'GET', undefined, 404)
+
+  const pathToPay = '/salons/' + salon.id
+  const choice = { plan: 'pro', months: 1 }
+  const quote = await one.send(pathToPay + '/subscription/quote', 'POST', choice)
+  const payment = callback(
+    await one.send(pathToPay + '/subscribe', 'POST', {
+      ...choice,
+      quoteId: quote.id,
+      requestId: randomUUID(),
+    }),
+  )
+  await two.send(pathToPay + '/subscription/verify', 'POST', payment, 404)
+  await two.send('/salons/' + second.id + '/subscription/verify', 'POST', payment, 404)
+  assert.equal((await one.send(pathToPay + '/subscription/verify', 'POST', payment)).status, 'paid')
+  assert.equal((await two.send('/me')).salons[0].plan, null)
+
+  // A shared owner must reauthenticate if a custom hostname is reassigned.
+  await passwordLogin(admin, adminPhone)
+  const domain = 'salon.example.org'
+  await one.send(pathToPay + '/domain', 'POST', { domain })
+  await admin.send('/admin' + pathToPay, 'PATCH', { domain, domainStatus: 'active' })
+  const custom = client(base, domain)
+  assert.equal((await passwordLogin(custom, ownerPhone)).tenantId, salon.id)
+  await one.send(pathToPay + '/domain', 'DELETE')
+  const secondPath = '/salons/' + second.id
+  const current = (await two.send('/me')).salons[0]
+  await admin.send('/admin' + secondPath, 'PATCH', {
+    plan: 'pro',
+    months: 1,
+    billingRevision: current.billingRevision,
+    requestId: randomUUID(),
+  })
+  await two.send(secondPath + '/domain', 'POST', { domain })
+  await admin.send('/admin' + secondPath, 'PATCH', { domain, domainStatus: 'active' })
+  await custom.send('/me', 'GET', undefined, 401)
+  assert.equal((await passwordLogin(custom, ownerPhone)).tenantId, second.id)
+
+  await one.send('/admin', 'GET', undefined, 403)
+  await client(base, 'yas.localhost').send(
+    '/auth/login',
+    'POST',
+    { phone: adminPhone, password: testPassword },
+    403,
+  )
+  const fromAdmin = await admin.send('/admin/salons', 'POST', {
+    ...setup,
+    ownerPhone,
+    slug: 'yas-admin',
+    plan: 'base',
+    months: 1,
+  })
+  assert.equal(fromAdmin.owner.id, (await one.send('/me')).user.id)
+  const rosterHost = client(base, 'yas-admin.localhost')
+  await passwordLogin(rosterHost, ownerPhone)
+  const path = '/salons/' + fromAdmin.id + '/staff'
+  const roster = await rosterHost.send(path)
+  const profile = await rosterHost.send(path, 'POST', {
+    phone: ownerPhone,
+    name: ownerName,
+    ownProfile: true,
+    role: 'member',
+    kind: 'provider',
+    branchIds: [roster.branches[0].id],
+  })
+  assert.equal((await rosterHost.send('/me')).salons[0].provider.id, profile.members[0].id)
+
+  const workerPhone = '09124567890'
+  const worker = await rosterHost.send(path, 'POST', {
+    phone: workerPhone,
+    name: 'ترانه فراهانی',
+    role: 'member',
+    kind: 'provider',
+    password: testPassword,
+    branchIds: [roster.branches[0].id],
+  })
+  const added = worker.members.find((row) => row.phone === workerPhone)
+  await rosterHost.send(path + '/' + added.id, 'PATCH', { invited: true, version: added.version }, 200)
+  const team = client(base, 'yas-admin.localhost')
+  assert.equal((await passwordLogin(team, workerPhone)).salons[0].staff.kind, 'provider')
+  await two.send('/auth/login', 'POST', { phone: workerPhone, password: testPassword }, 403)
+  const otherRegistered = await admin.send('/admin/salons', 'POST', {
+    ...setup,
+    ownerPhone,
+    slug: 'another-team',
+    plan: 'base',
+    months: 1,
+  })
+  const otherTeam = client(base, 'another-team.localhost')
+  await passwordLogin(otherTeam, ownerPhone)
+  const otherPath = '/salons/' + otherRegistered.id + '/staff'
+  const otherRoster = await otherTeam.send(otherPath)
+  const otherStaff = await otherTeam.send(otherPath, 'POST', {
+    phone: workerPhone,
+    name: 'ترانه فراهانی',
+    role: 'reception',
+    kind: 'employee',
+    password: 'does-not-overwrite-password',
+    branchIds: [otherRoster.branches[0].id],
+  })
+  const member = otherStaff.members[0]
+  await otherTeam.send(otherPath + '/' + member.id, 'PATCH', { invited: true, version: member.version }, 200)
+  const secondJob = await passwordLogin(client(base, 'another-team.localhost'), workerPhone)
+  assert.equal(secondJob.salons[0].staff.kind, 'employee')
+  assert.equal(secondJob.user.id, (await team.send('/me')).user.id)
+
+  const customer = client(base, 'yas.localhost:3412')
+  const phone = '09121110000'
+  await customer.send('/auth/start', 'POST', { phone }, 403)
+  assert.deepEqual(await customer.send('/auth/start', 'POST', { phone, intent: 'customer' }), {
+    step: 'code',
+  })
+  const registration = await customer.send('/auth/verify', 'POST', {
+    phone,
+    code: '1234',
+    intent: 'customer',
+    name: 'سارا نوری',
+    password: testPassword,
+  })
+  assert.equal(registration.customer.id, salon.id)
+  assert.equal((await customer.send('/me')).customer.id, salon.id)
+  assert.equal(
+    (await passwordLogin(client(base, 'laleh.localhost:3412'), phone, 'customer')).user.id,
+    registration.user.id,
+  )
+  const dual = client(base, 'yas.localhost:3412')
+  await passwordLogin(dual, ownerPhone, 'customer')
+  await dual.send('/salons/' + salon.id + '/settings', 'GET', undefined, 403)
+  await dual.send(
+    '/me/password',
+    'PATCH',
+    { currentPassword: testPassword, password: 'new-valid-password-2026' },
+    200,
+  )
+  assert.equal((await dual.send('/me')).customer.id, salon.id)
+  await one.send('/me', 'GET', undefined, 401)
+})

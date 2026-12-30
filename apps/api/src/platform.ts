@@ -145,9 +145,6 @@ export class AdminController {
           : await q<{ id: string }>('SELECT id FROM users WHERE phone=$1', [ownerPhone])
         const ownerId = created?.id ?? existing?.id
         if (!ownerId) throw new BadRequestException('رمز عبور مالک جدید را وارد کنید.')
-        // Take the unique ownership claim before locking an existing profile, in the same
-        // order as self-registration. A name mismatch rolls back the whole operation.
-        let salon = await insertSalon(q, ownerId, draft)
         const owner =
           created ??
           found(
@@ -163,6 +160,7 @@ export class AdminController {
           })
         }
 
+        let salon = await insertSalon(q, ownerId, draft)
         if ('plan' in data || 'months' in data) {
           salon = await this.subscriptions.grantByAdmin(q, salon.id, admin.id, {
             plan: data.plan,

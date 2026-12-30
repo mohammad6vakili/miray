@@ -4,7 +4,7 @@ import { adminPhone, boot, client, ownerPhone, salonContact, testPassword } from
 
 test('password login, purpose-bound OTP, password rotation and 24-hour sessions', async (t) => {
   const base = await boot(t)
-  const owner = client(base)
+  const owner = client(base, 'localhost', new Map(), { followLaunch: true })
   const resetter = client(base)
   const phone = ownerPhone
   const code = '1234'
@@ -71,7 +71,7 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
   await resetter.send('/me', 'GET', undefined, 401)
   await resetter.send('/auth/login', 'POST', { phone, password }, 401)
   assert.equal(
-    (await resetter.send('/auth/login', 'POST', { phone, password: resetPassword })).user.id,
+    (await resetter.send('/auth/login', 'POST', { phone, password: resetPassword, intent: 'setup' })).user.id,
     loggedIn.user.id,
   )
   assert.equal((await client(base).login(adminPhone)).user.isAdmin, true)

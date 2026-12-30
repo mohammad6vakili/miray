@@ -53,14 +53,11 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
   await assert.rejects(platform('UPDATE salons SET owner_id=$1 WHERE id=$2', [admin.id, a.id]), {
     code: '42501',
   })
-  await assert.rejects(
-    platform("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Duplicate','duplicate')", [alice.id]),
-    { code: '23505' },
+  const [second] = await platform(
+    "INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Second','second') RETURNING id, owner_id",
+    [alice.id],
   )
-  await assert.rejects(platform('UPDATE salons SET owner_id=$1 WHERE id=$2', [alice.id, b.id]), {
-    code: '23505',
-  })
-  for (const salon of [a, b, c]) {
+  for (const salon of [a, b, c, second]) {
     await platform("INSERT INTO tickets(salon_id,name,phone,message) VALUES ($1,'demo','000','hello')", [
       salon.id,
     ])
@@ -75,10 +72,10 @@ test('RLS blocks unfiltered reads, writes and scope leaks even without controlle
 
   for (const table of ['salons', 'payments', 'tickets']) {
     const sql = 'SELECT ' + (table === 'salons' ? 'id' : 'salon_id AS id') + ' FROM ' + table
-    assert.equal((await platform(sql)).length, 3)
+    assert.equal((await platform(sql)).length, 4)
     assert.deepEqual(await db.query(sql), [])
     assert.deepEqual(await tenant(sql), [{ id: a.id }])
-    assert.deepEqual(await owned(sql), [{ id: a.id }])
+    assert.deepEqual(new Set((await owned(sql)).map(({ id }) => id)), new Set([a.id, second.id]))
     assert.deepEqual(await db.scoped({ ownerId: bob.id })(sql), [{ id: b.id }])
     assert.deepEqual(await mismatch(sql), [])
     assert.deepEqual(await db.query(sql), [])

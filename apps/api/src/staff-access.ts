@@ -5,6 +5,7 @@ import {
   plans,
   type Salon,
   type StaffRole,
+  type StaffKind,
 } from '../../../packages/contracts/index.js'
 import type { Database, Query } from './database.js'
 import { activeBranches, termColumns } from './salon-state.js'
@@ -38,13 +39,13 @@ export const assignedBranches = `ARRAY(SELECT branch_id FROM staff_branches b
 type Grant = { id: string; salonId: string; ownerId: string; invitedAt: string }
 
 // A session predating a grant cannot pick up access by refreshing its cookie.
-// Only a fresh OTP (no existing session token) can accept a new invitation.
+// Only a fresh sign-in (no existing session token) can accept a new invitation.
 export function invitations(db: Database, userId: string, salonId: string | null, token?: string) {
   return db.scoped({ staffUserId: userId, salonId })<Grant>(
     `SELECT id, salon_id AS "salonId", owner_id AS "ownerId", invited_at::text AS "invitedAt"
        FROM staff WHERE enabled AND user_id=$1 AND ($2::uuid IS NULL OR salon_id=$2)
-       AND ($3::text IS NULL OR (joined_at IS NOT NULL AND invited_at <=
-         (SELECT signed_in_at FROM sessions WHERE user_id=$1 AND token_hash=$3)))
+       AND ($3::text IS NULL OR (joined_at IS NOT NULL AND (owner_id=user_id OR invited_at <=
+         (SELECT signed_in_at FROM sessions WHERE user_id=$1 AND token_hash=$3))))
        ORDER BY created_at DESC, id`,
     [userId, salonId, token ?? null],
   )
@@ -74,8 +75,8 @@ export async function staffSalons(
         )
         const limit = providerLimit(salon, salon.at)
         if (limit === 0) return null
-        const [member] = await q<{ name: string; role: StaffRole; joined: boolean }>(
-          `SELECT name,role,joined_at IS NOT NULL AS joined FROM staff s WHERE s.salon_id=$1
+        const [member] = await q<{ name: string; role: StaffRole; kind: StaffKind; joined: boolean }>(
+          `SELECT name,role,kind,joined_at IS NOT NULL AS joined FROM staff s WHERE s.salon_id=$1
              AND ${activeStaff} AND s.id=$4 AND s.user_id=$5 AND s.invited_at=$6`,
           [salon.id, branchCapacity(salon, salon.at.getTime()), limit, grant.id, userId, grant.invitedAt],
         )
@@ -105,7 +106,7 @@ export async function staffSalons(
           domain: null,
           domainStatus: null,
           domainNote: '',
-          staff: { id: grant.id, role: member.role, name: member.name },
+          staff: { id: grant.id, role: member.role, name: member.name, kind: member.kind },
         }
       },
       { ownerId: grant.ownerId, salonId: grant.salonId },

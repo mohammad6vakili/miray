@@ -1,4 +1,6 @@
 import type { BackAction } from '@/components/BackLink'
+import { useDashboard } from '../shared'
+
 import { useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -67,10 +69,8 @@ export function accessLabel(member: StaffMember) {
 function InviteText({ salon, member, close, back }: Pick<Props, 'salon' | 'member' | 'close' | 'back'>) {
   const box = useRef<HTMLParagraphElement>(null)
   const [copied, setCopied] = useState<'done' | 'manual'>()
-  const local = /^(.*\.)?localhost$|^127\.0\.0\.1$/.test(location.hostname)
-  const url = local
-    ? location.protocol + '//' + salon.slug + '.localhost' + (location.port ? ':' + location.port : '')
-    : 'https://' + salon.slug + '.getmiray.ir'
+  const { workspaceOrigin } = useDashboard()
+  const url = workspaceOrigin ?? 'https://' + salon.slug + '.getmiray.ir'
   const text =
     'سلام ' +
     member.name +

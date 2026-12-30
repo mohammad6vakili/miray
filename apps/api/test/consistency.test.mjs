@@ -6,7 +6,7 @@ import { adminPhone, boot, callback, client, ownerPhone, salonContact } from './
 test('tenant login, overlapping subscription and domain updates, and admin follow-up', async (t) => {
   const base = await boot(t)
   const admin = client(base)
-  const owner = client(base)
+  const owner = client(base, 'localhost', new Map(), { followLaunch: true })
   await admin.login(adminPhone)
   await owner.login(ownerPhone)
   const salon = await owner.send('/salons', 'POST', {
@@ -22,11 +22,17 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
     async () => {
       const tenant = client(base, 'nastaran.localhost')
       const unknown = '09127777777'
-      await tenant.send('/auth/request', 'POST', { phone: unknown })
-      await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234' }, 400, 'localhost')
-      await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234' }, 403)
-      await tenant.send('/auth/request', 'POST', { phone: unknown })
-      await tenant.send('/auth/verify', 'POST', { phone: unknown, code: '1234', name: 'لاله میرزایی' }, 403)
+      await tenant.send('/auth/request', 'POST', { phone: unknown }, 403)
+      const proof = {
+        phone: unknown,
+        code: '1234',
+        intent: 'customer',
+        name: 'لاله میرزایی',
+        password: salonContact.password,
+      }
+      await tenant.send('/auth/start', 'POST', { phone: unknown, intent: 'customer' })
+      await tenant.send('/auth/verify', 'POST', proof, 400, 'localhost')
+      await tenant.send('/auth/verify', 'POST', { ...proof, intent: 'workspace' }, 403)
       await tenant.send('/me', 'GET', undefined, 401)
       assert.ok(!(await admin.send('/admin')).users.some((u) => u.phone === unknown))
     },

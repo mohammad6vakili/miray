@@ -327,7 +327,7 @@ export function Actions({ busy, data, detail: { type, id }, open, back, onClose,
   if (type === 'users') {
     const user = data.users.find((u) => u.id === id)
     if (user) {
-      const owned = data.salons.find((s) => s.owner.id === user.id)
+      const owned = data.salons.filter((s) => s.owner.id === user.id)
       return show(
         'مشخصات کاربر',
         <>
@@ -335,19 +335,18 @@ export function Actions({ busy, data, detail: { type, id }, open, back, onClose,
             rows={[
               ['نام', user.name],
               ['شماره موبایل', mobile(user.phone)],
-              ['نقش', userRole(user, !!owned)],
+              ['نقش', userRole(user, owned.length > 0)],
             ]}
           />
           {!user.isAdmin && (
             <>
-              <h3>سالن ثبت‌شده</h3>
-              {owned ? (
-                showSalon(owned.id)
-              ) : (
-                <Link className={styles.secondary} href={'/admin?tab=salons&create=1&user=' + user.id}>
-                  ایجاد سالن برای این کاربر
-                </Link>
-              )}
+              {owned.length > 0 && <h3>سالن‌های ثبت‌شده</h3>}
+              {owned.map((salon) => (
+                <div key={salon.id}>{showSalon(salon.id)}</div>
+              ))}
+              <Link className={styles.secondary} href={'/admin?tab=salons&create=1&user=' + user.id}>
+                ایجاد سالن برای این کاربر
+              </Link>
             </>
           )}
         </>,

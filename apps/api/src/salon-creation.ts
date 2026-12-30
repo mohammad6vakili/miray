@@ -6,16 +6,6 @@ import { branchAddress, field, fullName, parseSalonSlug, phone, unique, type Fie
 
 type Creator = 'owner' | 'admin'
 
-export function alreadyOwned(creator: Creator = 'owner') {
-  return new ConflictException({
-    code: 'SALON_ALREADY_OWNED',
-    message:
-      creator === 'admin'
-        ? 'صاحب این شماره قبلاً یک سالن ثبت کرده است.'
-        : 'با این شماره قبلاً یک سالن ثبت شده است. برای افزودن شعبه به «شعبه‌ها» بروید.',
-  })
-}
-
 export async function salonAvailability(db: Database, candidate: string): Promise<SlugAvailability> {
   const { slug, reserved } = parseSalonSlug(candidate)
   if (reserved) return { status: 'reserved' }
@@ -48,11 +38,10 @@ export async function insertSalon(q: Query, ownerId: string, draft: ReturnType<t
   const [salon] = await unique(
     q<Salon>(
       `INSERT INTO salons(owner_id,name,slug,province,city,address,phone) VALUES ($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (owner_id) DO NOTHING RETURNING ${salonColumns}`,
+       RETURNING ${salonColumns}`,
       [ownerId, name, slug, province, city, address, phone],
     ),
     slugConflict(creator, 'این آدرس قبلاً انتخاب شده است. آدرس دیگری وارد کنید.'),
   )
-  if (!salon) throw alreadyOwned(creator)
   return salon
 }

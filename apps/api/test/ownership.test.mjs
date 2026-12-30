@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { test } from 'node:test'
 import { adminPhone, boot, client, ownerPhone, salonContact } from './fixture.mjs'
 
-test('two sessions of one mobile account can register only one salon and one primary branch', async (t) => {
+test('two pending registrations create one identity and the verified account can add another salon', async (t) => {
   const base = await boot(t)
   const first = client(base)
   const second = client(base)
@@ -22,12 +22,11 @@ test('two sessions of one mobile account can register only one salon and one pri
     first.request('/salons', 'POST', choices[0]),
     second.request('/salons', 'POST', choices[1]),
   ])
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409])
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 401])
   const winner = results.findIndex((r) => r.status === 201)
   const salon = results[winner].result
   const loser = 1 - winner
   assert.equal(salon.slug, choices[winner].slug)
-  assert.equal(results[loser].result.code, 'SALON_ALREADY_OWNED')
 
   const primary = async (session) => {
     const { salons, user } = await session.send('/me')
@@ -48,13 +47,13 @@ test('two sessions of one mobile account can register only one salon and one pri
   await clients[loser].send('/salons/' + salon.id + '/settings', 'GET', undefined, 401)
   const signedIn = await clients[loser].login(ownerPhone)
   assert.equal(signedIn.user.id, (await clients[winner].send('/me')).user.id)
-  assert.equal(await primary(first), await primary(second))
+  const firstTenant = await clients[winner].openSalon(salon)
+  assert.ok(await primary(firstTenant))
 
   // A used slug conflicts separately. The losing slug and shared contact line remain usable.
   const other = client(base)
   const original = await other.login('09120000002')
   const conflict = await other.send('/salons', 'POST', choices[winner], 409)
-  assert.notEqual(conflict.code, 'SALON_ALREADY_OWNED')
   assert.match(conflict.message, /آدرس/)
   assert.deepEqual(await other.send('/me'), original)
   const admin = client(base)
@@ -86,7 +85,8 @@ test('onboarding requires complete contact details and saves them on the primary
   assert.deepEqual(await owner.send('/me'), pending)
   assert.deepEqual(await owner.send(availability), { status: 'available' })
   const salon = await owner.send('/salons', 'POST', data)
-  const { branches } = await owner.send('/salons/' + salon.id + '/settings')
+  const tenant = await owner.openSalon(salon)
+  const { branches } = await tenant.send('/salons/' + salon.id + '/settings')
   assert.equal(salon.plan, null)
   assert.equal(branches.length, 1)
   assert.equal(branches[0].primary, true)
@@ -96,7 +96,7 @@ test('onboarding requires complete contact details and saves them on the primary
   }
 })
 
-test('legacy ownership conflicts stop the migration without losing either salon or its branches', async (t) => {
+test('older data with multiple salons per account upgrades without losing salons or primary branches', async (t) => {
   const db = new PGlite()
   t.after(() => db.close())
   const dir = new URL('../migrations/', import.meta.url)
@@ -108,10 +108,8 @@ test('legacy ownership conflicts stop the migration without losing either salon 
     if (name.endsWith('.sql') && name < '012') await migrate(name)
   }
   const {
-    rows: [first, second],
-  } = await db.query(
-    "INSERT INTO users(phone,name) VALUES ('09120000001','آوا مدنی'),('09120000002','نازنین پارسا') RETURNING id",
-  )
+    rows: [first],
+  } = await db.query("INSERT INTO users(phone,name) VALUES ('09120000001','آوا مدنی') RETURNING id")
   await db.query("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Yas','yas'),($1,'Laleh','laleh')", [
     first.id,
   ])
@@ -123,14 +121,10 @@ test('legacy ownership conflicts stop the migration without losing either salon 
     ).rows
   const before = await records()
   assert.equal(before.length, 2)
-  const migration = '012_one_salon_per_owner.sql'
-  await assert.rejects(migrate(migration), { code: '23505' })
+  for (const name of (await readdir(dir)).sort()) {
+    if (name.endsWith('.sql') && name >= '012') await migrate(name)
+  }
   assert.deepEqual(await records(), before)
-  await db.query("UPDATE salons SET owner_id=$1 WHERE slug='laleh'", [second.id])
-  await migrate(migration)
-  assert.deepEqual(await records(), before)
-  await assert.rejects(db.query("UPDATE salons SET owner_id=$1 WHERE slug='laleh'", [first.id]), {
-    code: '23505',
-    constraint: 'salons_one_per_owner',
-  })
+  await db.query("INSERT INTO salons(owner_id,name,slug) VALUES ($1,'Third','third')", [first.id])
+  assert.equal((await records()).length, 3)
 })

@@ -14,20 +14,22 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { BranchAddress, Payment, Salon } from '../../../packages/contracts/index.js'
+import type { BranchAddress, Payment, Salon, SalonCreated } from '../../../packages/contracts/index.js'
 import {
   Access,
   domainEligible,
+  hash,
   hostOf,
   issueSession,
   paymentOrigin,
   salonColumns,
+  salonOrigin,
   sessionHash,
 } from './access.js'
 import { Database } from './database.js'
-import { alreadyOwned, insertSalon, salonAvailability, salonDraft } from './salon-creation.js'
+import { insertSalon, salonAvailability, salonDraft } from './salon-creation.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
 import { branchAddress, domain, field, phone, unique, type Fields } from './validation.js'
@@ -41,34 +43,37 @@ export class SalonsController {
     @Inject(SmsService) private sms: SmsService,
   ) {}
 
-  private async ensureNoSalon(ownerId: string) {
-    const [owned] = await this.db.scoped({ ownerId })('SELECT 1 FROM salons WHERE owner_id=$1', [ownerId])
-    if (owned) throw alreadyOwned()
-  }
-
-  private async creationUser(req: Request) {
-    const registration = await this.access.registration(req)
-    if (registration) return registration
-    const { user, tenantId } = await this.access.salonAccount(req)
-    if (tenantId) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
-    await this.ensureNoSalon(user.id)
-    return user
+  @Get('mine')
+  async ownedAddresses(@Req() req: Request) {
+    const user = await this.access.setup(req)
+    if ('needsSalon' in user) return []
+    const salons = await this.db.scoped({ ownerId: user.id })<Pick<Salon, 'id' | 'name' | 'slug'>>(
+      'SELECT id,name,slug FROM salons WHERE owner_id=$1 ORDER BY created_at DESC, id',
+      [user.id],
+    )
+    return salons.map(({ id, name, slug }) => ({ id, name, url: salonOrigin(req, slug) }))
   }
 
   @Get('availability/:slug')
   async availability(@Req() req: Request, @Param('slug') candidate: string) {
-    await this.creationUser(req)
+    await this.access.setup(req)
     return salonAvailability(this.db, candidate)
   }
 
   @Post()
-  async create(@Req() req: Request, @Body() data: Fields, @Res({ passthrough: true }) res: Response) {
-    const user = await this.creationUser(req)
+  async create(
+    @Req() req: Request,
+    @Body() data: Fields,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SalonCreated> {
+    const user = await this.access.setup(req)
     const draft = salonDraft(data, 'owner')
     const { ownerName } = draft
     const registering = 'needsSalon' in user
     const passwordHash = registering ? await hashPassword(data.password) : null
     const ownerId = registering ? randomUUID() : user.id
+    const origin = salonOrigin(req, draft.slug)
+    const token = randomBytes(32).toString('base64url')
     const result = await this.db.transaction(
       async (q) => {
         if (registering) {
@@ -89,22 +94,25 @@ export class SalonsController {
           if (!created) return null
         }
         const salon = await insertSalon(q, ownerId, draft)
-        // Only the winning insert can update the authenticated owner's account.
-        if (!registering)
-          await q('UPDATE users SET name=$1 WHERE id=$2 AND name IS DISTINCT FROM $1', [ownerName, ownerId])
-        return { salon, setCookie: registering ? await issueSession(q, req, { userId: ownerId }) : null }
+        const setCookie = registering ? await issueSession(q, req, { userId: ownerId }) : null
+        await q('DELETE FROM salon_launches WHERE user_id=$1 AND expires_at<=now()', [ownerId])
+        await q(
+          'INSERT INTO salon_launches(token_hash,salon_id,user_id,host,onboarding_session) VALUES ($1,$2,$3,$4,$5)',
+          [
+            hash(token),
+            salon.id,
+            ownerId,
+            new URL(origin).hostname,
+            setCookie?.tokenHash ?? sessionHash(req),
+          ],
+        )
+        return { salon, setCookie }
       },
       { ownerId },
     )
-    if (!result) {
-      const [existing] = await this.db.query<{ id: string }>('SELECT id FROM users WHERE phone=$1', [
-        user.phone,
-      ])
-      if (existing) await this.ensureNoSalon(existing.id)
-      throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
-    }
+    if (!result) throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
     result.setCookie?.(res)
-    return result.salon
+    return { ...result.salon, launch: { origin, token } }
   }
 
   @Patch(':id')
@@ -184,7 +192,7 @@ export class SalonsController {
   @Post(':id/subscribe')
   async subscribe(@Req() req: Request, @Param('id') salonId: string, @Body() data: Fields) {
     const { user } = await this.access.own(req, salonId)
-    // Access.own has already verified this session's platform or tenant hostname.
+    // Access.own has already verified the salon's hostname.
     return this.subscriptions.checkout(salonId, user.id, data, paymentOrigin(req))
   }
 

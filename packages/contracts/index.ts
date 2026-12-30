@@ -160,7 +160,8 @@ export const avatarMaxLength = 30_000 // Keep the encoded image and its JSON env
 export const salonSlugPattern = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 export type SlugAvailability = { status: 'available' | 'taken' | 'reserved' }
 export type Salon = BranchAddress & {
-  staff?: { id: string; name: string; role: StaffRole }
+  staff?: { id: string; name: string; role: StaffRole; kind: StaffKind }
+  provider?: NonNullable<Salon['staff']>
   id: string
   name: string
   logo?: string | null
@@ -413,19 +414,27 @@ export type SubscriptionQuote = {
   previousPlan: Plan | null
   available: boolean
 }
-export type Session = { user: User; salons: Salon[]; tenantId: string | null }
+export type SalonPortal = Pick<Salon, 'id' | 'name' | 'slug'> & { suspended: boolean }
+export type SalonLaunch = { origin: string; token: string }
+export type SalonCreated = Salon & { launch: SalonLaunch }
+export type Session = {
+  user: User
+  salons: Salon[]
+  tenantId: string | null
+  customer?: SalonPortal
+  workspaceOrigin?: string
+}
 // Verified phone numbers can only continue onboarding until a named account exists.
 export type PendingRegistration = { needsSalon: true; phone: string }
 export type AuthState = Session | PendingRegistration
 export type AuthStart = { step: 'password' | 'code' }
-// A session includes the owner's salon and any staff memberships visible on
-// this host. A staff membership never consumes the user's ownership slot.
+// Workspace memberships are resolved only for the current salon host.
 export function ownedSalon(session: Session) {
   return session.salons.find((salon) => !salon.staff)
 }
 
 export function canCreateSalon(session: Session) {
-  return !session.user.isAdmin && !session.tenantId && !ownedSalon(session)
+  return !session.user.isAdmin && !session.tenantId
 }
 
 export type SubscriptionReceipt = {

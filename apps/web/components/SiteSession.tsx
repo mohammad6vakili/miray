@@ -69,7 +69,7 @@ export function SiteEntry({ setup = false, className = 'btn' }: { setup?: boolea
   const panel = ['/dashboard', 'ورود به پنل']
   const [href, label] = {
     guest: ['/register', setup ? 'ساخت حساب' : 'شروع رایگان'],
-    creator: setup ? ['/dashboard/new', 'ساخت سالن'] : panel,
+    creator: ['/dashboard/new', 'ساخت سالن'],
     owner: panel,
     staff: panel,
     admin: ['/admin', 'مدیریت میرای'],

@@ -9,23 +9,8 @@ import {
   type Session,
 } from '../../../packages/contracts'
 
-const ownerPages = new Set([
-  '/dashboard/new',
-  '/dashboard/settings',
-  '/dashboard/branches',
-  '/dashboard/domain',
-  '/dashboard/subscription',
-  '/dashboard/sms',
-  '/dashboard/wallet',
-])
-
-// An employee can own a separate salon. Billing and settings, including
-// payment returns, must never pick a staff membership from browser storage.
-export function dashboardSalon(session: Session, path: string, selectedId: string) {
-  if (session.tenantId) return session.salons.find((s) => s.id === session.tenantId)
-  const owner = ownedSalon(session)
-  if (owner && ownerPages.has(path)) return owner
-  return session.salons.find((s) => s.id === selectedId) ?? owner ?? session.salons[0]
+export function dashboardSalon(session: Session) {
+  return session.salons.find((salon) => salon.id === session.tenantId)
 }
 
 export type PlanChoice = { plan: Plan; months: Period }
@@ -50,7 +35,7 @@ export function planDestination(session: Session, query: Query) {
   return canCreateSalon(session) ? '/dashboard/new' + planQuery(choice) : '/dashboard'
 }
 
-export function signInDestination(state: AuthState, query: Query, register: boolean) {
+export function signInDestination(state: AuthState, query: Query) {
   const next = query.get('next')
   if ('needsSalon' in state) {
     // A verified phone can only open setup. Retain a plan from a login redirect
@@ -62,11 +47,21 @@ export function signInDestination(state: AuthState, query: Query, register: bool
   if (state.user.isAdmin) {
     return next && /^\/(admin|dashboard\/account)(\?|$)/.test(next) ? next : '/admin'
   }
+  if (state.customer) {
+    return next && /^\/dashboard\/account(?:\/wallet)?(?:\?|$)/.test(next) ? next : '/dashboard/customer'
+  }
+  if (!state.tenantId) {
+    const nested = next?.match(/^\/dashboard\/new\?([^#]*)/)?.[1]
+    return (
+      planDestination(state, query) ??
+      (nested && planDestination(state, new URLSearchParams(nested))) ??
+      '/dashboard/new'
+    )
+  }
   const plan = planDestination(state, query)
   if (plan) return plan
-  if (next && /^\/(admin|dashboard)([/?]|$)/.test(next)) return next
-  if (register && canCreateSalon(state)) return '/dashboard/new'
-  return state.salons.length ? '/dashboard' : '/dashboard/new'
+  if (next && /^\/dashboard([/?]|$)/.test(next)) return next
+  return dashboardSalon(state)?.staff?.kind === 'provider' ? '/dashboard/provider' : '/dashboard'
 }
 
 // Only an explicit choice in the last step should open the payment review.

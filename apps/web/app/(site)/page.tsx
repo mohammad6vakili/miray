@@ -1,5 +1,3 @@
-import { headers } from 'next/headers'
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, PhoneCall } from 'lucide-react'
 import { FAQ, Magazine } from '@/components/Sections'
@@ -13,23 +11,7 @@ import { Workspace } from '@/components/Workspace'
 import { FeaturePreview } from '@/components/FeaturePreview'
 import { SiteEntry } from '@/components/SiteSession'
 
-export default async function Home() {
-  const host = (await headers()).get('host')?.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
-  const base = process.env.MIRAY_ROOT_DOMAIN?.toLowerCase() || 'getmiray.ir'
-  if (
-    host &&
-    ![
-      'localhost',
-      'www.localhost',
-      '127.0.0.1',
-      '[::1]',
-      'getmiray.ir',
-      'www.getmiray.ir',
-      base,
-      'www.' + base,
-    ].includes(host)
-  )
-    redirect('/dashboard')
+export default function Home() {
   return (
     <>
       <section className="hero">
