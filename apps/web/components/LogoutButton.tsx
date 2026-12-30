@@ -18,7 +18,7 @@ export function LogoutButton({ redirectTo, changePhone, disabled, ...props }: Pr
     if (busy) return
     setBusy(true)
     try {
-      await api('/auth/logout', 'POST')
+      await api('/auth/logout', 'POST', changePhone ? { intent: 'setup' } : undefined)
       window.location.replace(redirectTo + (changePhone ? window.location.search : ''))
     } catch {
       // The API toast is displayed inside the dialog. Allow another attempt.

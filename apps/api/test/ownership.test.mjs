@@ -43,11 +43,11 @@ test('two pending registrations create one identity and the verified account can
   }
   // A losing registration cannot use its pre-creation token to access the winner's account.
   const clients = [first, second]
-  await clients[loser].send('/me', 'GET', undefined, 401)
+  await clients[loser].send('/auth/setup', 'GET', undefined, 401)
   await clients[loser].send('/salons/' + salon.id + '/settings', 'GET', undefined, 401)
   const signedIn = await clients[loser].login(ownerPhone)
-  assert.equal(signedIn.user.id, (await clients[winner].send('/me')).user.id)
   const firstTenant = await clients[winner].openSalon(salon)
+  assert.equal(signedIn.user.id, (await firstTenant.send('/me')).user.id)
   assert.ok(await primary(firstTenant))
 
   // A used slug conflicts separately. The losing slug and shared contact line remain usable.
@@ -55,13 +55,13 @@ test('two pending registrations create one identity and the verified account can
   const original = await other.login('09120000002')
   const conflict = await other.send('/salons', 'POST', choices[winner], 409)
   assert.match(conflict.message, /آدرس/)
-  assert.deepEqual(await other.send('/me'), original)
+  assert.deepEqual(await other.send('/auth/setup'), original)
   const admin = client(base)
   await admin.login(adminPhone)
   assert.ok(!(await admin.send('/admin')).users.some((user) => user.phone === original.phone))
   const another = await other.send('/salons', 'POST', choices[loser])
   assert.equal(another.slug, choices[loser].slug)
-  assert.equal((await other.send('/me')).user.name, choices[loser].ownerName)
+  assert.equal((await (await other.openSalon(another)).send('/me')).user.name, choices[loser].ownerName)
   assert.equal(another.phone, salon.phone)
   assert.notEqual(another.id, salon.id)
 })
@@ -82,7 +82,7 @@ test('onboarding requires complete contact details and saves them on the primary
   for (const province of ['رشت', 10]) {
     await owner.send('/salons', 'POST', { ...data, province }, 400)
   }
-  assert.deepEqual(await owner.send('/me'), pending)
+  assert.deepEqual(await owner.send('/auth/setup'), pending)
   assert.deepEqual(await owner.send(availability), { status: 'available' })
   const salon = await owner.send('/salons', 'POST', data)
   const tenant = await owner.openSalon(salon)

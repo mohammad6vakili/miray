@@ -86,11 +86,10 @@ export function SignIn({
   useEffect(() => {
     if (!hasSessionCookie) return
     let active = true
-    api<AuthState>('/me')
+    api<AuthState>(register ? '/auth/setup' : '/me')
       .then((session) => {
         if (!active) return
         if (portal && ('needsSalon' in session || !!session.customer !== customer)) setRedirecting(false)
-        else if (!portal && !register && 'user' in session && !session.user.isAdmin) setRedirecting(false)
         else enterPanel(session)
       })
       .catch(() => {
@@ -165,7 +164,7 @@ export function SignIn({
     try {
       const mobileNumber = normalizePhone(phone)
       let next: AuthStart['step'] = 'code'
-      if (resetting) await api('/auth/request', 'POST', { phone: mobileNumber, purpose: 'reset' })
+      if (resetting) await api('/auth/request', 'POST', { phone: mobileNumber, purpose: 'reset', intent })
       else next = (await api<AuthStart>('/auth/start', 'POST', { phone: mobileNumber, intent })).step
       setPhone(mobileNumber)
       setDigits(blank)
@@ -251,7 +250,7 @@ export function SignIn({
     setBusy(true)
     try {
       if (resetting) {
-        await api('/auth/reset', 'POST', { phone, code: digits.join(''), password })
+        await api('/auth/reset', 'POST', { phone, code: digits.join(''), password, intent })
         returnFromRecovery()
         setResetDone(true)
         const url = new URL(window.location.href)
@@ -294,7 +293,7 @@ export function SignIn({
           ? 'ورود مدیر و همکاران'
           : register
             ? 'ساخت سالن'
-            : 'ورود به میرای',
+            : 'ورود مدیر میرای',
     password: 'رمز عبور را وارد کنید',
     code: resetting ? 'تعیین رمز عبور جدید' : newCustomer ? 'ساخت حساب مشتری' : 'کد تأیید را وارد کنید',
   }
@@ -501,10 +500,10 @@ export function SignIn({
             </Link>
           </div>
         )}
-        {!resetting && (step === 'phone' || (step === 'password' && !portal)) && (portal || !register) && (
+        {portal && !resetting && step === 'phone' && (
           <div className={s.help}>
-            <Link href={portal ? (customer ? '/login' : '/login?as=customer') : '/register'}>
-              {portal ? (customer ? 'ورود مدیر و همکاران' : 'ورود یا ثبت‌نام مشتریان') : 'ساخت سالن جدید'}
+            <Link href={customer ? '/login' : '/login?as=customer'}>
+              {customer ? 'ورود مدیر و همکاران' : 'ورود یا ثبت‌نام مشتریان'}
             </Link>
           </div>
         )}

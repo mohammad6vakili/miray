@@ -120,10 +120,10 @@ function AccountLinks() {
     )
   return (
     <>
-      {role === 'admin' && <Link href="/dashboard/account">حساب کاربری</Link>}
-      <Link className="btn small" href={role === 'admin' ? '/admin' : '/dashboard'}>
+      <Link href="/dashboard/account">حساب کاربری</Link>
+      <Link className="btn small" href="/admin">
         <CircleUserRound size={18} aria-hidden />
-        {role === 'admin' ? 'مدیریت میرای' : 'پنل سالن'}
+        مدیریت میرای
       </Link>
     </>
   )

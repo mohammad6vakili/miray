@@ -19,13 +19,13 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
 
   await owner.send('/auth/start', 'POST', { phone: '123' }, 400)
   await owner.send('/auth/login', 'POST', credentials, 401)
-  const signup = await owner.raw('/auth/start', 'POST', { phone: '+۹۸ ۹۱۲ ۰۰۰ ۰۰۰۱' })
+  const signup = await owner.raw('/auth/start', 'POST', { phone: '+۹۸ ۹۱۲ ۰۰۰ ۰۰۰۱', intent: 'setup' })
   assert.equal(signup.status, 201)
   assert.deepEqual(await signup.json(), { step: 'code' })
   assert.match(signup.headers.get('set-cookie'), /^miray_otp=/)
   await owner.send('/me', 'GET', undefined, 401)
-  await owner.send('/auth/reset', 'POST', { ...credentials, code }, 400)
-  await owner.send('/auth/verify', 'POST', { phone, code })
+  await owner.send('/auth/reset', 'POST', { ...credentials, code, intent: 'setup' }, 400)
+  await owner.send('/auth/verify', 'POST', { phone, code, intent: 'setup' })
   const profile = { ...salonContact, name: 'سالن آفتاب', slug: 'aftab', ownerName: 'پرستو کیانی' }
   await owner.send('/salons', 'POST', { ...profile, password: '' }, 400)
   await owner.send('/salons', 'POST', { ...profile, password: 'weak' }, 400)
@@ -44,8 +44,8 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
   await tenant.send('/me', 'GET', undefined, 401)
   assert.equal((await tenant.login(phone)).user.id, loggedIn.user.id)
 
-  await resetter.send('/auth/request', 'POST', { phone, purpose: 'signup' })
-  await resetter.send('/auth/verify', 'POST', { phone, code }, 409)
+  await resetter.send('/auth/request', 'POST', { phone, purpose: 'signup', intent: 'setup' })
+  await resetter.send('/auth/verify', 'POST', { phone, code, intent: 'setup' }, 409)
   await resetter.send('/me', 'GET', undefined, 401)
   await owner.send(
     '/me/password',
@@ -62,11 +62,16 @@ test('password login, purpose-bound OTP, password rotation and 24-hour sessions'
   await stale.send('/auth/login', 'POST', credentials, 401)
 
   const resetPassword = 'Miray-owner-restored-2027'
-  await resetter.send('/auth/request', 'POST', { phone, purpose: 'reset' })
-  await resetter.send('/auth/verify', 'POST', { phone, code }, 400)
-  await resetter.send('/auth/reset', 'POST', { phone, code: '5432', password: resetPassword }, 400)
-  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword })
-  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword }, 400)
+  await resetter.send('/auth/request', 'POST', { phone, purpose: 'reset', intent: 'setup' })
+  await resetter.send('/auth/verify', 'POST', { phone, code, intent: 'setup' }, 400)
+  await resetter.send(
+    '/auth/reset',
+    'POST',
+    { phone, code: '5432', password: resetPassword, intent: 'setup' },
+    400,
+  )
+  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword, intent: 'setup' })
+  await resetter.send('/auth/reset', 'POST', { phone, code, password: resetPassword, intent: 'setup' }, 400)
   await owner.send('/me', 'GET', undefined, 401)
   await resetter.send('/me', 'GET', undefined, 401)
   await resetter.send('/auth/login', 'POST', { phone, password }, 401)

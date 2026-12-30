@@ -424,6 +424,7 @@ export type Session = {
   customer?: SalonPortal
   workspaceOrigin?: string
 }
+export const salonSetupCookie = 'miray_setup'
 // Verified phone numbers can only continue onboarding until a named account exists.
 export type PendingRegistration = { needsSalon: true; phone: string }
 export type AuthState = Session | PendingRegistration

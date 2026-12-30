@@ -42,13 +42,14 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const router = useRouter()
   const path = usePathname()
+  const setup = path === '/dashboard/new'
   const pending = useRef(0)
 
   const refresh = useCallback(async () => {
     const current = ++pending.current
     let next: AuthState
     try {
-      next = await api<AuthState>('/me')
+      next = await api<AuthState>(setup ? '/auth/setup' : '/me')
     } catch (err) {
       if (pending.current !== current) return
       if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
@@ -61,7 +62,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
     if (pending.current !== current) return
     setError('')
     setState(next)
-  }, [])
+  }, [setup])
 
   useEffect(() => {
     const update = () => {
@@ -88,7 +89,6 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const admin = session?.user.isAdmin
   const adminRedirect = admin && path !== '/dashboard/account'
   const personal = path === '/dashboard/account' || path === '/dashboard/account/wallet'
-  const setup = path === '/dashboard/new'
   const needsSetup = canCreate && !setup
   const isCustomer = !!session?.customer
   const provider = salon?.provider ?? (salon?.staff?.kind === 'provider' ? salon.staff : undefined)

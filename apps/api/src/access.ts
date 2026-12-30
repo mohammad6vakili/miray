@@ -9,6 +9,7 @@ import type { CookieOptions, Request, Response } from 'express'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   plans,
+  salonSetupCookie,
   liveFeature,
   type Session,
   type PendingRegistration,
@@ -34,41 +35,44 @@ export const salonColumns = `id, name, slug, province, city, address, phone, ${t
 export const sessionCookie = 'miray_session'
 export const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' }
 export const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
-export const sessionHash = (req: Request) => hash(req.cookies[sessionCookie] || '')
+export const sessionHash = (req: Request, name = sessionCookie) => hash(req.cookies[name] || '')
 export const hostOf = (req: Request) =>
   (req.get('x-miray-host') || req.get('host') || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
 
-// Rotate the token on every login and when a registration becomes an account.
+// Rotate login and setup credentials independently.
 // Only write the cookie after the transaction commits.
 export async function issueSession(
   q: Query,
   req: Request,
-  identity: { userId: string; customer?: boolean; tenantId?: string | null } | PendingRegistration,
+  identity:
+    { userId: string; customer?: boolean; tenantId?: string | null; setup?: boolean } | PendingRegistration,
 ) {
   const token = randomBytes(32).toString('base64url')
-  const setup = 'needsSalon' in identity
+  const pending = 'needsSalon' in identity
+  const setup = pending || identity.setup === true
+  const name = setup ? salonSetupCookie : sessionCookie
+  const purpose = setup ? 'setup' : 'login'
   const seconds = setup ? 30 * 60 : 86400
-  await q('DELETE FROM sessions WHERE host=$2 AND (expires_at<=now() OR token_hash=$1)', [
-    sessionHash(req),
+  await q('DELETE FROM sessions WHERE host=$2 AND (expires_at<=now() OR (token_hash=$1 AND purpose=$3))', [
+    sessionHash(req, name),
     hostOf(req),
+    purpose,
   ])
   await q(
-    `INSERT INTO sessions(token_hash,user_id,pending_phone,host,customer,tenant_id,expires_at)
-     VALUES ($1,$2,$3,$4,$5,$6,now()+$7 * interval '1 second')`,
+    `INSERT INTO sessions(token_hash,user_id,pending_phone,host,customer,tenant_id,purpose,expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,now()+$8 * interval '1 second')`,
     [
       hash(token),
-      setup ? null : identity.userId,
-      setup ? identity.phone : null,
+      pending ? null : identity.userId,
+      pending ? identity.phone : null,
       hostOf(req),
-      !setup && identity.customer === true,
-      setup ? null : (identity.tenantId ?? null),
+      !pending && identity.customer === true,
+      pending ? null : (identity.tenantId ?? null),
+      purpose,
       seconds,
     ],
   )
-  return Object.assign(
-    (res: Response) => res.cookie(sessionCookie, token, { ...cookie, maxAge: seconds * 1000 }),
-    { tokenHash: hash(token) },
-  )
+  return (res: Response) => res.cookie(name, token, { ...cookie, maxAge: seconds * 1000 })
 }
 
 export function paymentOrigin(req: Request) {
@@ -103,19 +107,6 @@ const adminOnly = () =>
 @Injectable()
 export class Access {
   constructor(@Inject(Database) private db: Database) {}
-
-  async registration(req: Request): Promise<PendingRegistration | null> {
-    const [pending] = await this.db.query<{ phone: string }>(
-      `SELECT pending_phone AS phone FROM sessions
-       WHERE token_hash=$1 AND host=$2 AND user_id IS NULL AND expires_at>now()`,
-      [sessionHash(req), hostOf(req)],
-    )
-    if (!pending) return null
-    if (pending.phone === process.env.MIRAY_ADMIN_PHONE || (await this.tenant(req))) {
-      throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
-    }
-    return { needsSalon: true, phone: pending.phone }
-  }
 
   async portal(req: Request): Promise<SalonPortal | null> {
     const host = hostOf(req)
@@ -152,14 +143,16 @@ export class Access {
     >(
       `SELECT u.id,u.name,u.phone,s.customer,s.tenant_id${includePhotos ? ',u.avatar' : ''}
        FROM users u JOIN sessions s ON s.user_id=u.id
-       WHERE s.token_hash=$1 AND s.host=$2 AND s.expires_at>now()`,
+       WHERE s.token_hash=$1 AND s.host=$2 AND s.purpose='login' AND s.expires_at>now()`,
       [token, hostOf(req)],
     )
     if (!account) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
     const { customer, tenant_id, ...record } = account
     const portal = await this.portal(req)
     if (tenant_id !== (portal?.id ?? null)) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
-    return { user: asUser(record), tenantId: portal?.id ?? null, portal, token, customer }
+    const user = asUser(record)
+    if (!portal && !user.isAdmin) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
+    return { user, tenantId: portal?.id ?? null, portal, token, customer }
   }
 
   async session(req: Request, { includePhotos = false } = {}): Promise<Session> {
@@ -207,13 +200,24 @@ export class Access {
     return { user, salons, tenantId }
   }
 
-  async setup(req: Request) {
+  async setup(req: Request): Promise<User | PendingRegistration> {
     if (await this.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای سالن جدید بسازید.')
-    const registration = await this.registration(req)
-    if (registration) return registration
-    const { user } = await this.identity(req)
-    if (user.isAdmin) throw adminOnly()
-    return user
+    const [record] = await this.db.query<{
+      id: string | null
+      phone: string | null
+      name: string | null
+      pending: string | null
+    }>(
+      `SELECT u.id,u.phone,u.name,s.pending_phone AS pending FROM sessions s LEFT JOIN users u ON u.id=s.user_id
+       WHERE s.token_hash=$1 AND s.host=$2 AND s.purpose='setup' AND s.expires_at>now()`,
+      [sessionHash(req, salonSetupCookie), hostOf(req)],
+    )
+    if (!record || (record.phone ?? record.pending) === process.env.MIRAY_ADMIN_PHONE)
+      throw new UnauthorizedException('برای ادامهٔ ساخت سالن، شمارهٔ موبایل را تأیید کنید.')
+    if (record.pending) return { needsSalon: true, phone: record.pending }
+    if (!record.id || !record.name || !record.phone)
+      throw new UnauthorizedException('برای ادامهٔ ساخت سالن، شمارهٔ موبایل را تأیید کنید.')
+    return asUser({ id: record.id, phone: record.phone, name: record.name })
   }
 
   // Authenticating a non-admin is not authorization for a salon.

@@ -31,7 +31,7 @@ test('tenant login, overlapping subscription and domain updates, and admin follo
         password: salonContact.password,
       }
       await tenant.send('/auth/start', 'POST', { phone: unknown, intent: 'customer' })
-      await tenant.send('/auth/verify', 'POST', proof, 400, 'localhost')
+      await tenant.send('/auth/verify', 'POST', { ...proof, intent: 'setup' }, 400, 'localhost')
       await tenant.send('/auth/verify', 'POST', { ...proof, intent: 'workspace' }, 403)
       await tenant.send('/me', 'GET', undefined, 401)
       assert.ok(!(await admin.send('/admin')).users.some((u) => u.phone === unknown))

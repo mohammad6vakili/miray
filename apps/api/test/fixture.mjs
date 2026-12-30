@@ -141,15 +141,16 @@ export function client(base, host = 'localhost', cookies = new Map(), { followLa
     return result
   }
   async function login(phone) {
+    const intent = /^localhost(?::\d+)?$/.test(currentHost) && phone !== adminPhone ? 'setup' : 'workspace'
     const attempt = await request('/auth/login', 'POST', {
       phone,
       password: testPassword,
-      intent: currentHost === 'localhost' ? 'setup' : 'workspace',
+      intent,
     })
     if (attempt.status === 201) return attempt.result
     assert.equal(attempt.status, 401)
-    await send('/auth/request', 'POST', { phone })
-    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴' })
+    await send('/auth/request', 'POST', { phone, intent })
+    return send('/auth/verify', 'POST', { phone, code: '۱۲۳۴', intent })
   }
   const copy = () => client(base, currentHost, new Map(cookies))
   async function openSalon(salon) {

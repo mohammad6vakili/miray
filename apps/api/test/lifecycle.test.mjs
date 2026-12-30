@@ -12,17 +12,17 @@ test('a verified phone can register a salon but has no account until the owner n
   assert.equal(manager.name, 'مدیر میرای')
   const owner = client(base, 'localhost', new Map(), { followLaunch: true })
   const phone = ownerPhone
-  const otp = { phone, code: '۱۲۳۴' }
+  const otp = { phone, code: '۱۲۳۴', intent: 'setup' }
   const pending = { needsSalon: true, phone }
   const salon = { ...salonContact, slug: 'aftab', name: 'آفتاب' }
   const accounts = async () => (await admin.send('/admin')).users.filter((user) => user.phone === phone)
-  await owner.send('/auth/request', 'POST', { phone })
-  await owner.send('/auth/verify', 'POST', { phone, code: '4321' }, 400)
+  await owner.send('/auth/request', 'POST', { phone, intent: 'setup' })
+  await owner.send('/auth/verify', 'POST', { ...otp, code: '4321' }, 400)
   await owner.send('/me', 'GET', undefined, 401)
   const challenge = owner.copy()
   assert.deepEqual(await owner.send('/auth/verify', 'POST', { ...otp, name: 'نام قدیمی' }), pending)
   await challenge.send('/auth/verify', 'POST', otp, 400)
-  assert.deepEqual(await owner.send('/me'), pending)
+  assert.deepEqual(await owner.send('/auth/setup'), pending)
   assert.deepEqual(await accounts(), [])
   await owner.send('/admin', 'GET', undefined, 401)
   await owner.send('/me', 'PATCH', { name: 'سارا احمدی' }, 401)
@@ -41,7 +41,7 @@ test('a verified phone can register a salon but has no account until the owner n
   await owner.send('/salons', 'POST', { ...data, name: '' }, 400)
   await owner.send('/salons', 'POST', { ...data, phone: '1234' }, 400)
   assert.deepEqual(await accounts(), [])
-  assert.deepEqual(await owner.send('/me'), pending)
+  assert.deepEqual(await owner.send('/auth/setup'), pending)
 
   const beforeCreation = owner.copy()
   const created = await owner.send('/salons', 'POST', data)
@@ -82,9 +82,9 @@ test('logging out cancels a pending registration without creating an account', a
   const guest = client(base)
   assert.deepEqual(await guest.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
   const previous = guest.copy()
-  await guest.send('/auth/logout', 'POST')
+  await guest.send('/auth/logout', 'POST', { intent: 'setup' })
   await guest.send('/me', 'GET', undefined, 401)
-  await previous.send('/me', 'GET', undefined, 401)
+  await previous.send('/auth/setup', 'GET', undefined, 401)
   await previous.send('/salons', 'POST', { slug: 'yas', name: 'سالن یاس', ownerName: 'سارا کریمی' }, 401)
   assert.deepEqual(await guest.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
 })
@@ -143,7 +143,7 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const availability = '/salons/availability/'
   await a.send(availability + 'rose', 'GET', undefined, 401)
   assert.deepEqual(await a.login('۰۹۱۲۰۰۰۰۰۰۱'), { needsSalon: true, phone: ownerPhone })
-  await a.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
+  await a.send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234', intent: 'setup' }, 400)
   assert.deepEqual(await a.send(availability + 'rose'), { status: 'available' })
   assert.deepEqual(await a.send(availability + 'ADMIN'), { status: 'reserved' })
   await a.send('/salons', 'POST', { ownerName: 'مالک سالن', name: 'سالن رز', slug: 'Admin' }, 409)
@@ -318,12 +318,12 @@ test('owner, tenant, admin and public contact flows on a disposable database', a
   const session = await admin.login(adminPhone)
   assert.equal(session.user.isAdmin, true)
   assert.deepEqual(session.salons, [])
-  await admin.send(availability + 'admin-salon', 'GET', undefined, 403)
+  await admin.send(availability + 'admin-salon', 'GET', undefined, 401)
   await admin.send(
     '/salons',
     'POST',
     { ownerName: 'مدیر میرای', name: 'سالن مدیر', slug: 'admin-salon', ownerId: first.user.id },
-    403,
+    401,
   )
   await admin.send(path, 'PATCH', { name: 'تغییر از پنل مالک' }, 403)
   await admin.send(path + '/subscription/quote', 'POST', { plan: 'pro', months: 1 }, 403)

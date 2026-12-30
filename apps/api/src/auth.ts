@@ -15,7 +15,13 @@ import {
 } from '@nestjs/common'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { AuthStart, AuthState, SalonPortal, User } from '../../../packages/contracts/index.js'
+import {
+  salonSetupCookie,
+  type AuthStart,
+  type AuthState,
+  type SalonPortal,
+  type User,
+} from '../../../packages/contracts/index.js'
 import {
   Access,
   adminHost,
@@ -59,6 +65,7 @@ export class AuthController {
   ): Promise<AuthStart> {
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
+    this.checkPlatformIntent(portal, mobile, data.intent)
     const [account] = await this.db.query('SELECT 1 FROM users WHERE phone=$1', [mobile])
     if (account || mobile === process.env.MIRAY_ADMIN_PHONE) return { step: 'password' }
     if (portal && data.intent !== 'customer')
@@ -79,12 +86,26 @@ export class AuthController {
     return portal
   }
 
+  private checkPlatformIntent(portal: SalonPortal | null, mobile: string, intent: unknown) {
+    if (portal) return
+    const admin = mobile === process.env.MIRAY_ADMIN_PHONE
+    if (intent === 'setup' && admin)
+      throw new ForbiddenException('ساخت سالن با شمارهٔ مدیر میرای در دسترس نیست.')
+    if (intent !== 'setup' && !admin)
+      throw new ForbiddenException(
+        'ورود از این صفحه برای مدیر میرای است. برای ورود به سالن، آدرس همان سالن را باز کنید.',
+      )
+  }
+
   @Post('auth/request')
   async request(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
+    this.checkPlatformIntent(portal, mobile, data.intent)
     const purpose =
       data.purpose === 'reset' ? 'reset' : portal && data.intent === 'customer' ? 'customer' : 'signup'
+    if (!portal && purpose === 'signup' && data.intent !== 'setup')
+      throw new ForbiddenException('برای ثبت سالن از فرم ساخت سالن استفاده کنید.')
     if (portal && purpose === 'signup')
       throw new ForbiddenException('ساخت حساب تیم از پنل مدیر سالن انجام می‌شود.')
     await this.issueCode(req, res, mobile, purpose)
@@ -123,6 +144,8 @@ export class AuthController {
     const mobile = phone(data.phone)
     const portal = await this.authPortal(req, mobile)
     if (portal) return this.registerCustomer(req, res, data, mobile, portal)
+    if (data.intent !== 'setup') throw new ForbiddenException('برای ثبت سالن از فرم ساخت سالن استفاده کنید.')
+    this.checkPlatformIntent(portal, mobile, data.intent)
     const registration = { needsSalon: true, phone: mobile } as const
     const setCookie = await this.db.transaction(async (q) => {
       await this.consumeCode(q, req, mobile, data.code, 'signup')
@@ -189,13 +212,14 @@ export class AuthController {
           [token, hostOf(req), portal.id],
         )
         if (!account) throw invalid()
-        const [launch] = await q<{ user_id: string }>(
+        const [launch] = await q<{ user_id: string; onboarding_session: string }>(
           `DELETE FROM salon_launches l WHERE token_hash=$1 AND host=$2 AND salon_id=$3 AND expires_at>now()
-         AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=l.onboarding_session AND expires_at>now())
-         RETURNING user_id`,
+         AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=l.onboarding_session AND purpose='launch' AND expires_at>now())
+         RETURNING user_id,onboarding_session`,
           [token, hostOf(req), portal.id],
         )
         if (!launch) throw invalid()
+        await q("DELETE FROM sessions WHERE token_hash=$1 AND purpose='launch'", [launch.onboarding_session])
         return issueSession(q, req, { userId: launch.user_id, tenantId: portal.id })
       },
       { launchHash: token },
@@ -216,11 +240,9 @@ export class AuthController {
     const invalid = () => new UnauthorizedException('شماره موبایل یا رمز عبور درست نیست.')
     if (!(await matchesPassword(data.password, record?.password_hash))) throw invalid()
     const { password_hash, ...account } = record
+    this.checkPlatformIntent(portal, mobile, data.intent)
     const user = asUser(account)
-    if (!portal && !user.isAdmin && data.intent !== 'setup')
-      throw new ForbiddenException(
-        'برای ورود، آدرس سالن خود را باز کنید. برای ثبت سالن جدید، «ساخت سالن» را بزنید.',
-      )
+    const setup = !portal && data.intent === 'setup'
     const customer = portal && data.intent === 'customer'
     if (customer && portal.suspended)
       throw new ForbiddenException('ورود به حساب مشتری در این سالن در دسترس نیست.')
@@ -235,7 +257,7 @@ export class AuthController {
         ])
         if (!current) throw invalid()
         if (customer) await this.addCustomer(q, portal.id, account.id)
-        return issueSession(q, req, { userId: account.id, customer: !!customer, tenantId })
+        return issueSession(q, req, { userId: account.id, customer: !!customer, tenantId, setup })
       },
       customer ? { salonId: portal.id, customerUserId: account.id } : undefined,
     )
@@ -247,7 +269,8 @@ export class AuthController {
   async reset(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     requireVerification()
     const mobile = phone(data.phone)
-    await this.authPortal(req, mobile)
+    const portal = await this.authPortal(req, mobile)
+    this.checkPlatformIntent(portal, mobile, data.intent)
     const password = await hashPassword(data.password)
     const found = await this.db.transaction(async (q) => {
       const [account] = await q<{ id: string }>('SELECT id FROM users WHERE phone=$1 FOR UPDATE', [mobile])
@@ -295,18 +318,27 @@ export class AuthController {
   }
 
   @Post('auth/logout')
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.db.query('DELETE FROM sessions WHERE token_hash=$1 AND host=$2', [
-      sessionHash(req),
+  async logout(@Body() data: Fields, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const setup = data.intent === 'setup'
+    const name = setup ? salonSetupCookie : sessionCookie
+    await this.db.query('DELETE FROM sessions WHERE token_hash=$1 AND host=$2 AND purpose=$3', [
+      sessionHash(req, name),
       hostOf(req),
+      setup ? 'setup' : 'login',
     ])
-    res.clearCookie(sessionCookie, cookie)
+    res.clearCookie(name, cookie)
     return { ok: true }
   }
 
+  @Get('auth/setup')
+  async setup(@Req() req: Request): Promise<AuthState> {
+    const state = await this.access.setup(req)
+    return 'needsSalon' in state ? state : this.access.describe(state, null)
+  }
+
   @Get('me')
-  async me(@Req() req: Request): Promise<AuthState> {
-    return (await this.access.registration(req)) ?? this.access.session(req, { includePhotos: true })
+  async me(@Req() req: Request) {
+    return this.access.session(req, { includePhotos: true })
   }
 
   @Patch('me')

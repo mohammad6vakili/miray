@@ -13,27 +13,48 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   const passwordLogin = (account, phone, intent) =>
     account.send('/auth/login', 'POST', { phone, password: testPassword, intent })
 
+  await root.send('/auth/start', 'POST', { phone: ownerPhone }, 403)
   assert.deepEqual(await root.login(ownerPhone), { needsSalon: true, phone: ownerPhone })
-  const salon = await root.send('/salons', 'POST', { ...setup, slug: 'yas' })
+  assert.equal((await root.send('/auth/setup')).phone, ownerPhone)
+  await root.send('/me', 'GET', undefined, 401)
+  await root.send('/admin', 'GET', undefined, 401)
+  const oldSetup = root.copy()
+  const created = await root.raw('/salons', 'POST', { ...setup, slug: 'yas' })
+  assert.equal(created.status, 201)
+  const cookies = created.headers.getSetCookie()
+  assert.ok(cookies.some((header) => header.startsWith('miray_setup=;')))
+  assert.ok(cookies.every((header) => !header.startsWith('miray_session=')))
+  const salon = await created.json()
   assert.equal(salon.launch.origin, 'http://yas.localhost:3412')
-  const one = client(base, 'yas.localhost:3412')
+  const launchClients = [client(base, 'yas.localhost:3412'), client(base, 'yas.localhost:3412')]
   const impostor = client(base, 'laleh.localhost:3412')
-  assert.deepEqual((await root.send('/me')).salons, [])
-  await root.send('/salons/' + salon.id + '/settings', 'GET', undefined, 403)
+  await oldSetup.send('/auth/setup', 'GET', undefined, 401)
+  await root.send('/me', 'GET', undefined, 401)
+  await root.send('/salons/' + salon.id + '/settings', 'GET', undefined, 401)
   await root.copy().send('/me', 'GET', undefined, 401, 'yas.localhost:3412')
-  await root.send('/auth/login', 'POST', credentials, 403)
+  const recheck = await root.raw('/auth/login', 'POST', { ...credentials, intent: 'setup' })
+  assert.equal(recheck.status, 201)
+  assert.match(recheck.headers.get('set-cookie'), /^miray_setup=.*Max-Age=1800/)
+  await root.send('/me', 'GET', undefined, 401)
+  assert.deepEqual(
+    (await root.send('/salons/mine')).map(({ id }) => id),
+    [salon.id],
+  )
   const second = await root.send('/salons', 'POST', { ...setup, name: 'سالن لاله', slug: 'laleh' })
+  await root.send('/auth/setup', 'GET', undefined, 401)
   await impostor.send('/auth/launch', 'POST', { token: salon.launch.token }, 401)
-  const double = await Promise.all([
-    one.request('/auth/launch', 'POST', { token: salon.launch.token }),
-    client(base, 'yas.localhost:3412').request('/auth/launch', 'POST', { token: salon.launch.token }),
-  ])
+  const double = await Promise.all(
+    launchClients.map((browser) => browser.request('/auth/launch', 'POST', { token: salon.launch.token })),
+  )
   assert.deepEqual(double.map((attempt) => attempt.status).sort(), [201, 401])
-  if (double[0].status !== 201) await passwordLogin(one, ownerPhone)
+  const one = launchClients[double.findIndex(({ status }) => status === 201)]
+  await root.send('/me', 'GET', undefined, 401)
+  await passwordLogin(root, ownerPhone, 'setup')
   assert.deepEqual(
     new Set((await root.send('/salons/mine')).map(({ id }) => id)),
     new Set([salon.id, second.id]),
   )
+  await root.send('/auth/logout', 'POST', { intent: 'setup' })
   await one.send('/salons/mine', 'GET', undefined, 403)
   const two = client(base, 'laleh.localhost:3412')
   await two.send('/auth/launch', 'POST', { token: second.launch.token })
@@ -64,6 +85,14 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
 
   // A shared owner must reauthenticate if a custom hostname is reassigned.
   await passwordLogin(admin, adminPhone)
+  const signup = { phone: '09123450000', intent: 'setup' }
+  await admin.send('/auth/start', 'POST', signup)
+  await admin.send('/auth/verify', 'POST', { ...signup, code: '1234' })
+  assert.equal((await admin.send('/me')).user.isAdmin, true)
+  await admin.send('/auth/logout', 'POST', { intent: 'setup' })
+  assert.equal((await admin.send('/admin')).salons.length, 2)
+  await admin.send('/auth/setup', 'GET', undefined, 401)
+
   const domain = 'salon.example.org'
   await one.send(pathToPay + '/domain', 'POST', { domain })
   await admin.send('/admin' + pathToPay, 'PATCH', { domain, domainStatus: 'active' })
@@ -125,6 +154,7 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   await rosterHost.send(path + '/' + added.id, 'PATCH', { invited: true, version: added.version }, 200)
   const team = client(base, 'yas-admin.localhost')
   assert.equal((await passwordLogin(team, workerPhone)).salons[0].staff.kind, 'provider')
+  await root.send('/auth/login', 'POST', { phone: workerPhone, password: testPassword }, 403)
   await two.send('/auth/login', 'POST', { phone: workerPhone, password: testPassword }, 403)
   const otherRegistered = await admin.send('/admin/salons', 'POST', {
     ...setup,

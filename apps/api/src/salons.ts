@@ -16,13 +16,19 @@ import {
 } from '@nestjs/common'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
-import type { BranchAddress, Payment, Salon, SalonCreated } from '../../../packages/contracts/index.js'
+import {
+  salonSetupCookie,
+  type BranchAddress,
+  type Payment,
+  type Salon,
+  type SalonCreated,
+} from '../../../packages/contracts/index.js'
 import {
   Access,
   domainEligible,
   hash,
   hostOf,
-  issueSession,
+  cookie,
   paymentOrigin,
   salonColumns,
   salonOrigin,
@@ -74,45 +80,49 @@ export class SalonsController {
     const ownerId = registering ? randomUUID() : user.id
     const origin = salonOrigin(req, draft.slug)
     const token = randomBytes(32).toString('base64url')
-    const result = await this.db.transaction(
+    const ticket = sessionHash(req, salonSetupCookie)
+    const salon = await this.db.transaction(
       async (q) => {
+        if (!registering) {
+          const [account] = await q('SELECT id FROM users WHERE id=$1 FOR UPDATE', [ownerId])
+          if (!account) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
+        }
+        const [grant] = await q(
+          `SELECT token_hash FROM sessions WHERE token_hash=$1 AND host=$2 AND purpose='setup'
+           AND user_id IS NOT DISTINCT FROM $3::uuid AND pending_phone IS NOT DISTINCT FROM $4::text
+           AND expires_at>now() FOR UPDATE`,
+          [ticket, hostOf(req), registering ? null : ownerId, registering ? user.phone : null],
+        )
+        if (!grant) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
         if (registering) {
-          // Claim the verified phone once. A failed salon insert rolls back both the
-          // account insert and this deletion, so the owner can correct the form.
-          const [grant] = await q(
-            `DELETE FROM sessions WHERE token_hash=$1 AND host=$2 AND pending_phone=$3
-             AND expires_at>now() RETURNING pending_phone`,
-            [sessionHash(req), hostOf(req), user.phone],
-          )
-          if (!grant) throw new UnauthorizedException('دوباره وارد حساب خود شوید.')
           const [created] = await q(
             'INSERT INTO users(id,phone,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT(phone) DO NOTHING RETURNING id',
             [ownerId, user.phone, ownerName, passwordHash],
           )
-          // A concurrent signup or a staff invitation created this account. Never
-          // attach the stale registration to it or change its owner's name.
-          if (!created) return null
+          // A concurrent signup or an invitation can claim the phone first.
+          if (!created) {
+            await q('DELETE FROM sessions WHERE token_hash=$1', [ticket])
+            return null
+          }
         }
-        const salon = await insertSalon(q, ownerId, draft)
-        const setCookie = registering ? await issueSession(q, req, { userId: ownerId }) : null
-        await q('DELETE FROM salon_launches WHERE user_id=$1 AND expires_at<=now()', [ownerId])
+        const created = await insertSalon(q, ownerId, draft)
+        // The temporary credential can now back only this one-time handoff.
+        await q(
+          `UPDATE sessions SET purpose='launch',user_id=$2,pending_phone=NULL,expires_at=now()+interval '5 minutes'
+           WHERE token_hash=$1`,
+          [ticket, ownerId],
+        )
         await q(
           'INSERT INTO salon_launches(token_hash,salon_id,user_id,host,onboarding_session) VALUES ($1,$2,$3,$4,$5)',
-          [
-            hash(token),
-            salon.id,
-            ownerId,
-            new URL(origin).hostname,
-            setCookie?.tokenHash ?? sessionHash(req),
-          ],
+          [hash(token), created.id, ownerId, new URL(origin).hostname, ticket],
         )
-        return { salon, setCookie }
+        return created
       },
       { ownerId },
     )
-    if (!result) throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
-    result.setCookie?.(res)
-    return { ...result.salon, launch: { origin, token } }
+    res.clearCookie(salonSetupCookie, cookie)
+    if (!salon) throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
+    return { ...salon, launch: { origin, token } }
   }
 
   @Patch(':id')

@@ -111,7 +111,12 @@ test('admin salon registration on behalf of an owner', async (t) => {
       )
       assert.ok(!payments.some((p) => p.salonId === salon.id))
       const account = client(base, salon.slug + '.localhost')
-      await client(base).send('/auth/verify', 'POST', { phone: ownerPhone, code: '1234' }, 400)
+      await client(base).send(
+        '/auth/verify',
+        'POST',
+        { phone: ownerPhone, code: '1234', intent: 'setup' },
+        400,
+      )
       const loggedIn = await account.login(ownerPhone)
       assert.equal(loggedIn.user.id, salon.owner.id)
       assert.deepEqual(

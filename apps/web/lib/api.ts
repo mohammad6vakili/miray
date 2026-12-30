@@ -69,7 +69,7 @@ async function request(path: string, method = 'GET', body?: unknown, signal?: Ab
         : 'درخواست انجام نشد. دوباره تلاش کنید.',
       typeof result?.code === 'string' ? result.code : undefined,
     )
-    const checkingSession = method === 'GET' && (path === '/me' || path === '/admin')
+    const checkingSession = method === 'GET' && ['/me', '/admin', '/auth/setup'].includes(path)
     if (!(checkingSession && error.status === 401)) toast(error.message)
     throw error
   }
@@ -85,10 +85,12 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
     toast(error.message)
     throw error
   }
+  const setup = body && typeof body === 'object' && 'intent' in body && body.intent === 'setup'
   if (
-    (method === 'POST' &&
-      ['/auth/login', '/auth/verify', '/auth/reset', '/auth/logout', '/salons'].includes(path)) ||
-    (method === 'PATCH' && path === '/me/password')
+    !setup &&
+    ((method === 'POST' &&
+      ['/auth/login', '/auth/verify', '/auth/reset', '/auth/logout', '/auth/launch'].includes(path)) ||
+      (method === 'PATCH' && path === '/me/password'))
   ) {
     try {
       localStorage.setItem(sessionEvent, String(Date.now()))
