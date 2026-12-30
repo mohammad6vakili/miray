@@ -233,16 +233,14 @@
   color: var(--brand);
 }
 .addressRegion {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  align-items: start;
   gap: 14px;
 }
-.addressRegion > .field {
-  flex: 1 1 150px;
-}
-.addressRegion > .field:first-child {
-  flex-basis: 222px;
+.provinceSelect {
+  --search-select-leading-icon: none;
+  --search-select-start-padding: 12px;
 }
 .field {
   display: grid;

@@ -4,17 +4,15 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { PanelLoading } from '@/components/PanelLoading'
 import { api, ApiError, type SalonCreated, type SalonLaunch, type SalonLaunchStatus } from '@/lib/api'
-import { loginDestination, setupDestination, type PlanChoice } from '@/lib/salon-routes'
+import { launchQuery, loginDestination, setupDestination, type PlanChoice } from '@/lib/salon-routes'
 import { isTemporaryLaunchError, LaunchWait, useLaunchRetry } from './useLaunchRetry'
-import d from '../dashboard/dashboard.module.css'
+import s from '@/components/PanelLoading.module.css'
 
 const quiet = { quiet: true }
 
-export function launchUrl(origin: string, requestId: string, choice: PlanChoice | null, renewals = 0) {
+export function launchUrl(origin: string, requestId: string, choice: PlanChoice | null) {
   const target = new URL('/launch', origin)
-  target.search = new URL(setupDestination(choice), origin).search
-  target.searchParams.set('request', requestId)
-  if (renewals) target.searchParams.set('renewals', String(renewals))
+  target.search = launchQuery(requestId, choice).toString()
   return target
 }
 
@@ -28,24 +26,39 @@ async function readyOnDevice(origin: string, salonId: string, signal: AbortSigna
       redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
     })
-    if (!response.ok || (await response.json()).salonId !== salonId)
-      throw new LaunchWait('آدرس سالن هنوز پاسخ نمی‌دهد.')
+    if (response.ok && (await response.json()).salonId === salonId) return
   } catch {
     signal.throwIfAborted()
-    throw new LaunchWait('آدرس سالن هنوز پاسخ نمی‌دهد.')
   }
+  throw new LaunchWait('آدرس سالن هنوز پاسخ نمی‌دهد.')
+}
+
+function enterSalon(grant: SalonLaunch, requestId: string, choice: PlanChoice | null) {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = new URL('/launch/enter', grant.origin).href
+  form.hidden = true
+  const fields = launchQuery(requestId, choice)
+  fields.set('token', grant.token)
+  for (const [name, value] of fields) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = name
+    input.value = value
+    form.append(input)
+  }
+  document.body.append(form)
+  form.submit()
 }
 
 export function PlatformLaunch({
   requestId,
   choice,
-  renewals = 0,
   draft,
   onEdit,
 }: {
   requestId: string
   choice: PlanChoice | null
-  renewals?: number
   draft?: Draft
   onEdit?: (error: unknown) => void
 }) {
@@ -67,11 +80,8 @@ export function PlatformLaunch({
     const { origin, salonId } = saved.current
     await readyOnDevice(origin, salonId, signal)
     const grant = await api<SalonLaunch>(path, 'POST', {}, signal, quiet)
-    const target = launchUrl(grant.origin, requestId, choice, renewals)
-    target.searchParams.set('source', window.location.hostname)
-    target.hash = grant.token
     signal.throwIfAborted()
-    window.location.replace(target)
+    enterSalon(grant, requestId, choice)
   })
 
   const temporary = isTemporaryLaunchError(progress.error)
@@ -87,31 +97,47 @@ export function PlatformLaunch({
   const destination = saved.current && new URL(setupDestination(choice), saved.current.origin)
   const login =
     destination && new URL(loginDestination(destination.pathname, destination.search), destination).href
+  const recovering = progress.error && !progress.waiting
   return (
     <PanelLoading
-      title={ready ? 'سالن ثبت شد. در حال آماده‌سازی آدرس سالن…' : 'در حال ثبت سالن شما…'}
+      launch
+      title={
+        recovering
+          ? ready
+            ? 'ورود خودکار به سالن کامل نشد'
+            : 'راه‌اندازی سالن کامل نشد'
+          : ready
+            ? 'در حال آماده‌سازی آدرس سالن…'
+            : 'در حال ثبت سالن شما…'
+      }
       detail={temporary ? issue + ' دوباره تلاش می‌کنیم.' : issue}
       waiting={progress.waiting}
       overlay={!!draft}
     >
       {progress.error ? (
         <>
+          {(expired || !draft) && !(expired && login) && (
+            <Link className={s.launchSecondary} href={register}>
+              بازگشت به ساخت سالن
+            </Link>
+          )}
           {edit ? (
-            <button className={d.secondary} onClick={() => onEdit(progress.error)}>
+            <button type="button" className={s.launchPrimary} onClick={() => onEdit(progress.error)}>
               ویرایش اطلاعات
             </button>
           ) : !expired ? (
-            <button className={d.secondary} onClick={progress.retry}>
+            <button
+              type="button"
+              className={s.launchPrimary}
+              aria-disabled={progress.running}
+              onClick={progress.retry}
+            >
               تلاش دوباره
             </button>
           ) : null}
           {expired && login ? (
-            <Link className={d.primary} href={login}>
+            <Link className={s.launchPrimary} href={login}>
               ورود به سالن
-            </Link>
-          ) : expired || !draft ? (
-            <Link className={d.textAction} href={register}>
-              بازگشت به ساخت سالن
             </Link>
           ) : null}
         </>

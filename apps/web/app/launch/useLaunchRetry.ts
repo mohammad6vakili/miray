@@ -15,7 +15,10 @@ export function isTemporaryLaunchError(error: unknown) {
 export function useLaunchRetry(run: (signal: AbortSignal) => Promise<void>) {
   const attempt = useEffectEvent(run)
   const [restart, setRestart] = useState(0)
-  const [status, setStatus] = useState<{ waiting: boolean; error?: unknown }>({ waiting: true })
+  const [status, setStatus] = useState<{ waiting: boolean; running: boolean; error?: unknown }>({
+    waiting: true,
+    running: false,
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -28,14 +31,14 @@ export function useLaunchRetry(run: (signal: AbortSignal) => Promise<void>) {
       if (running || stopped || controller.signal.aborted) return
       window.clearTimeout(timer)
       running = true
-      setStatus((previous) => ({ ...previous, waiting: true }))
+      setStatus((previous) => ({ ...previous, waiting: true, running: true }))
       try {
         await attempt(controller.signal)
         stopped = true
       } catch (error) {
         if (controller.signal.aborted) return
         const temporary = isTemporaryLaunchError(error)
-        setStatus({ waiting: temporary, error })
+        setStatus({ waiting: temporary, running: false, error })
         if (temporary) {
           const delay = Math.min(12000, 1000 * 2 ** Math.min(failures++, 4))
           timer = window.setTimeout(execute, delay)
@@ -47,7 +50,8 @@ export function useLaunchRetry(run: (signal: AbortSignal) => Promise<void>) {
       }
     }
 
-    void execute()
+    // Let the initial mount settle before making a one-time request in development Strict Mode.
+    timer = window.setTimeout(execute, 0)
     window.addEventListener('online', execute)
     return () => {
       controller.abort()
@@ -56,5 +60,10 @@ export function useLaunchRetry(run: (signal: AbortSignal) => Promise<void>) {
     }
   }, [restart])
 
-  return { ...status, retry: () => setRestart((previous) => previous + 1) }
+  return {
+    ...status,
+    retry: () => {
+      if (!status.running) setRestart((previous) => previous + 1)
+    },
+  }
 }

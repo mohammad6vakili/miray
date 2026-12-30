@@ -98,6 +98,7 @@ export function ContactFields({ fields, disabled, phoneLabel = 'شماره تم�
         <div className={s.field}>
           استان
           <Select
+            className={required ? s.provinceSelect : undefined}
             name="province"
             label="استان"
             value={values.province}

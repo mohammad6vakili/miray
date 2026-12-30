@@ -39,8 +39,8 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  flex: 1;
-  min-height: 165px;
+  flex: none;
+  block-size: clamp(224px, 32cqi, 304px);
   display: flex;
   align-items: flex-end;
   background: #663748;
@@ -375,7 +375,7 @@
     background: white;
   }
   .poster {
-    min-height: 84px;
+    block-size: 88px;
     align-items: center;
     padding: 14px 20px;
   }
@@ -505,7 +505,7 @@
   }
   @container (max-width: 748px) {
     .poster {
-      min-height: 62px;
+      block-size: 66px;
       padding-block: 6px;
     }
     .progress {

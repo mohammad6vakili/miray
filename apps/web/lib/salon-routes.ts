@@ -149,3 +149,14 @@ export function platformSiteLink(path: string, workspaceOrigin?: string) {
 export function setupDestination(choice: PlanChoice | null) {
   return choice ? '/dashboard/subscription' + planQuery(choice) + '&review=1' : '/dashboard'
 }
+
+export function launchRequest(query: Query) {
+  const id = query.get('request')
+  return id && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id) ? id : null
+}
+
+export function launchQuery(requestId: string, choice: PlanChoice | null) {
+  const query = new URLSearchParams(choice ? planQuery(choice) : undefined)
+  query.set('request', requestId)
+  return query
+}

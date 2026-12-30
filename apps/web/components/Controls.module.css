@@ -53,6 +53,7 @@
   pointer-events: none;
 }
 .search .icon {
+  display: var(--search-select-leading-icon, grid);
   inset-inline-start: 12px;
 }
 .search .clear {
@@ -77,7 +78,7 @@
 }
 
 .wrapper .search input.trigger {
-  padding-inline: 46px 38px;
+  padding-inline: var(--search-select-start-padding, 46px) 38px;
   text-overflow: ellipsis;
   cursor: pointer;
 }
