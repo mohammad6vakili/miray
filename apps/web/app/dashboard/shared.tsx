@@ -34,7 +34,7 @@ type DashboardContext = Session & {
   canCreate: boolean
   view?: PersonalView
   saveSalon: (salon: Salon) => void
-  saveProfile: (user: Pick<User, 'name' | 'birthDate'>) => void
+  saveProfile: (user: Pick<User, 'name' | 'birthDate' | 'bio'>) => void
   beginSetup: () => () => void
   refresh: () => Promise<void>
 }

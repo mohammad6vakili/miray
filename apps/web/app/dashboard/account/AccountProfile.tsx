@@ -2,9 +2,20 @@
 
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { LockKeyhole, Moon, Settings2, ShieldCheck, Sun, UserRound } from 'lucide-react'
-import { Input } from '@/components/Inputs'
+import { Input, Textarea } from '@/components/Inputs'
 import { applyTheme } from '@/components/ProfileTheme'
-import { api, fullNameError, normalizeFullName, type Session, type Theme, type User } from '@/lib/api'
+import {
+  api,
+  bioError,
+  formatNumber,
+  fullNameError,
+  maxBioLength,
+  normalizeBio,
+  normalizeFullName,
+  type Session,
+  type Theme,
+  type User,
+} from '@/lib/api'
 import { handleFailure, useValidation, Notice, PageTitle } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
 import { ChangePassword } from './ChangePassword'
@@ -26,7 +37,7 @@ type Props = {
   user: User
   customer?: boolean
   refresh: () => Promise<void>
-  saveProfile: (user: Pick<User, 'name' | 'birthDate'>) => void
+  saveProfile: (user: Pick<User, 'name' | 'birthDate' | 'bio'>) => void
   embedded?: boolean
 }
 
@@ -87,13 +98,18 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
   const [tab, setTab] = useState<Tab>('profile')
   const [draft, setDraft] = useState<string>()
   const [birthdayDraft, setBirthdayDraft] = useState<string | null>()
+  const [bioDraft, setBioDraft] = useState<string>()
   const name = draft ?? user.name
   const birthDate = birthdayDraft === undefined ? (user.birthDate ?? null) : birthdayDraft
-  const changed = normalizeFullName(name) !== user.name || birthDate !== (user.birthDate ?? null)
-  const fields = useValidation({ name: fullNameError })
+  const bio = bioDraft ?? user.bio ?? ''
+  const changedBio = normalizeBio(bio) !== (user.bio ?? '')
+  const changedBirthday = birthDate !== (user.birthDate ?? null)
+  const changed = normalizeFullName(name) !== user.name || changedBirthday || changedBio
+  const fields = useValidation({ name: fullNameError, bio: bioError })
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const id = useId()
+  const bioField = fields.input('bio')
   const available = customer ? tabs.filter((item) => item.id !== 'security') : tabs
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -119,11 +135,16 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
     const next = normalizeFullName(name)
     setBusy(true)
     try {
-      const { user: savedUser } = await api<Session>('/me', 'PATCH', { name: next, birthDate })
-      saveProfile({ name: savedUser.name, birthDate: savedUser.birthDate })
+      const { user: savedUser } = await api<Session>('/me', 'PATCH', {
+        name: next,
+        ...(changedBirthday && { birthDate }),
+        ...(changedBio && { bio: normalizeBio(bio) || null }),
+      })
+      saveProfile({ name: savedUser.name, birthDate: savedUser.birthDate, bio: savedUser.bio })
       setSaved(true)
       setDraft(undefined)
       setBirthdayDraft(undefined)
+      setBioDraft(undefined)
     } catch (err) {
       handleFailure(err)
     } finally {
@@ -187,6 +208,32 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
                   setSaved(false)
                 }}
               />
+              <div className={s.field}>
+                <label htmlFor={id + 'bio'} className={a.bioLabel}>
+                  بیوگرافی <small>اختیاری</small>
+                </label>
+                <Textarea
+                  {...bioField}
+                  id={id + 'bio'}
+                  aria-describedby={[bioField['aria-describedby'], id + 'bio-count']
+                    .filter(Boolean)
+                    .join(' ')}
+                  rows={3}
+                  maxLength={maxBioLength}
+                  disabled={busy}
+                  dir="auto"
+                  placeholder="چند خط دربارهٔ خودتان بنویسید"
+                  value={bio}
+                  onChange={(event) => {
+                    setBioDraft(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+                {fields.message('bio')}
+                <span id={id + 'bio-count'} className={a.bioCount}>
+                  {formatNumber(bio.length)} از {formatNumber(maxBioLength)} نویسه
+                </span>
+              </div>
               {saved && !changed && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
               <div className={s.actions}>
                 <button className={s.primary} type="submit" disabled={busy || !changed}>

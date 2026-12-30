@@ -69,6 +69,16 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   assert.equal((await one.send('/me')).user.birthDate, '2000-02-29')
   await two.send('/me', 'PATCH', { name: ownerName, birthDate: null }, 200)
   assert.equal((await one.send('/me')).user.birthDate, null)
+  assert.equal((await one.send('/me')).user.bio, null)
+  const bio = 'مدیر سالن یاس\nعلاقه‌مند به آموزش'
+  await one.send('/me', 'PATCH', { name: ownerName, bio: '  ' + bio.replace('\n', '\r\n') + '  ' }, 200)
+  assert.equal((await two.send('/me')).user.bio, bio)
+  await two.send('/me', 'PATCH', { name: ownerName, bio: 'آ'.repeat(501) }, 400)
+  await two.send('/me', 'PATCH', { name: ownerName, bio: { text: 'نامعتبر' } }, 400)
+  await two.send('/me', 'PATCH', { name: ownerName }, 200)
+  assert.equal((await one.send('/me')).user.bio, bio)
+  await two.send('/me', 'PATCH', { name: ownerName, bio: null }, 200)
+  assert.equal((await one.send('/me')).user.bio, null)
   assert.deepEqual(
     (await one.send('/me')).salons.map(({ id }) => id),
     [salon.id],

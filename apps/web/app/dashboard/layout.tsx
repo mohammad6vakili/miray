@@ -146,7 +146,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
           },
     )
   }
-  const saveProfile = (profile: Pick<User, 'name' | 'birthDate'>) => {
+  const saveProfile = (profile: Pick<User, 'name' | 'birthDate' | 'bio'>) => {
     pending.current++
     setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, ...profile } } : prev))
   }

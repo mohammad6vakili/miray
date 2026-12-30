@@ -140,9 +140,21 @@ export type User = {
   avatar?: string | null
   theme?: Theme
   birthDate?: string | null
+  bio?: string | null
 }
 
 export const earliestBirthDate = '1900-01-01'
+export const maxBioLength = 500
+
+export function normalizeBio(value: string) {
+  return value.trim().replace(/\r\n?/g, '\n')
+}
+
+export function bioError(value: string) {
+  if (normalizeBio(value).length > maxBioLength) return 'بیوگرافی حداکثر ۵۰۰ نویسه است.'
+  if (value.includes('\u0000')) return 'بیوگرافی نویسهٔ نامعتبر دارد.'
+  return ''
+}
 
 export function tehranDay(now = new Date()) {
   const parts = tehranCalendar.formatToParts(now)

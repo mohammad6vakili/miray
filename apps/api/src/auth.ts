@@ -16,7 +16,9 @@ import {
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
 import {
+  bioError,
   birthDateError,
+  normalizeBio,
   salonSetupCookie,
   type AuthStart,
   type AuthState,
@@ -540,10 +542,21 @@ export class AuthController {
       (typeof birthday !== 'string' || !birthday || birthDateError(birthday))
     )
       throw new BadRequestException('تاریخ تولد را بررسی کنید.')
-    const [saved] = await this.db.query<Pick<User, 'name' | 'birthDate'>>(
-      `UPDATE users SET name=$1,birth_date=CASE WHEN $3 THEN $4::date ELSE birth_date END
-       WHERE id=$2 RETURNING name,to_char(birth_date,'YYYY-MM-DD') AS "birthDate"`,
-      [name, session.user.id, birthday !== undefined, birthday ?? null],
+    const bio = data.bio
+    const bioIssue = bio == null ? '' : typeof bio === 'string' ? bioError(bio) : 'بیوگرافی باید متن باشد.'
+    if (bioIssue) throw new BadRequestException(bioIssue)
+    const [saved] = await this.db.query<Pick<User, 'name' | 'birthDate' | 'bio'>>(
+      `UPDATE users SET name=$1,birth_date=CASE WHEN $3 THEN $4::date ELSE birth_date END,
+       bio=CASE WHEN $5 THEN $6::text ELSE bio END
+       WHERE id=$2 RETURNING name,bio,to_char(birth_date,'YYYY-MM-DD') AS "birthDate"`,
+      [
+        name,
+        session.user.id,
+        birthday !== undefined,
+        birthday ?? null,
+        bio !== undefined,
+        typeof bio === 'string' ? normalizeBio(bio) || null : null,
+      ],
     )
     return { ...session, user: { ...session.user, ...saved } }
   }

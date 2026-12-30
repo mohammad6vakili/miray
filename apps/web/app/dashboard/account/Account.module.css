@@ -101,6 +101,20 @@
   width: min(100%, 760px);
   margin-inline: auto;
 }
+.bioLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.bioLabel small,
+.bioCount {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.bioCount {
+  justify-self: end;
+}
 .tabs {
   display: flex;
   gap: 5px;

@@ -152,7 +152,7 @@ export class Access {
     const [account] = await this.db.query<
       Omit<User, 'isAdmin'> & { customer: boolean; tenant_id: string | null; provider_mode: boolean }
     >(
-      `SELECT u.id,u.name,u.phone,u.theme,s.customer,s.tenant_id,s.provider_mode${includePhotos ? ',u.avatar,to_char(u.birth_date,\'YYYY-MM-DD\') AS "birthDate"' : ''}
+      `SELECT u.id,u.name,u.phone,u.theme,s.customer,s.tenant_id,s.provider_mode${includePhotos ? ',u.avatar,u.bio,to_char(u.birth_date,\'YYYY-MM-DD\') AS "birthDate"' : ''}
        FROM users u JOIN sessions s ON s.user_id=u.id
        WHERE s.token_hash=$1 AND s.host=$2 AND s.purpose='login' AND s.expires_at>now()`,
       [token, hostOf(req)],
