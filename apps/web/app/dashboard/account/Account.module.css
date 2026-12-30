@@ -66,20 +66,6 @@
 .remove:hover {
   background: light-dark(#fff0f2, #411b20);
 }
-.mobile {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.mobile svg {
-  position: absolute;
-  right: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-.mobile input[readonly] {
-  padding-right: 42px;
-}
 @media (max-width: 670px) {
   .photo {
     display: grid;

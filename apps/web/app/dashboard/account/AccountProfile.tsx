@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { LockKeyhole, Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import { Input, Textarea } from '@/components/Inputs'
 import { applyTheme } from '@/components/ProfileTheme'
 import tabStyles from '@/components/UnderlineTabs.module.css'
@@ -194,13 +194,6 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
                   }}
                 />
                 {fields.message('name')}
-              </label>
-              <label className={s.field}>
-                شماره موبایل
-                <span className={a.mobile}>
-                  <Input type="tel" dir="ltr" value={user.phone} readOnly />
-                  <LockKeyhole size={16} aria-hidden />
-                </span>
               </label>
               <BirthDate
                 disabled={busy}
