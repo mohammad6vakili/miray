@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Accordion, AccordionPanel } from '@/components/Accordion'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
@@ -442,29 +443,30 @@ function History({ salon }: { salon: Salon }) {
         <p className={b.empty}>پس از خرید، جزئیات پرداخت و تاریخ هر دوره را اینجا می‌بینید.</p>
       )}
       {items?.map((item) => (
-        <details
+        <Accordion
           key={item.id}
           className={b.record}
-          onToggle={({ currentTarget }) => {
-            if (currentTarget.open) currentTarget.scrollIntoView({ block: 'nearest' })
-          }}
-        >
-          <summary>
-            <div>
-              <strong>
-                {item.action ? labels[item.action] : 'اشتراک'} · {planName(item.plan)}
-              </strong>
-              <span className={s.subtle}>
-                <time dateTime={item.createdAt}>{date(item.createdAt)}</time>
-                {item.months > 0 && ' · ' + fa(item.months) + ' ماه'}
+          triggerClassName={b.recordTrigger}
+          revealOnOpen
+          title={
+            <>
+              <span>
+                <strong>
+                  {item.action ? labels[item.action] : 'اشتراک'} · {planName(item.plan)}
+                </strong>
+                <span className={s.subtle}>
+                  <time dateTime={item.createdAt}>{date(item.createdAt)}</time>
+                  {item.months > 0 && ' · ' + fa(item.months) + ' ماه'}
+                </span>
               </span>
-            </div>
-            <div>
-              <strong>{item.source === 'admin' ? 'بدون هزینه' : money(item.amount)}</strong>
-              <PaymentStatus payment={item} scheduled={item.id === salon.scheduled?.paymentId} />
-            </div>
-            <ChevronDown size={17} />
-          </summary>
+              <span>
+                <strong>{item.source === 'admin' ? 'بدون هزینه' : money(item.amount)}</strong>
+                <PaymentStatus payment={item} scheduled={item.id === salon.scheduled?.paymentId} />
+              </span>
+              <ChevronDown size={17} aria-hidden />
+            </>
+          }
+        >
           <dl className={s.details + ' ' + b.receipt}>
             <div>
               <dt>زمان ثبت</dt>
@@ -537,7 +539,7 @@ function History({ salon }: { salon: Salon }) {
               </div>
             )}
           </dl>
-        </details>
+        </Accordion>
       ))}
     </section>
   )
@@ -660,27 +662,29 @@ function PlanCard({
         <MessageSquareText size={17} />
         {fa(plan.smsPerMonth)} پیامک رایگان در ماه
       </div>
-      <div className={b.features} id={detailsId} data-expanded={expanded}>
-        <ul>
-          <li>
-            <Check size={16} aria-hidden />
-            {plan.branches === null ? 'شعبه‌های نامحدود' : fa(plan.branches) + ' شعبه با احتساب شعبهٔ اصلی'}
-          </li>
-          {live.map((feature) => {
-            const included = includesFeature(plan.id, feature.id)
-            return (
-              <li key={feature.id} className={included ? undefined : b.unavailable}>
-                {included ? <Check size={16} aria-label="دارد" /> : <Minus size={16} aria-label="ندارد" />}
-                {feature.title}
-              </li>
-            )
-          })}
-        </ul>
-        <div className={b.limits}>
-          ظرفیت هر سالن
-          <div>{plan.providers === null ? 'خدمت‌دهندهٔ نامحدود' : fa(plan.providers) + ' خدمت‌دهنده'}</div>
+      <AccordionPanel className={b.planDetails} id={detailsId} expanded={expanded} inert={false}>
+        <div className={b.features}>
+          <ul>
+            <li>
+              <Check size={16} aria-hidden />
+              {plan.branches === null ? 'شعبه‌های نامحدود' : fa(plan.branches) + ' شعبه با احتساب شعبهٔ اصلی'}
+            </li>
+            {live.map((feature) => {
+              const included = includesFeature(plan.id, feature.id)
+              return (
+                <li key={feature.id} className={included ? undefined : b.unavailable}>
+                  {included ? <Check size={16} aria-label="دارد" /> : <Minus size={16} aria-label="ندارد" />}
+                  {feature.title}
+                </li>
+              )
+            })}
+          </ul>
+          <div className={b.limits}>
+            ظرفیت هر سالن
+            <div>{plan.providers === null ? 'خدمت‌دهندهٔ نامحدود' : fa(plan.providers) + ' خدمت‌دهنده'}</div>
+          </div>
         </div>
-      </div>
+      </AccordionPanel>
       <div className={b.planActions}>
         <button
           type="button"
@@ -690,7 +694,7 @@ function PlanCard({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          جزئیات <ChevronDown size={16} />
+          جزئیات <ChevronDown size={16} aria-hidden />
         </button>
         <button
           type="button"

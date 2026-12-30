@@ -141,10 +141,20 @@
   color: var(--brand);
   font-weight: 500;
 }
+.planDetails {
+  flex: 1;
+}
+@container (width > 690px) {
+  .planDetails {
+    --accordion-collapsed-rows: 1fr;
+    --accordion-collapsed-opacity: 1;
+    --accordion-collapsed-visibility: visible;
+  }
+}
 .features {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  min-block-size: 100%;
 }
 .features ul {
   padding: 0;
@@ -200,11 +210,11 @@
   color: var(--brand);
 }
 .toggle svg,
-.record summary svg {
-  transition: transform 0.2s;
+.recordTrigger svg {
+  transition: transform 260ms ease;
 }
 .toggle[aria-expanded='true'] svg,
-.record[open] summary svg {
+.recordTrigger[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 .options .note {
@@ -327,19 +337,19 @@ a.sms {
   border-top: 1px solid var(--line);
 }
 .historyLoading,
-.record:first-of-type,
+.record:nth-child(1 of .record),
 .toolbar + .empty {
   margin-top: 14px;
 }
 .historyLoading,
-.record summary {
+.recordTrigger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  list-style: none;
   padding-block: 14px;
+  padding-inline: 0;
 }
 .historyLoading {
   cursor: default;
@@ -352,17 +362,14 @@ a.sms {
 .historyLoading > div:nth-child(2) {
   justify-items: end;
 }
-.record summary::-webkit-details-marker {
-  display: none;
-}
-.record summary > div {
+.recordTrigger > span {
   display: grid;
   gap: 4px;
 }
-.record summary > div:nth-child(2) {
+.recordTrigger > span:nth-child(2) {
   justify-items: end;
 }
-.record summary svg {
+.recordTrigger svg {
   color: var(--muted);
 }
 .status {
@@ -388,8 +395,11 @@ a.sms {
   border-radius: 12px;
   font-size: 13px;
 }
-.record:last-child:not([open]) summary {
+.record:last-child .recordTrigger {
   padding-bottom: 0;
+}
+.record:last-child .receipt {
+  margin-top: 14px;
 }
 @container (max-width: 690px) {
   .plans {
@@ -413,9 +423,6 @@ a.sms {
   }
   .toggle {
     display: flex;
-  }
-  .features[data-expanded='false'] {
-    display: none;
   }
   .features ul {
     margin: 10px 0;
@@ -483,7 +490,7 @@ a.sms {
   .periods button {
     padding-inline: 4px;
   }
-  .record summary {
+  .recordTrigger {
     gap: 8px;
     font-size: 13px;
   }

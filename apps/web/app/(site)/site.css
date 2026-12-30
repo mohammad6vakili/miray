@@ -481,7 +481,7 @@ a:hover > .more svg {
 }
 .steps button img,
 .liveCard > img,
-.docList summary img {
+.docList .faqTrigger img {
   display: block;
   width: 38px;
   height: 38px;
@@ -495,18 +495,10 @@ a:hover > .more svg {
 }
 .steps button svg:last-child {
   margin-inline-start: auto;
+  transition: transform 260ms var(--ease-out);
 }
-.stepPanel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.38s var(--ease-out),
-    opacity 0.2s;
-}
-.expanded .stepPanel {
-  grid-template-rows: 1fr;
-  opacity: 1;
+.steps button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
 }
 .stepContent {
   overflow: hidden;
@@ -672,12 +664,11 @@ a:hover > .more svg {
 .faq > div > p {
   margin-top: 12px;
 }
-.faq details {
+.faqItem {
   border-bottom: 1px solid var(--line);
 }
-.faq summary {
+.faq .faqTrigger {
   font-weight: 610;
-  list-style: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -689,27 +680,23 @@ a:hover > .more svg {
 .faq.docList {
   display: block;
 }
-.docList summary {
+.faq.docList .faqTrigger {
   padding: 12px 0 12px 5px;
   gap: 12px;
 }
-.docList summary svg {
+.docList .faqTrigger svg {
   margin-inline-start: auto;
 }
-.faq summary::-webkit-details-marker {
-  display: none;
-}
-.faq summary svg {
+.faqTrigger svg {
   flex: none;
-  transition: transform 0.2s;
+  transition: transform 260ms var(--ease-out);
 }
-.faq [open] svg {
+.faqTrigger[aria-expanded='true'] svg {
   transform: rotate(45deg);
   color: var(--primary);
 }
-.faq details p {
+.faqItem p {
   padding: 0 0 18px;
-  animation: openMenu 0.28s var(--ease-out);
 }
 .rowHeading {
   justify-content: space-between;
@@ -798,16 +785,6 @@ a:hover > .more svg {
   margin: 26px auto;
 }
 
-@keyframes openMenu {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (min-width: 761px) and (max-width: 1100px) {
   .site {
     --gutter: 5vw;
@@ -918,7 +895,7 @@ a:hover > .more svg {
   }
   .liveCard > img,
   .steps button img,
-  .docList summary img {
+  .docList .faqTrigger img {
     width: 34px;
     height: 34px;
   }
@@ -986,7 +963,7 @@ a:hover > .more svg {
   .magazine .story + span {
     margin: 14px 0 3px;
   }
-  .faq summary {
+  .faq .faqTrigger {
     font-size: 15px;
   }
   .intro,

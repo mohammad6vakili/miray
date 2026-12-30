@@ -78,21 +78,6 @@ button.link {
 .trigger .count + svg {
   margin-inline-start: 0;
 }
-.panel {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.24s cubic-bezier(0.22, 0.8, 0.32, 1),
-    opacity 0.18s ease;
-}
-.panel[inert] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-.panel > div {
-  min-height: 0;
-  overflow: clip;
-}
 .menu :is(.trigger, .link):focus-visible {
   outline-offset: -3px;
 }

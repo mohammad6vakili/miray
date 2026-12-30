@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronDown, Clock3, Plus, ReceiptText, Send, Wallet } from 'lucide-react'
+import { Accordion } from '@/components/Accordion'
 import { PaymentMethods, usePaymentMethod } from '@/components/PaymentMethods'
 import { useWalletBalance } from '../wallet/Balance'
 import { FieldError } from '@/components/Controls'
@@ -320,19 +321,25 @@ function History({ payments }: { payments?: SmsPayment[] }) {
         !payments.length && <p className={m.empty}>بعد از اولین شارژ، رسید پرداخت را اینجا می‌بینید.</p>
       )}
       {payments?.map((item) => (
-        <details key={item.id} className={receipt.record}>
-          <summary>
-            <div>
-              <strong>شارژ {fa(item.quantity)} پیامک</strong>
-              <time className={s.subtle} dateTime={item.createdAt}>
-                {date(item.createdAt)}
-              </time>
-            </div>
-            <div>
-              <strong>{money(item.amount)}</strong>
-            </div>
-            <ChevronDown size={17} />
-          </summary>
+        <Accordion
+          key={item.id}
+          className={receipt.record}
+          triggerClassName={receipt.recordTrigger}
+          title={
+            <>
+              <span>
+                <strong>شارژ {fa(item.quantity)} پیامک</strong>
+                <time className={s.subtle} dateTime={item.createdAt}>
+                  {date(item.createdAt)}
+                </time>
+              </span>
+              <span>
+                <strong>{money(item.amount)}</strong>
+              </span>
+              <ChevronDown size={17} aria-hidden />
+            </>
+          }
+        >
           <dl className={s.details + ' ' + receipt.receipt}>
             <div>
               <dt>زمان ثبت</dt>
@@ -363,7 +370,7 @@ function History({ payments }: { payments?: SmsPayment[] }) {
               <dd dir="ltr">{item.id}</dd>
             </div>
           </dl>
-        </details>
+        </Accordion>
       ))}
     </section>
   )

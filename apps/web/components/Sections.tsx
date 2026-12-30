@@ -3,6 +3,7 @@ import { Plus, ArrowLeft } from 'lucide-react'
 import { articles } from '@/lib/articles'
 import { faqs } from '@/lib/content'
 import { teamContact } from '@/lib/navigation'
+import { Accordion } from './Accordion'
 
 export function FAQ({ questions = faqs }: { questions?: readonly (readonly string[])[] }) {
   return (
@@ -16,13 +17,20 @@ export function FAQ({ questions = faqs }: { questions?: readonly (readonly strin
       </div>
       <div>
         {questions.map(([q, a]) => (
-          <details key={q} data-reveal>
-            <summary>
-              {q}
-              <Plus size={22} />
-            </summary>
+          <Accordion
+            key={q}
+            className="faqItem"
+            triggerClassName="faqTrigger"
+            data-reveal
+            title={
+              <>
+                {q}
+                <Plus size={22} aria-hidden />
+              </>
+            }
+          >
             <p>{a}</p>
-          </details>
+          </Accordion>
         ))}
       </div>
     </section>

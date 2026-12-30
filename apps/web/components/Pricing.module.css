@@ -169,30 +169,28 @@
   font-size: 14px;
   background: #fff;
 }
-.guide summary {
+.guideTrigger {
   cursor: pointer;
-  list-style: none;
   display: flex;
   align-items: center;
   gap: 12px;
   font-weight: 600;
   font-size: 16px;
+  padding-inline: 0;
   padding-block: 14px;
 }
-.guide summary img {
+.guideTrigger img {
   width: 38px;
   height: 38px;
   flex: none;
   border-radius: 11px;
 }
-.guide summary svg {
+.guideTrigger svg {
   margin-inline-start: auto;
   flex: none;
+  transition: transform 260ms ease;
 }
-.guide summary::-webkit-details-marker {
-  display: none;
-}
-.guide[open] summary svg {
+.guideTrigger[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 .fields {
@@ -255,7 +253,7 @@
   background: var(--primary);
   border-color: var(--primary);
 }
-.guide > p,
+.guideNote,
 .result span {
   color: var(--muted);
 }
@@ -476,7 +474,7 @@
     width: 62px;
     height: 55px;
   }
-  .guide summary {
+  .guideTrigger {
     font-size: 15px;
   }
   .compare thead th {

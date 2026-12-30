@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, Clock3, PencilLine, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, ChevronDown, Clock3, PencilLine, Plus, Trash2 } from 'lucide-react'
+import { Accordion } from '@/components/Accordion'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { FieldError } from '@/components/Controls'
 import { Input } from '@/components/Inputs'
@@ -246,10 +247,17 @@ export function BranchExceptions({ branch, staff = false, busy, save, close }: P
         <p>{staff ? 'مرخصی' : 'تعطیلی'} یا ساعت ویژه‌ای برای امروز و روزهای آینده ثبت نشده است.</p>
       )}
       {!!past.length && (
-        <details>
-          <summary>تاریخ‌های گذشته ({fa(past.length)})</summary>
+        <Accordion
+          triggerClassName={c.pastTrigger}
+          title={
+            <>
+              تاریخ‌های گذشته ({fa(past.length)})
+              <ChevronDown size={16} aria-hidden />
+            </>
+          }
+        >
           {past.map(row)}
-        </details>
+        </Accordion>
       )}
       {removing && (
         <ConfirmDialog

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { PhotoThumb } from './PhotoThumb'
 import { SiteEntry } from './SiteSession'
 import { teamContact } from '@/lib/navigation'
+import { AccordionPanel } from './Accordion'
 
 const steps = [
   {
@@ -45,15 +46,16 @@ export function Workspace() {
           {steps.map(({ title, text, photo, link, action }, i) => (
             <div key={title} className={i === current ? 'expanded' : ''}>
               <button
+                type="button"
                 onClick={() => setCurrent(i === current ? -1 : i)}
                 aria-expanded={i === current}
                 aria-controls={'step-' + i}
               >
                 <PhotoThumb name={photo} />
                 {title}
-                <ChevronDown size={18} />
+                <ChevronDown size={18} aria-hidden />
               </button>
-              <div className="stepPanel" id={'step-' + i} inert={i !== current}>
+              <AccordionPanel id={'step-' + i} expanded={i === current}>
                 <div className="stepContent">
                   <p>{text}</p>
                   {link ? (
@@ -65,7 +67,7 @@ export function Workspace() {
                     <SiteEntry setup className="more" />
                   )}
                 </div>
-              </div>
+              </AccordionPanel>
             </div>
           ))}
         </div>

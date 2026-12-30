@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { PhotoThumb } from './PhotoThumb'
 import { Select } from './Controls'
+import { Accordion } from './Accordion'
 import { SalonActions, usePlanLink } from './SiteSession'
 import {
   featureCatalog,
@@ -44,12 +45,18 @@ export function PlanGuide({ months }: { months: Period }) {
   const plan = plans.find((item) => item.id === recommended)!
 
   return (
-    <details className={s.guide} id="guide">
-      <summary>
-        <PhotoThumb name="plans" />
-        کدام اشتراک برای سالن من مناسب است؟
-        <ChevronDown size={18} aria-hidden />
-      </summary>
+    <Accordion
+      className={s.guide}
+      triggerClassName={s.guideTrigger}
+      id="guide"
+      title={
+        <>
+          <PhotoThumb name="plans" />
+          کدام اشتراک برای سالن من مناسب است؟
+          <ChevronDown size={18} aria-hidden />
+        </>
+      }
+    >
       <div className={s.fields}>
         <div>
           تعداد خدمت‌دهندگان
@@ -86,7 +93,7 @@ export function PlanGuide({ months }: { months: Period }) {
           </fieldset>
         )
       })}
-      <p>
+      <p className={s.guideNote}>
         شعبهٔ اصلی و شعبه‌های غیرفعال را هم حساب کنید. هر خدمت‌دهنده در کل سالن یک بار شمرده می‌شود. کارمندان
         از سهمیهٔ خدمت‌دهندگان کم نمی‌کنند.
       </p>
@@ -104,6 +111,6 @@ export function PlanGuide({ months }: { months: Period }) {
           </Link>
         </SalonActions>
       </div>
-    </details>
+    </Accordion>
   )
 }

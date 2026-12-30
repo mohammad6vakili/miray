@@ -1,0 +1,38 @@
+.trigger {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+
+.panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-inline-size: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.22, 0.8, 0.32, 1),
+    opacity 180ms ease,
+    visibility 0s;
+}
+
+.panel[data-expanded='false'] {
+  grid-template-rows: var(--accordion-collapsed-rows, 0fr);
+  opacity: var(--accordion-collapsed-opacity, 0);
+  visibility: var(--accordion-collapsed-visibility, hidden);
+  transition-delay: 0s, 0s, 260ms;
+}
+
+.content {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: clip;
+  display: flow-root;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition-property: none;
+  }
+}

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { formatNumber } from '@/lib/numbers'
+import { AccordionPanel } from './Accordion'
 import s from './SidebarMenu.module.css'
 
 type Item = { href: string; title: string; Icon: LucideIcon; pending?: number }
@@ -84,22 +85,19 @@ function Section({ group, current, close }: { group: MenuGroup } & Pick<Props, '
         {!expanded && <Count value={group.links.reduce((n, item) => n + (item.pending ?? 0), 0)} />}
         <ChevronDown size={15} aria-hidden />
       </button>
-      <div
+      <AccordionPanel
         id={panelId}
         ref={panel}
-        className={s.panel}
-        inert={!expanded}
+        expanded={expanded}
         onTransitionEnd={(event) => {
-          if (event.propertyName === 'grid-template-rows') reveal()
+          if (event.target === event.currentTarget && event.propertyName === 'grid-template-rows') reveal()
         }}
       >
-        <div>
-          {group.links.map((item) => (
-            <MenuLink key={item.href} item={item} current={current} close={close} />
-          ))}
-          {group.action?.(s.link)}
-        </div>
-      </div>
+        {group.links.map((item) => (
+          <MenuLink key={item.href} item={item} current={current} close={close} />
+        ))}
+        {group.action?.(s.link)}
+      </AccordionPanel>
     </div>
   )
 }

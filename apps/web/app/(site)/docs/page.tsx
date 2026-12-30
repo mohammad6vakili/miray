@@ -6,6 +6,7 @@ import { SalonActions, SiteEntry } from '@/components/SiteSession'
 import { branchGuide, salonOwnership } from '@/lib/content'
 import { teamContact } from '@/lib/navigation'
 import { Plus } from 'lucide-react'
+import { Accordion } from '@/components/Accordion'
 export const metadata = { title: 'راهنمای استفاده' }
 const guides = [
   [
@@ -89,16 +90,20 @@ export default function Docs() {
         </Intro>
         <div className="faq article docList">
           {guides.map(([photo, title, text, url, label], i) => (
-            <details
+            <Accordion
               key={title}
               id={photo === 'domain' ? 'domains' : photo === 'staff' ? 'staff' : undefined}
-              open={i === 0}
+              defaultExpanded={i === 0}
+              className="faqItem"
+              triggerClassName="faqTrigger"
+              title={
+                <>
+                  <PhotoThumb name={photo} />
+                  {title}
+                  <Plus size={19} aria-hidden />
+                </>
+              }
             >
-              <summary>
-                <PhotoThumb name={photo} />
-                {title}
-                <Plus size={19} />
-              </summary>
               <p>
                 {text}
                 {(url || i === 0) && (
@@ -108,7 +113,7 @@ export default function Docs() {
                   </SalonActions>
                 )}
               </p>
-            </details>
+            </Accordion>
           ))}
         </div>
       </section>

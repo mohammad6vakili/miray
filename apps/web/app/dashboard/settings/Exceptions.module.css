@@ -157,12 +157,23 @@
 .item span[data-closed='true'] {
   color: var(--brand);
 }
-.list summary {
+.list .pastTrigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: var(--control-height);
   padding: 9px;
   border-radius: 10px;
   color: var(--muted);
   background: var(--fill);
   cursor: pointer;
+}
+.pastTrigger svg {
+  transition: transform 260ms ease;
+}
+.pastTrigger[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 @media (max-width: 390px) {
   .days button {
