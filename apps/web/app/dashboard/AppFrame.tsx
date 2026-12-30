@@ -4,10 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  ArrowUpLeft,
-  BookOpen,
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   CircleUserRound,
   Crown,
@@ -18,7 +15,6 @@ import {
   MessageSquareText,
   Plus,
   Settings2,
-  Shield,
   Store,
   UsersRound,
   Wallet,
@@ -31,8 +27,8 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { Modal } from '@/components/Modal'
 import { Skeleton } from '@/components/Skeleton'
 import { SidebarMenu, type MenuGroup } from '@/components/SidebarMenu'
-import { hasFeature, persianDigits, staffRoleLabels, type Salon } from '@/lib/api'
-import { Avatar } from './account/Avatar'
+import { hasFeature, staffRoleLabels, type Salon } from '@/lib/api'
+import { AccountMenu } from './account/AccountMenu'
 import { useSmsBalance } from './sms/Balance'
 import { useWalletBalance } from './wallet/Balance'
 import { fa, isActive, Notice, planName, useDashboard } from './shared'
@@ -208,10 +204,10 @@ function WalletLink() {
   )
 }
 
-function Toolbar({ profile }: { profile: () => void }) {
-  const { salon, user } = useDashboard()
-  const { account, error } = useSmsBalance()
-  const count = account && !error ? fa(account.total) : error ? '—' : null
+function Toolbar() {
+  const { salon, user, alternateRoles } = useDashboard()
+  const { account: smsAccount, error } = useSmsBalance()
+  const count = smsAccount && !error ? fa(smsAccount.total) : error ? '—' : null
   return (
     <header className={f.toolbar}>
       <div className={f.toolbarInner}>
@@ -246,106 +242,38 @@ function Toolbar({ profile }: { profile: () => void }) {
             </Link>
           </>
         )}
-        <button
-          className={f.profile}
-          type="button"
-          onClick={profile}
-          aria-haspopup="dialog"
-          aria-label={'منوی کاربر، ' + user.name}
-        >
-          <Avatar user={user} size={38} />
-          <span className={f.identity}>
-            <strong>
-              <bdi>{user.name}</bdi>
-            </strong>
-            <small>
-              {user.isAdmin
-                ? 'مدیر میرای'
-                : salon?.staff
-                  ? staffRoleLabels[salon.staff.role]
-                  : salon
-                    ? 'مالک سالن'
-                    : 'حساب من'}
-            </small>
-          </span>
-          <ChevronDown size={16} />
-        </button>
+        <AccountMenu
+          user={user}
+          role={salon?.staff ? staffRoleLabels[salon.staff.role] : 'مالک سالن'}
+          salon={salon?.name}
+          roles={alternateRoles}
+          account={account.href}
+          links={salon && !salon.staff ? [wallet, settings, branches, domain] : []}
+        />
       </div>
     </header>
   )
 }
 
-function ProfileMenu({ close, more }: { close: () => void; more: boolean }) {
+function MoreMenu({ close }: { close: () => void }) {
   const path = usePathname()
-  const { salon, tenantId, user } = useDashboard()
+  const { salon, tenantId } = useDashboard()
   return (
-    <Modal
-      titleId="profile-menu-title"
-      busy={false}
-      className={f.profileMenu + ' sidebar-scroll'}
-      onClose={close}
-    >
-      <div className={f.userInfo}>
-        <Avatar user={user} size={46} />
-        <span className={f.identity}>
-          <strong id="profile-menu-title">
-            <bdi>{user.name}</bdi>
-          </strong>
-          <small>
-            <bdi dir="ltr">{persianDigits(user.phone)}</bdi>
-          </small>
-        </span>
+    <Modal titleId="more-menu-title" busy={false} className={f.moreMenu + ' sidebar-scroll'} onClose={close}>
+      <div className={f.moreHeading}>
+        <h2 id="more-menu-title">بخش‌های سالن</h2>
         <button type="button" className={s.close} aria-label="بستن" onClick={close}>
           <X size={18} />
         </button>
       </div>
-      {more && salon && !salon.staff && (
+      {salon && !salon.staff && (
         <SidebarMenu label="سایر بخش‌های سالن" groups={moreGroups} current={path} close={close} />
       )}
-      <div className={f.options}>
-        {!more &&
-          salon &&
-          !salon.staff &&
-          [wallet, settings, branches, domain].map(({ href, Icon, title }) => (
-            <Link key={href} href={href} onClick={close}>
-              <Icon size={19} />
-              {title}
-              <ChevronLeft size={16} />
-            </Link>
-          ))}
-        {!more && (
-          <Link href="/dashboard/account" onClick={close}>
-            <CircleUserRound size={19} />
-            حساب کاربری
-            <ChevronLeft size={16} />
-          </Link>
-        )}
-        {user.isAdmin && (
-          <Link href="/admin" onClick={close}>
-            <Shield size={19} />
-            مدیریت میرای
-            <ChevronLeft size={16} />
-          </Link>
-        )}
-        {(salon?.provider || salon?.staff?.kind === 'provider') && (
-          <Link href={providerPanel.href} onClick={close}>
-            <CalendarDays size={19} /> پنل خدمت‌دهنده <ChevronLeft size={16} />
-          </Link>
-        )}
-        {!tenantId && (
-          <Link href="/docs" target="_blank" rel="noopener" onClick={close}>
-            <BookOpen size={19} />
-            راهنمای میرای
-            <ArrowUpLeft size={16} />
-          </Link>
-        )}
-        <LogoutButton className={f.logout} redirectTo={tenantId ? '/login' : '/'}>
-          <LogOut size={18} />
-          خروج از حساب
-        </LogoutButton>
-      </div>
-      <div className={more ? f.mobileFooter : undefined}>
-        {more && salon && <SalonIdentity salon={salon} />}
+      <LogoutButton className={f.logout} redirectTo={tenantId ? '/login' : '/'}>
+        <LogOut size={18} /> خروج از حساب
+      </LogoutButton>
+      <div className={f.mobileFooter}>
+        {salon && <SalonIdentity salon={salon} />}
         <AppVersion className={f.version} />
       </div>
     </Modal>
@@ -373,14 +301,12 @@ export function RegistrationFrame({ children }: { children: ReactNode }) {
 export function AppFrame({ children }: { children: ReactNode }) {
   const { salon, workspaceOrigin } = useDashboard()
   const path = usePathname()
-  const [menu, setMenu] = useState<'profile' | 'more' | null>(null)
-  useEffect(() => setMenu(null), [path])
-  const profile = () => setMenu('profile')
-  const close = () => setMenu(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  useEffect(() => setMoreOpen(false), [path])
   return (
     <div className={s.shell + ' ' + f.frame} data-standalone={!salon}>
-      {salon && <Navigation more={() => setMenu('more')} />}
-      <Toolbar profile={profile} />
+      {salon && <Navigation more={() => setMoreOpen(true)} />}
+      <Toolbar />
       <main className={f.main}>
         {salon?.suspended && path !== '/dashboard/new' && (
           <div className={s.suspended}>
@@ -392,7 +318,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
-      {(menu === 'profile' || menu === 'more') && <ProfileMenu close={close} more={menu === 'more'} />}
+      {moreOpen && <MoreMenu close={() => setMoreOpen(false)} />}
     </div>
   )
 }

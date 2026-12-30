@@ -10,8 +10,8 @@
   overflow: clip;
   padding: clamp(20px, 6vh, 56px) 16px;
   background:
-    radial-gradient(ellipse at 0% 100%, #f7e6ea 0, transparent 53%),
-    radial-gradient(ellipse at 100% 0, #f8eaef 0, transparent 55%), #fcfafa;
+    radial-gradient(ellipse at 0% 100%, light-dark(#f7e6ea, #3a2532) 0, transparent 53%),
+    radial-gradient(ellipse at 100% 0, light-dark(#f8eaef, #362530) 0, transparent 55%), var(--surface-muted);
 }
 
 .wrap::before,
@@ -22,7 +22,7 @@
   width: 83vw;
   height: 110vh;
   border-radius: 50%;
-  border: 1px solid #9c004114;
+  border: 1px solid var(--border);
   transform: rotate(-24deg);
 }
 
@@ -38,8 +38,8 @@
 .card {
   width: min(100%, 408px);
   padding: 38px 34px 34px;
-  background: white;
-  border: 1px solid #6f143012;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 22px;
   box-shadow: 0 16px 48px -18px #57122a1a;
   animation: arrive 320ms ease-out;
@@ -68,7 +68,7 @@
   justify-self: start;
 }
 .back > :is(a, button) {
-  background: #faf8f9;
+  background: var(--surface-muted);
   color: var(--muted);
 }
 .back > :is(a, button):is(:hover, :focus-visible):not(:disabled) {
@@ -118,7 +118,7 @@
 }
 .card p.saved {
   margin-top: 12px;
-  color: #176a50;
+  color: var(--success-ink);
 }
 .card label {
   font-size: 14px;
@@ -188,7 +188,7 @@
   font-weight: 660;
   font-size: 15px;
   color: white;
-  background: var(--primary);
+  background: var(--primary-action);
   border: none;
   min-height: var(--control-height);
   border-radius: var(--control-radius);
@@ -197,7 +197,7 @@
     transform 0.18s;
 }
 .next:hover:not(:disabled) {
-  background: #7e0034;
+  background: var(--primary-action-hover);
   transform: translateY(-1px);
 }
 .next:active:not(:disabled) {

@@ -167,7 +167,7 @@
 }
 .progress [aria-current] .number {
   color: white;
-  background: var(--brand);
+  background: var(--primary-action);
   border-color: var(--brand);
   box-shadow: 0 0 0 4px #9c004111;
 }
@@ -322,7 +322,7 @@
   cursor: pointer;
 }
 .plan input:checked {
-  background-color: var(--brand);
+  background-color: var(--primary-action);
   border-color: var(--brand);
 }
 .plan:has(:checked) {

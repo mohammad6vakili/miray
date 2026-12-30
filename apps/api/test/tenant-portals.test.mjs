@@ -59,6 +59,16 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   const two = client(base, 'laleh.localhost:3412')
   await two.send('/auth/launch', 'POST', { token: second.launch.token })
   assert.equal((await one.send('/me')).user.id, (await two.send('/me')).user.id)
+  assert.deepEqual((await one.send('/me')).alternateRoles, ['customer'])
+  await one.send('/me', 'PATCH', { name: ownerName, birthDate: '2001-02-29' }, 400)
+  await one.send('/me', 'PATCH', { name: ownerName, birthDate: '9999-01-01' }, 400)
+  assert.equal((await two.send('/me')).user.birthDate, null)
+  await one.send('/me', 'PATCH', { name: ownerName, birthDate: '2000-02-29' }, 200)
+  assert.equal((await two.send('/me')).user.birthDate, '2000-02-29')
+  await two.send('/me', 'PATCH', { name: ownerName }, 200)
+  assert.equal((await one.send('/me')).user.birthDate, '2000-02-29')
+  await two.send('/me', 'PATCH', { name: ownerName, birthDate: null }, 200)
+  assert.equal((await one.send('/me')).user.birthDate, null)
   assert.deepEqual(
     (await one.send('/me')).salons.map(({ id }) => id),
     [salon.id],
@@ -140,6 +150,7 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
     branchIds: [roster.branches[0].id],
   })
   assert.equal((await rosterHost.send('/me')).salons[0].provider.id, profile.members[0].id)
+  assert.deepEqual((await rosterHost.send('/me')).alternateRoles, ['customer', 'provider'])
 
   const workerPhone = '09124567890'
   const worker = await rosterHost.send(path, 'POST', {
@@ -152,6 +163,20 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   })
   const added = worker.members.find((row) => row.phone === workerPhone)
   await rosterHost.send(path + '/' + added.id, 'PATCH', { invited: true, version: added.version }, 200)
+  const switches = rosterHost.copy()
+  assert.deepEqual(
+    await switches.send('/auth/start', 'POST', {
+      intent: 'customer',
+      fromAccount: true,
+      phone: ownerPhone,
+    }),
+    { step: 'code', needsName: false, joining: true },
+  )
+  await switches.send('/auth/verify', 'POST', { intent: 'customer', phone: ownerPhone, code: '1234' })
+  const customerView = await switches.send('/me')
+  assert.equal(customerView.entryRole, 'customer')
+  assert.deepEqual(customerView.alternateRoles, ['owner', 'provider'])
+
   const team = client(base, 'yas-admin.localhost')
   assert.equal((await passwordLogin(team, workerPhone)).salons[0].staff.kind, 'provider')
   const providerEntry = client(base, 'yas-admin.localhost')

@@ -88,7 +88,7 @@
   background: light-dark(#ffedf4, #411b2a);
 }
 .deposit:disabled {
-  background: #ffffffaa;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--brand);
 }
 .balanceLine > button:focus-visible {

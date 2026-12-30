@@ -1,5 +1,5 @@
 .page {
-  background: linear-gradient(180deg, #fff 0%, #fff8f9 300px, #fff 700px);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-accent) 300px, var(--surface) 700px);
 }
 .wrap {
   max-width: 1000px;
@@ -49,7 +49,7 @@
   font-size: clamp(15px, 1.25vw, 16px);
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   padding: clamp(16px, 2.5vw, 32px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -110,7 +110,7 @@
     width: 100%;
   }
   .page {
-    background: white;
+    background: var(--surface);
   }
   .intro {
     display: block;

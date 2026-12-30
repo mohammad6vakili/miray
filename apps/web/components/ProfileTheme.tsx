@@ -1,10 +1,18 @@
 'use client'
 
 import { useLayoutEffect } from 'react'
-import type { Theme } from '@/lib/api'
+import { themeCookie, type Theme } from '@/lib/api'
 
 export function applyTheme(theme: Theme, animate = false) {
   const root = document.documentElement
+  if ((root.dataset.theme ?? 'light') !== theme) {
+    document.cookie =
+      themeCookie +
+      '=' +
+      theme +
+      '; Path=/; Max-Age=31536000; SameSite=Lax' +
+      (location.protocol === 'https:' ? '; Secure' : '')
+  }
   if ((root.dataset.theme ?? 'light') === theme) return
   const update = () => {
     root.dataset.theme = theme
@@ -21,13 +29,7 @@ export function applyTheme(theme: Theme, animate = false) {
 
 export function ProfileTheme({ theme }: { theme?: Theme }) {
   useLayoutEffect(() => {
-    applyTheme(theme ?? 'light')
+    if (theme) applyTheme(theme)
   }, [theme])
-  useLayoutEffect(
-    () => () => {
-      delete document.documentElement.dataset.theme
-    },
-    [],
-  )
   return null
 }

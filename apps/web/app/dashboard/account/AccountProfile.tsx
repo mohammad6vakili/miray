@@ -1,16 +1,14 @@
 'use client'
 
-import Link from 'next/link'
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { LockKeyhole, LogOut, Moon, Settings2, ShieldCheck, Sun, UserRound, Wallet } from 'lucide-react'
+import { LockKeyhole, Moon, Settings2, ShieldCheck, Sun, UserRound } from 'lucide-react'
 import { Input } from '@/components/Inputs'
-import { LogoutButton } from '@/components/LogoutButton'
 import { applyTheme } from '@/components/ProfileTheme'
-import { api, fullNameError, normalizeFullName, type Theme, type User } from '@/lib/api'
-import { accountHref } from '@/lib/salon-routes'
+import { api, fullNameError, normalizeFullName, type Session, type Theme, type User } from '@/lib/api'
 import { handleFailure, useValidation, Notice, PageTitle } from '../shared'
 import { AvatarEditor } from './AvatarEditor'
 import { ChangePassword } from './ChangePassword'
+import { BirthDate } from './BirthDate'
 import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
@@ -28,7 +26,7 @@ type Props = {
   user: User
   customer?: boolean
   refresh: () => Promise<void>
-  saveName: (name: string) => void
+  saveProfile: (user: Pick<User, 'name' | 'birthDate'>) => void
   embedded?: boolean
 }
 
@@ -85,13 +83,16 @@ function Appearance({ theme, refresh }: { theme: Theme; refresh: Props['refresh'
   )
 }
 
-export function AccountProfile({ user, customer = false, refresh, saveName, embedded = false }: Props) {
+export function AccountProfile({ user, customer = false, refresh, saveProfile, embedded = false }: Props) {
   const [tab, setTab] = useState<Tab>('profile')
   const [draft, setDraft] = useState<string>()
+  const [birthdayDraft, setBirthdayDraft] = useState<string | null>()
   const name = draft ?? user.name
+  const birthDate = birthdayDraft === undefined ? (user.birthDate ?? null) : birthdayDraft
+  const changed = normalizeFullName(name) !== user.name || birthDate !== (user.birthDate ?? null)
   const fields = useValidation({ name: fullNameError })
   const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState<string>()
+  const [saved, setSaved] = useState(false)
   const id = useId()
   const available = customer ? tabs.filter((item) => item.id !== 'security') : tabs
 
@@ -118,10 +119,11 @@ export function AccountProfile({ user, customer = false, refresh, saveName, embe
     const next = normalizeFullName(name)
     setBusy(true)
     try {
-      await api('/me', 'PATCH', { name: next })
-      saveName(next)
-      setSaved(next)
+      const { user: savedUser } = await api<Session>('/me', 'PATCH', { name: next, birthDate })
+      saveProfile({ name: savedUser.name, birthDate: savedUser.birthDate })
+      setSaved(true)
       setDraft(undefined)
+      setBirthdayDraft(undefined)
     } catch (err) {
       handleFailure(err)
     } finally {
@@ -165,7 +167,7 @@ export function AccountProfile({ user, customer = false, refresh, saveName, embe
                   value={name}
                   onChange={(event) => {
                     setDraft(event.target.value)
-                    setSaved(undefined)
+                    setSaved(false)
                   }}
                 />
                 {fields.message('name')}
@@ -177,13 +179,17 @@ export function AccountProfile({ user, customer = false, refresh, saveName, embe
                   <LockKeyhole size={16} aria-hidden />
                 </span>
               </label>
-              {saved && saved === user.name && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
+              <BirthDate
+                disabled={busy}
+                value={birthDate}
+                onChange={(value) => {
+                  setBirthdayDraft(value)
+                  setSaved(false)
+                }}
+              />
+              {saved && !changed && <Notice kind="success">اطلاعات شما ذخیره شد.</Notice>}
               <div className={s.actions}>
-                <button
-                  className={s.primary}
-                  type="submit"
-                  disabled={busy || normalizeFullName(name) === user.name}
-                >
+                <button className={s.primary} type="submit" disabled={busy || !changed}>
                   {busy ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
                 </button>
               </div>
@@ -192,21 +198,6 @@ export function AccountProfile({ user, customer = false, refresh, saveName, embe
         )}
         {tab === 'security' && <ChangePassword />}
         {tab === 'settings' && <Appearance theme={user.theme ?? 'light'} refresh={refresh} />}
-      </div>
-      <div className={a.footer}>
-        {!user.isAdmin && (
-          <Link className={s.secondary} href="/login?reauth=1">
-            تغییر نقش ورود
-          </Link>
-        )}
-        {customer && (
-          <Link className={s.secondary} href={accountHref('customer', true)}>
-            <Wallet size={17} aria-hidden="true" /> کیف پول شخصی
-          </Link>
-        )}
-        <LogoutButton className={s.danger} redirectTo="/login" disabled={busy}>
-          <LogOut size={18} aria-hidden="true" /> خروج از حساب
-        </LogoutButton>
       </div>
     </div>
   )

@@ -55,7 +55,7 @@
   aspect-ratio: 1;
 }
 .pick[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .pick {
   margin-bottom: 8px;

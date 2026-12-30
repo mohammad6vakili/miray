@@ -20,6 +20,7 @@ import {
   type Salon,
   type PendingRegistration,
   type Session,
+  type User,
   type Plan,
 } from '@/lib/api'
 import { loginDestination, type PersonalView } from '@/lib/salon-routes'
@@ -33,7 +34,7 @@ type DashboardContext = Session & {
   canCreate: boolean
   view?: PersonalView
   saveSalon: (salon: Salon) => void
-  saveName: (name: string) => void
+  saveProfile: (user: Pick<User, 'name' | 'birthDate'>) => void
   beginSetup: () => () => void
   refresh: () => Promise<void>
 }

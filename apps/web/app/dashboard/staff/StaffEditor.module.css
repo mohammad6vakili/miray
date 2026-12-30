@@ -38,7 +38,7 @@
   font-size: 13px;
 }
 .upload button[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .upload div + span {
   margin-top: 4px;
@@ -122,11 +122,11 @@
   background: var(--blush);
 }
 .branches button[aria-pressed='true'] span {
-  background: var(--brand);
+  background: var(--primary-action);
   border-color: var(--brand);
 }
 .branches[aria-invalid='true'] button {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .footer {
   padding-top: 10px;

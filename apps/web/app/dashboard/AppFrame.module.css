@@ -13,7 +13,7 @@
   top: 0;
   z-index: 6;
   border-bottom: 1px solid var(--line);
-  background: #ffffffef;
+  background: var(--toolbar-surface);
   backdrop-filter: blur(16px);
 }
 .toolbarInner,
@@ -31,11 +31,8 @@
 .toolbarInner,
 .wallet,
 .salon,
-.profile,
 .plan,
-.credit,
-.userInfo,
-.options > * {
+.credit {
   display: flex;
   align-items: center;
 }
@@ -43,8 +40,7 @@
   height: var(--header);
   gap: 12px;
 }
-.salon,
-.profile {
+.salon {
   background: none;
   border: 0;
   padding: 0;
@@ -154,28 +150,7 @@
   font-size: 12px;
   font-weight: 400;
 }
-.profile > svg,
-.salon > svg {
-  margin-inline-start: 4px;
-  color: var(--muted);
-}
-.profile {
-  flex-shrink: 0;
-  padding-inline-start: 20px;
-  margin-inline-start: 8px;
-  position: relative;
-}
-.credit + .profile::before {
-  content: '';
-  position: absolute;
-  inset: 5px 0 5px auto;
-  border-inline-start: 1px solid var(--line);
-}
-.profile .identity {
-  max-width: 180px;
-}
-.profile:hover,
-:is(a, button).salon:hover {
+.salon:hover {
   color: var(--brand);
 }
 .plan,
@@ -244,8 +219,10 @@
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
-.profileMenu .version {
-  display: none;
+.moreMenu .version {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
 }
 .brand {
   min-height: var(--header);
@@ -260,90 +237,41 @@
 .sidebar .nav {
   padding: 6px 14px 14px;
 }
-.profileMenu nav + .options {
-  margin-top: 9px;
-  border-top: 1px solid var(--line);
-}
 .mobileNav {
   display: none;
 }
-.profileMenu {
-  position: fixed;
-  inset: calc(var(--header) - 6px) auto auto max(var(--gutter), (100% - var(--side) - var(--max)) / 2);
-  margin: 0;
-  padding: 8px;
-  width: 284px;
-  max-height: calc(100dvh - var(--header) - 12px);
-  border: 1px solid var(--line);
-  border-radius: 19px;
+.moreMenu {
+  width: min(360px, 94vw);
+  padding: 0 18px;
   background: var(--surface);
-  color: inherit;
-  box-shadow:
-    0 12px 48px #2d16211a,
-    0 2px 8px #2d162109;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  color: var(--ink);
 }
-.profileMenu::backdrop {
-  background: transparent;
+.moreHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
 }
-.userInfo {
-  padding: 10px 8px 16px;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.userInfo .identity {
-  flex: 1;
-}
-.userInfo button {
-  display: none;
-}
-.options {
-  padding-top: 6px;
-}
-.options > :is(button, a) {
+.logout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
   width: 100%;
   min-height: 44px;
-  gap: 10px;
-  font-weight: 500;
   border: 0;
-  background: none;
-  padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--danger-ink);
 }
-.options > *:hover {
-  color: var(--brand);
-  background: var(--blush);
-}
-.options > * > svg:nth-child(2) {
-  color: var(--muted);
-  margin-inline-start: auto;
-}
-.options .logout {
-  color: light-dark(#b3223f, #eb99a9);
-  margin-top: 4px;
-}
-@media (prefers-reduced-motion: no-preference) and (min-width: 801px) {
-  .profileMenu[open] {
-    animation: dropdown 0.2s cubic-bezier(0.18, 0.84, 0.3, 1);
-    transform-origin: top left;
-  }
-  @keyframes dropdown {
-    from {
-      opacity: 0;
-      transform: translateY(-6px) scale(0.97);
-    }
-  }
+.logout:hover {
+  background: var(--danger-surface);
 }
 @media (max-width: 1080px) {
   .frame {
     --gutter: 22px;
-  }
-  .credit + .profile .identity {
-    display: none;
-  }
-  .profile {
-    margin: 0;
-    padding-inline-start: 12px;
-    gap: 3px;
   }
 }
 @media (max-width: 800px) {
@@ -370,7 +298,7 @@
     padding: 0 6px env(safe-area-inset-bottom);
     border: 0;
     border-top: 1px solid var(--line);
-    background: #fffffff7;
+    background: var(--toolbar-surface);
     backdrop-filter: blur(14px);
     box-shadow: 0 -4px 24px #34253408;
   }
@@ -422,16 +350,6 @@
   .funds strong {
     font-size: 15px;
   }
-  .profile {
-    padding: 0;
-    gap: 4px;
-  }
-  .credit + .profile::before {
-    display: none;
-  }
-  .profile > svg {
-    margin: 0;
-  }
   .credit {
     min-height: 38px;
     padding: 6px 8px;
@@ -439,39 +357,17 @@
     gap: 5px;
     border-radius: 11px;
   }
-  .profileMenu {
-    padding: 14px 18px calc(12px + env(safe-area-inset-bottom));
-  }
-  .profileMenu:has(.mobileFooter) {
-    padding-bottom: 0;
-    scroll-padding-bottom: calc(108px + env(safe-area-inset-bottom));
-  }
-  .profileMenu .version {
-    display: flex;
-    justify-content: center;
-    margin-top: 8px;
-  }
-  .userInfo button {
-    display: grid;
-  }
-  .options > :is(button, a) {
-    min-height: 49px;
-  }
 }
 @media (max-width: 450px) {
   .logo span {
     font-size: 24px;
   }
-  .profile > svg,
   .wallet > svg,
   .credit svg:first-child {
     display: none;
   }
   .toolbarInner {
     gap: 10px;
-  }
-  .frame .profile .identity {
-    display: none;
   }
   .funds,
   .funds small {

@@ -51,7 +51,7 @@
   margin-bottom: 5px;
 }
 .calendar[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .month button,
 .item button {
@@ -109,7 +109,7 @@
 }
 .days button[data-edge='true'] {
   color: white;
-  background: var(--brand);
+  background: var(--primary-action);
   border-radius: 10px;
   font-weight: 600;
 }

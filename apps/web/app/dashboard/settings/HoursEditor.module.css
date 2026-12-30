@@ -62,7 +62,7 @@
   transition: transform 0.16s;
 }
 .toggle[aria-checked='true'] span {
-  background: var(--brand);
+  background: var(--primary-action);
 }
 .toggle[aria-checked='true'] span::before {
   transform: translateX(13px);

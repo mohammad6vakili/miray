@@ -16,9 +16,11 @@ import {
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { Request, Response } from 'express'
 import {
+  birthDateError,
   salonSetupCookie,
   type AuthStart,
   type AuthState,
+  type Salon,
   type SalonPortal,
   type SalonEntryRole,
   type Session,
@@ -54,6 +56,15 @@ function requireVerification() {
   if (production) throw new ServiceUnavailableException('تأیید شماره با پیامک هنوز فعال نشده است.')
 }
 
+function workspaceRoles(salon?: Salon): SalonEntryRole[] {
+  if (!salon) return []
+  const roles: SalonEntryRole[] = []
+  if (!salon.staff) roles.push('owner')
+  else if (salon.staff.kind === 'employee' || salon.staff.role !== 'member') roles.push('staff')
+  if (salon.provider || salon.staff?.kind === 'provider') roles.push('provider')
+  return roles
+}
+
 @Controller()
 export class AuthController {
   constructor(
@@ -74,7 +85,16 @@ export class AuthController {
     if (portal && (data.intent === 'entry' || data.intent === 'customer')) {
       if (data.intent === 'entry' && account && (await this.teamRoles(account, portal.id)).length)
         return { step: account.password_hash ? 'password' : 'password-setup' }
-      return this.customerCode(req, res, mobile, portal, account)
+      const knownAccount =
+        data.intent === 'customer' && data.fromAccount === true
+          ? (
+              await this.access.session(req).catch((error: unknown) => {
+                if (error instanceof UnauthorizedException || error instanceof ForbiddenException) return null
+                throw error
+              })
+            )?.user.phone === mobile
+          : false
+      return this.customerCode(req, res, mobile, portal, account, knownAccount)
     }
     if (account || mobile === process.env.MIRAY_ADMIN_PHONE)
       return {
@@ -95,7 +115,7 @@ export class AuthController {
     )[0]
   }
 
-  private async teamRoles(account: Account, salonId: string): Promise<SalonEntryRole[]> {
+  private async teamRoles(account: Omit<User, 'isAdmin'>, salonId: string): Promise<SalonEntryRole[]> {
     let workspace: Session
     try {
       workspace = await this.access.describe(account, salonId, false, undefined, false)
@@ -103,13 +123,7 @@ export class AuthController {
       if (error instanceof ForbiddenException) return []
       throw error
     }
-    const salon = workspace.salons[0]
-    if (!salon) return []
-    const roles: SalonEntryRole[] = []
-    if (!salon.staff) roles.push('owner')
-    else if (salon.staff.kind === 'employee' || salon.staff.role !== 'member') roles.push('staff')
-    if (salon.provider || salon.staff?.kind === 'provider') roles.push('provider')
-    return roles
+    return workspaceRoles(workspace.salons[0])
   }
 
   private async customerCode(
@@ -489,15 +503,49 @@ export class AuthController {
 
   @Get('me')
   async me(@Req() req: Request) {
-    return this.access.session(req, { includePhotos: true })
+    const session = await this.profileSession(req)
+    if (!session.tenantId) return session
+
+    if (session.customer) {
+      return {
+        ...session,
+        entryRole: 'customer',
+        alternateRoles: await this.teamRoles(session.user, session.tenantId),
+      }
+    }
+
+    const salon = session.salons[0]
+    const current =
+      session.providerMode || (salon?.staff?.kind === 'provider' && salon.staff.role === 'member')
+        ? 'provider'
+        : salon?.staff
+          ? 'staff'
+          : 'owner'
+    const options = session.providerMode
+      ? await this.teamRoles(session.user, session.tenantId)
+      : workspaceRoles(salon)
+    const roles = options.filter((role) => role !== current)
+    if (!salon?.suspended) roles.unshift('customer')
+    return { ...session, entryRole: current, alternateRoles: roles }
   }
 
   @Patch('me')
   async profile(@Req() req: Request, @Body() data: Fields) {
     const session = await this.profileSession(req)
     const name = fullName(data.name)
-    await this.db.query('UPDATE users SET name=$1 WHERE id=$2', [name, session.user.id])
-    return { ...session, user: { ...session.user, name } }
+    const birthday = data.birthDate
+    if (
+      birthday !== undefined &&
+      birthday !== null &&
+      (typeof birthday !== 'string' || !birthday || birthDateError(birthday))
+    )
+      throw new BadRequestException('تاریخ تولد را بررسی کنید.')
+    const [saved] = await this.db.query<Pick<User, 'name' | 'birthDate'>>(
+      `UPDATE users SET name=$1,birth_date=CASE WHEN $3 THEN $4::date ELSE birth_date END
+       WHERE id=$2 RETURNING name,to_char(birth_date,'YYYY-MM-DD') AS "birthDate"`,
+      [name, session.user.id, birthday !== undefined, birthday ?? null],
+    )
+    return { ...session, user: { ...session.user, ...saved } }
   }
 
   @Patch('me/avatar')

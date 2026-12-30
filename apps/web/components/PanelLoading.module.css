@@ -8,8 +8,9 @@
   min-height: 100dvh;
   padding: 24px;
   background:
-    radial-gradient(ellipse at top right, #fae6ee, transparent 52%),
-    radial-gradient(ellipse at bottom left, #fbe9e5, transparent 52%), #fffdfc;
+    radial-gradient(ellipse at top right, light-dark(#fae6ee, #3b2639), transparent 52%),
+    radial-gradient(ellipse at bottom left, light-dark(#fbe9e5, #39252c), transparent 52%),
+    var(--surface-muted);
 }
 
 .strands {
@@ -20,7 +21,7 @@
   height: 70%;
   bottom: -21%;
   left: -2%;
-  color: #9c004114;
+  color: var(--focus-ring);
 }
 
 .overlay {

@@ -145,7 +145,7 @@
   padding: 4px;
 }
 .upload button[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .upload span {
   margin-top: 4px;

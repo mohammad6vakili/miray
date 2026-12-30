@@ -43,7 +43,7 @@
     background: light-dark(#dedce1, #2c2530);
   }
   dialog.sheet[open][aria-modal]::backdrop {
-    background: #23162259;
+    background: var(--scrim);
     backdrop-filter: blur(4px);
     animation: shade 0.22s ease-out;
   }

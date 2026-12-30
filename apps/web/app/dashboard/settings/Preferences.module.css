@@ -55,7 +55,7 @@
   border-radius: 50%;
 }
 .toggle[aria-checked='true'] span {
-  background: var(--brand);
+  background: var(--primary-action);
   justify-content: flex-start;
 }
 @media (max-width: 970px) {

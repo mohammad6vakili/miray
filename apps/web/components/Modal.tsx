@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import m from './Modal.module.css'
 
 // Keep the dashboard presentation for confirmations portalled to document.body.
@@ -8,6 +8,7 @@ export const MobileSheets = createContext(false)
 
 type ModalProps = {
   className: string
+  style?: CSSProperties
   titleId: string
   descriptionId?: string
   role?: 'dialog' | 'alertdialog'
@@ -16,7 +17,16 @@ type ModalProps = {
   children: ReactNode
 }
 
-export function Modal({ className, titleId, descriptionId, role, busy, onClose, children }: ModalProps) {
+export function Modal({
+  className,
+  style,
+  titleId,
+  descriptionId,
+  role,
+  busy,
+  onClose,
+  children,
+}: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const sheets = useContext(MobileSheets)
   const start = useRef(0)
@@ -28,6 +38,7 @@ export function Modal({ className, titleId, descriptionId, role, busy, onClose, 
   return (
     <dialog
       ref={ref}
+      style={style}
       className={sheets ? className + ' ' + m.sheet : className}
       role={role}
       aria-modal="true"

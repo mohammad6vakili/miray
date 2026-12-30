@@ -1,0 +1,142 @@
+.field {
+  display: grid;
+  gap: 7px;
+}
+.label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+}
+.label small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.input {
+  position: relative;
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 8px 12px 8px 44px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius);
+  text-align: start;
+  color: var(--ink);
+  background: var(--surface);
+}
+.trigger svg,
+.trigger [data-empty='true'] {
+  color: var(--muted);
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  border-color: var(--primary);
+}
+.clear,
+.icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+.clear {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  background: transparent;
+}
+.clear:enabled:hover,
+.icon:enabled:hover {
+  color: var(--primary);
+  background: var(--blush);
+}
+.icon:disabled {
+  opacity: 0.38;
+}
+.calendar {
+  width: min(390px, calc(100% - 24px));
+  padding: 20px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--popover-shadow);
+}
+.calendar::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+}
+.heading,
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.heading h2 {
+  font-size: 1rem;
+}
+.heading p {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 16px 12px;
+}
+.month {
+  padding-bottom: 8px;
+}
+.month strong {
+  font-size: 0.86rem;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  min-height: 266px;
+  align-content: start;
+}
+.days > * {
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
+  font-size: 0.84rem;
+}
+.days > span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.days > button:enabled:hover {
+  color: var(--primary);
+  background: var(--blush);
+}
+.days > button:disabled {
+  opacity: 0.38;
+}
+.days > [aria-current='date'] {
+  border-color: var(--field-border);
+}
+.days > button[aria-pressed='true'] {
+  background: var(--primary-action);
+  color: var(--on-action);
+}

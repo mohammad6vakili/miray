@@ -17,3 +17,6 @@
   flex: none;
   display: block;
 }
+:global(html[data-theme='dark']) .brand svg {
+  filter: brightness(1.8) saturate(0.72);
+}

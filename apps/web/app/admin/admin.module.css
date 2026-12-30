@@ -1,6 +1,6 @@
 .shell,
 .recovery {
-  --background: light-dark(#f8f7f8, #241e27);
+  --background: light-dark(#f8f7f8, #1b161e);
   --text-muted: light-dark(#676270, #c2b5c3);
   min-height: 100dvh;
   background: var(--background);
@@ -30,8 +30,8 @@
   place-items: center;
   padding: 24px 16px;
   background:
-    radial-gradient(ellipse at 88% 0%, #f7e6ee, transparent 50%),
-    radial-gradient(ellipse at 0% 100%, #f6ebee, transparent 42%), var(--background);
+    radial-gradient(ellipse at 88% 0%, light-dark(#f7e6ee, #392331), transparent 50%),
+    radial-gradient(ellipse at 0% 100%, light-dark(#f6ebee, #2e2231), transparent 42%), var(--background);
 }
 .recoveryLayout {
   display: grid;
@@ -117,7 +117,7 @@
 .brand,
 .account > *,
 .title,
-.title span,
+.title > span,
 .panelTitle,
 .search,
 .toolbar,
@@ -204,7 +204,7 @@
   margin-left: auto;
   line-height: 1.6;
 }
-.title span {
+.title > span {
   color: var(--text-muted);
   font-size: 13px;
   gap: 8px;
@@ -349,7 +349,7 @@
   color: white;
 }
 .primary:hover {
-  background: #800036;
+  background: var(--primary-action-hover);
 }
 .secondary {
   border-color: var(--border);
@@ -623,7 +623,7 @@
   }
 }
 .dialog::backdrop {
-  background: #1b14284d;
+  background: var(--scrim);
   backdrop-filter: blur(3px);
 }
 .dialogTitle {
@@ -683,7 +683,7 @@
   resize: vertical;
 }
 .dialogBody label textarea[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
   box-shadow: none;
 }
 .dialogBody label textarea[aria-invalid='true']:focus {
@@ -970,7 +970,7 @@
   }
 }
 @media (max-width: 560px) {
-  .title span,
+  .title > span,
   .account span {
     display: none;
   }

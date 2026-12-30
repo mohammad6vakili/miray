@@ -6,15 +6,14 @@ import { CalendarDays, CircleUserRound, House, LayoutGrid, Wallet } from 'lucide
 import type { ReactNode } from 'react'
 import { AppVersion } from '@/components/AppVersion'
 import { Brand } from '@/components/Brand'
-import { LogoutButton } from '@/components/LogoutButton'
-import { Avatar } from './account/Avatar'
+import { AccountMenu } from './account/AccountMenu'
 import { accountHref } from '@/lib/salon-routes'
 import { useDashboard } from './shared'
 import c from './PortalFrame.module.css'
 import s from './dashboard.module.css'
 
 export function PortalFrame({ children }: { children: ReactNode }) {
-  const { customer, salon, user, view, providerMode } = useDashboard()
+  const { customer, salon, user, view, providerMode, alternateRoles, entryRole } = useDashboard()
   const path = usePathname()
   const home = customer ? '/dashboard/customer' : '/dashboard/provider'
   const Home = customer ? House : CalendarDays
@@ -38,14 +37,24 @@ export function PortalFrame({ children }: { children: ReactNode }) {
               <small>{customer ? 'حساب مشتری' : 'پنل خدمت‌دهنده'}</small>
             </span>
           </div>
-          <div className={c.identity}>
-            <Link href={accountHref(view)} aria-label="حساب کاربری">
-              <Avatar user={user} size={34} />
-            </Link>
-            <LogoutButton className={s.secondary} redirectTo="/">
-              خروج
-            </LogoutButton>
-          </div>
+          <AccountMenu
+            user={user}
+            role={
+              customer
+                ? 'مشتری'
+                : entryRole === 'owner'
+                  ? 'مالک سالن'
+                  : entryRole === 'staff'
+                    ? 'عضو تیم'
+                    : 'خدمت‌دهنده'
+            }
+            salon={customer?.name ?? salon?.name}
+            roles={alternateRoles}
+            account={accountHref(view)}
+            links={links
+              .filter(({ href }) => href !== accountHref(view))
+              .map(({ label, ...link }) => ({ ...link, title: label }))}
+          />
         </div>
       </header>
       <nav className={c.nav} aria-label="منوی حساب">

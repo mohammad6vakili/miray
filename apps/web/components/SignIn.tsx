@@ -61,7 +61,9 @@ export function SignIn({
   portal?: SalonPortal | null
 }) {
   const query = useSearchParams()
-  const intent = portal ? 'entry' : register ? 'setup' : 'workspace'
+  const switchTo = portal && query.get('reauth') === '1' ? query.get('switch') : null
+  const desired = switchTo && Object.hasOwn(roleCards, switchTo) ? (switchTo as SalonEntryRole) : null
+  const intent = portal ? (desired === 'customer' ? 'customer' : 'entry') : register ? 'setup' : 'workspace'
   const loginHref = (recovery = false) => {
     const params = new URLSearchParams(query.toString())
     params.delete('reset')
@@ -76,6 +78,7 @@ export function SignIn({
   const [nameIssue, setNameIssue] = useState('')
   const [confirmationIssue, setConfirmationIssue] = useState('')
   const [phone, setPhone] = useState('')
+  const phoneEdited = useRef(false)
   const [digits, setDigits] = useState(blank)
   const [step, setStep] = useState<'phone' | 'password' | 'code' | 'role'>('phone')
   const [roles, setRoles] = useState<SalonEntryRole[]>([])
@@ -92,6 +95,17 @@ export function SignIn({
     location.replace(signInDestination(state, params))
     setRedirecting(true)
   }, [])
+
+  useEffect(() => {
+    if (!desired || resetting) return
+    const request = new AbortController()
+    api<AuthState>('/me', 'GET', undefined, request.signal, { quiet: true })
+      .then((session) => {
+        if ('user' in session && !phoneEdited.current) setPhone(session.user.phone)
+      })
+      .catch(() => {})
+    return () => request.abort()
+  }, [desired, resetting])
 
   useEffect(() => {
     if (!hasSessionCookie) return
@@ -182,7 +196,11 @@ export function SignIn({
           ...(resetting ? { purpose: 'reset', intent } : { intent: portal ? 'customer' : intent }),
         })
       } else {
-        next = await api<AuthStart>('/auth/start', 'POST', { phone: mobileNumber, intent })
+        next = await api<AuthStart>('/auth/start', 'POST', {
+          phone: mobileNumber,
+          intent,
+          ...(desired === 'customer' ? { fromAccount: true } : {}),
+        })
         setCustomerDetails(next)
         if (next.step === 'password-setup') {
           await api('/auth/request', 'POST', { phone: mobileNumber, purpose: 'reset', intent })
@@ -224,18 +242,22 @@ export function SignIn({
     setStep('password')
   }
 
+  async function completeRole(role: SalonEntryRole) {
+    const result = await api<AuthStart | { ok: true }>('/auth/role', 'POST', { role })
+    if ('step' in result) {
+      setCustomerDetails(result)
+      setDigits(blank)
+      resendAt.current = Date.now() + 30000
+      setResendWait(30)
+      setStep('code')
+    } else enterPanel(await api<AuthState>('/me'), role)
+  }
+
   async function chooseRole(role: SalonEntryRole) {
     if (busy) return
     setBusy(true)
     try {
-      const result = await api<AuthStart | { ok: true }>('/auth/role', 'POST', { role })
-      if ('step' in result) {
-        setCustomerDetails(result)
-        setDigits(blank)
-        resendAt.current = Date.now() + 30000
-        setResendWait(30)
-        setStep('code')
-      } else enterPanel(await api<AuthState>('/me'), role)
+      await completeRole(role)
     } catch (reason) {
       if (reason instanceof ApiError && [401, 403].includes(reason.status)) editPhone()
     } finally {
@@ -269,6 +291,7 @@ export function SignIn({
           form.reset()
           setRoles(result.roles)
           setStep('role')
+          if (desired && result.roles.includes(desired)) await completeRole(desired)
         } else enterPanel(result)
       } catch (reason) {
         if (reason instanceof ApiError && reason.status === 401) setPasswordIssue(reason.message)
@@ -339,11 +362,13 @@ export function SignIn({
   const title = {
     phone: resetting
       ? 'بازیابی رمز عبور'
-      : portal
-        ? 'ورود یا ثبت‌نام در سالن'
-        : register
-          ? 'ساخت سالن'
-          : 'ورود مدیر میرای',
+      : desired
+        ? 'ورود به‌عنوان ' + roleCards[desired].title
+        : portal
+          ? 'ورود یا ثبت‌نام در سالن'
+          : register
+            ? 'ساخت سالن'
+            : 'ورود مدیر میرای',
     password: 'رمز عبور را وارد کنید',
     code: resetting
       ? 'تعیین رمز عبور جدید'
@@ -472,6 +497,7 @@ export function SignIn({
                     aria-describedby={error ? 'login-error' : undefined}
                     value={phone}
                     onChange={(event) => {
+                      phoneEdited.current = true
                       const next = englishDigits(event.target.value)
                       setPhone(next)
                       if (error) setError(validation.phone(next))

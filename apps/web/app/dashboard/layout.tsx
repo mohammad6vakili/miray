@@ -5,7 +5,15 @@ import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
 import { ProfileTheme } from '@/components/ProfileTheme'
-import { api, ApiError, canCreateSalon, onSessionChange, type AuthState, type Salon } from '@/lib/api'
+import {
+  api,
+  ApiError,
+  canCreateSalon,
+  onSessionChange,
+  type AuthState,
+  type Salon,
+  type User,
+} from '@/lib/api'
 import { dashboardRedirect, dashboardSalon, loginDestination, personalView } from '@/lib/salon-routes'
 import { PortalFrame } from './PortalFrame'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
@@ -138,9 +146,9 @@ function DashboardContent({ children }: { children: ReactNode }) {
           },
     )
   }
-  const saveName = (name: string) => {
+  const saveProfile = (profile: Pick<User, 'name' | 'birthDate'>) => {
     pending.current++
-    setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, name } } : prev))
+    setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, ...profile } } : prev))
   }
 
   function beginSetup() {
@@ -159,7 +167,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
         canCreate,
         view: view ?? undefined,
         saveSalon,
-        saveName,
+        saveProfile,
         beginSetup,
         refresh,
       }}

@@ -9,11 +9,11 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: #fffdfcf2;
+  background: var(--toolbar-surface);
   backdrop-filter: blur(20px);
   z-index: -1;
   border: 1px solid transparent;
-  border-bottom-color: #4937340f;
+  border-bottom-color: var(--border);
   transition:
     inset 0.42s var(--ease-out),
     border-radius 0.42s var(--ease-out),
@@ -23,12 +23,12 @@
 }
 .header[data-float]:before {
   inset: 6px max(2%, (100% - var(--content-width) - 52px) / 2);
-  background: #fffffff5;
+  background: var(--toolbar-surface);
   border-radius: 19px;
   box-shadow:
     0 6px 24px #4823350b,
     0 1px 5px #48233509;
-  border-color: #42213114;
+  border-color: var(--border);
 }
 .bar,
 .nav,
@@ -76,7 +76,7 @@
 .nav > a:is(:hover, :focus-visible, [aria-current]),
 .dropdown > button:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--primary);
-  background: #f7ecf0;
+  background: var(--blush);
 }
 .actions > a:first-child:not(:global(.btn)):hover {
   color: var(--primary);
@@ -106,12 +106,12 @@
   display: grid;
   grid-template-columns: 1fr 26%;
   gap: 20px;
-  border: 1px solid #39253017;
+  border: 1px solid var(--border);
   box-shadow:
     0 16px 40px #37192414,
     0 4px 12px #37192408;
   border-radius: 19px;
-  background: white;
+  background: var(--surface);
   max-height: calc(100dvh - 80px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -166,7 +166,7 @@
   object-fit: cover;
   flex-shrink: 0;
   border-radius: 10px;
-  background: #f8efed;
+  background: var(--surface-accent);
   outline: 1px solid #4823350d;
   outline-offset: -1px;
   transition: transform 0.38s var(--ease-out);
@@ -185,7 +185,7 @@
 }
 .item:is(:hover, :focus-visible) {
   color: var(--primary);
-  background: #fbf4f6;
+  background: var(--surface-accent);
 }
 .overview {
   grid-column: 1/-1;
@@ -212,12 +212,12 @@
   transition: transform 0.32s var(--ease-out);
 }
 .feature {
-  background: #fcf8f6;
+  background: var(--surface-muted);
   padding: 6px 6px 14px;
   display: flex;
   flex-direction: column;
   border-radius: 13px;
-  border: 1px solid #f0e5e3;
+  border: 1px solid var(--border);
 }
 .feature > div {
   flex: 1 0 120px;
@@ -413,11 +413,11 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
 }
 .mobile::backdrop {
-  background: #fff;
+  background: var(--surface);
 }
 .menu {
   --edge: clamp(16px, 5vw, 32px);
@@ -502,7 +502,7 @@
   position: absolute;
   inset: 0 calc(26px + var(--thumb)) auto 12px;
   height: 1px;
-  background: #f2edef;
+  background: var(--surface-muted);
 }
 .menuList .thumb {
   width: var(--thumb);
@@ -543,13 +543,13 @@
   justify-content: center;
   align-items: flex-start;
   gap: 9px;
-  color: #40242c;
+  color: var(--ink);
   font-size: 15px;
   padding: 16px 5% 16px 39%;
   min-height: clamp(106px, 16dvh, 162px);
   border-radius: 18px;
   overflow: hidden;
-  background: #fbefed;
+  background: var(--surface-accent);
 }
 .consult img {
   position: absolute;

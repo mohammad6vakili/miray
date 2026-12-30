@@ -12,7 +12,7 @@
   min-height: var(--control-height);
   padding: 7px 12px;
   background: var(--surface);
-  border: 1px solid light-dark(#ddd8dc, #553950);
+  border: 1px solid var(--field-border);
   border-radius: var(--control-radius);
   font-size: var(--field-font);
   font-weight: 470;
@@ -123,12 +123,12 @@
 .wrapper .trigger:focus-visible,
 .trigger[aria-expanded='true'] {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px #9c004114;
+  box-shadow: 0 0 0 3px var(--focus-ring);
   outline: none;
 }
 
 .wrapper .trigger[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 
 .error {

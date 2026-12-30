@@ -8,9 +8,10 @@ import { ConfirmDialog } from './ConfirmDialog'
 type Props = Omit<ComponentPropsWithoutRef<'button'>, 'type' | 'onClick'> & {
   redirectTo: '/' | '/login' | '/login?as=customer' | '/register'
   changePhone?: boolean
+  customer?: boolean
 }
 
-export function LogoutButton({ redirectTo, changePhone, disabled, ...props }: Props) {
+export function LogoutButton({ redirectTo, changePhone, customer, disabled, ...props }: Props) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -41,7 +42,9 @@ export function LogoutButton({ redirectTo, changePhone, disabled, ...props }: Pr
           description={
             changePhone
               ? 'اطلاعات این فرم ذخیره نمی‌شود. برای ادامه، شمارهٔ جدید را با کد تأیید کنید.'
-              : 'برای ورود دوباره، شماره موبایل و رمز عبور خود را وارد کنید.'
+              : customer
+                ? 'برای ورود دوباره به حساب مشتری، شماره موبایل و کد پیامک را وارد کنید.'
+                : 'برای ورود دوباره، شماره موبایل و رمز عبور خود را وارد کنید.'
           }
           icon={LogOut}
           confirmLabel={changePhone ? 'تغییر شماره' : 'خروج از حساب'}

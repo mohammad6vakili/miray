@@ -131,6 +131,7 @@ export function recommendPlan(providers: number, branches: number, features: rea
 }
 
 export type Theme = 'light' | 'dark'
+export const themeCookie = 'miray_theme'
 export type User = {
   id: string
   phone: string
@@ -138,6 +139,31 @@ export type User = {
   isAdmin: boolean
   avatar?: string | null
   theme?: Theme
+  birthDate?: string | null
+}
+
+export const earliestBirthDate = '1900-01-01'
+
+export function tehranDay(now = new Date()) {
+  const parts = tehranCalendar.formatToParts(now)
+  return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type)!.value).join('-')
+}
+
+const tehranCalendar = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Tehran',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function birthDateError(value: string, today = tehranDay()) {
+  if (!value) return ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < earliestBirthDate || value > today)
+    return 'تاریخ تولد را بررسی کنید.'
+  const date = new Date(value)
+  return !Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== value
+    ? 'تاریخ تولد را بررسی کنید.'
+    : ''
 }
 
 export function passwordError(password: string) {
@@ -438,6 +464,8 @@ export type Session = {
   customer?: SalonPortal
   providerMode?: boolean
   workspaceOrigin?: string
+  entryRole?: SalonEntryRole
+  alternateRoles?: SalonEntryRole[]
 }
 export const salonSetupCookie = 'miray_setup'
 // Verified phone numbers can only continue onboarding until a named account exists.

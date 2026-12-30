@@ -48,7 +48,7 @@
   flex-basis: 100%;
 }
 .photoActions button[aria-invalid='true'] {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
 }
 .remove {
   display: inline-flex;
@@ -137,14 +137,10 @@
 .tabPanel {
   min-width: 0;
 }
-.footer,
 .themeChoices {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-}
-.footer {
-  margin-top: 16px;
 }
 .themeOption {
   flex: 1;

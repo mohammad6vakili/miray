@@ -12,10 +12,10 @@
 .shell,
 .embedded {
   --brand: var(--primary);
-  --ink: light-dark(#252129, #e9dfe9);
-  --muted: light-dark(#706a73, #c2b5c3);
-  --line: light-dark(#ebe8ec, #4f3956);
-  --fill: light-dark(#f8f8fa, #241e27);
+  --ink: light-dark(#252129, #f5edf2);
+  --muted: light-dark(#706a73, #c8bbc8);
+  --line: var(--border);
+  --fill: light-dark(#f8f8fa, #1b161e);
   color: var(--ink);
   font-size: 14px;
   line-height: 1.75;
@@ -45,7 +45,7 @@
   opacity: 0.6;
 }
 .shell :focus-visible {
-  outline: 3px solid #9c004148;
+  outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
 .shell svg {
@@ -178,11 +178,11 @@
   min-height: var(--control-height);
 }
 .primary {
-  background: var(--brand);
-  color: white;
+  background: var(--primary-action);
+  color: var(--on-action);
 }
 .primary:hover {
-  background: #800036;
+  background: var(--primary-action-hover);
 }
 .secondary {
   background: var(--surface);
@@ -281,12 +281,12 @@
 }
 .field :is(input, textarea)[aria-invalid='true']:not([readonly]),
 .field .suffix:has(input[aria-invalid='true']) {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
   box-shadow: none;
 }
 .field :is(input, textarea)[aria-invalid='true']:focus:not([readonly]),
 .field .suffix:has(input[aria-invalid='true']):focus-within {
-  border-color: #ce2638;
+  border-color: var(--danger-ink);
   box-shadow: 0 0 0 3px #ce263812;
 }
 .field [role='alert'] {
@@ -422,7 +422,7 @@
   }
 }
 .dialog::backdrop {
-  background: #1d142658;
+  background: var(--scrim);
   backdrop-filter: blur(3px);
 }
 .dialog > .between {

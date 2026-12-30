@@ -22,7 +22,7 @@
   max-width: 430px;
 }
 .progress strong {
-  color: #16704f;
+  color: var(--success-ink);
 }
 .progress span {
   color: var(--primary);
@@ -31,14 +31,14 @@
 .track {
   height: 6px;
   margin-top: 8px;
-  background: #f3ecef;
+  background: var(--surface-muted);
   border-radius: 6px;
   overflow: hidden;
 }
 .track div {
   height: 100%;
   border-radius: inherit;
-  background: var(--primary);
+  background: var(--primary-action);
   transition: width 0.25s;
 }
 .actions button {
@@ -76,8 +76,8 @@
   letter-spacing: 0;
   padding: 6px;
   gap: 10px;
-  background: #fff3e7;
-  color: #774627;
+  background: light-dark(#fff3e7, #402c22);
+  color: light-dark(#774627, #f3c8ac);
   border-radius: 12px;
 }
 .stage h2 img {
@@ -86,12 +86,12 @@
   border-radius: 9px;
 }
 .stage:nth-child(2) h2 {
-  background: #eaf6f2;
-  color: #166056;
+  background: var(--success-surface);
+  color: var(--success-ink);
 }
 .stage:nth-child(3) h2 {
-  background: #f0eef9;
-  color: #504777;
+  background: light-dark(#f0eef9, #322b43);
+  color: light-dark(#504777, #d3c5ed);
 }
 .stage label {
   position: relative;
@@ -120,7 +120,7 @@
   width: 20px;
   flex: none;
   margin-top: 3px;
-  border: 1.5px solid #baadb3;
+  border: 1.5px solid var(--field-border);
   color: transparent;
   border-radius: 6px;
   display: grid;
@@ -138,7 +138,7 @@
   outline-offset: 3px;
 }
 .stage input:checked + .tick {
-  background: var(--primary);
+  background: var(--primary-action);
   border-color: var(--primary);
   color: white;
 }

@@ -6,7 +6,7 @@
   height: 40px;
   color: var(--ink);
   border: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
   border-radius: 50%;
   padding: 0;
   transition:
@@ -23,8 +23,8 @@
   min-height: 44px;
   padding-inline: 16px;
   color: var(--ink);
-  background: white;
-  border: 1px solid #dedbe0;
+  background: var(--surface);
+  border: 1px solid var(--field-border);
   border-radius: var(--control-radius);
   font-size: 14px;
   font-weight: 500;
@@ -33,7 +33,7 @@
 
 :is(.back, .previous):is(:hover, :focus-visible):not(:disabled) {
   color: var(--primary);
-  border-color: #eacbd8;
+  border-color: var(--primary);
   background: var(--blush);
 }
 

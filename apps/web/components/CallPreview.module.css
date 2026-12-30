@@ -29,8 +29,8 @@
   position: absolute;
   bottom: 7%;
   left: -4%;
-  border: 1px solid #fff9;
-  background: #ffffffed;
+  border: 1px solid var(--border);
+  background: var(--toolbar-surface);
   backdrop-filter: blur(14px);
   border-radius: 15px;
   padding: 14px 18px;
@@ -44,8 +44,8 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #dff7e9;
-  color: #197552;
+  background: var(--success-surface);
+  color: var(--success-ink);
 }
 .incoming div {
   gap: 3px;
@@ -55,7 +55,7 @@
 .incoming i {
   width: 3px;
   border-radius: 5px;
-  background: var(--primary);
+  background: var(--primary-action);
 }
 .copy > p {
   font-size: 16px;
@@ -72,7 +72,7 @@
   padding: 6px 12px;
   border-radius: 23px;
   border: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
   transition:
     background-color 0.2s,
     border-color 0.2s,
@@ -80,12 +80,12 @@
 }
 .topics button[aria-pressed='true'],
 .topics button:hover {
-  border-color: #9c004139;
+  border-color: var(--field-border);
   color: var(--primary);
   background: var(--blush);
 }
 .call {
-  background: #fcf8f9;
+  background: var(--surface-muted);
   border-radius: var(--card-radius);
   min-height: 138px;
   display: grid;
@@ -100,9 +100,9 @@
   margin-top: 12px;
 }
 .call span {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
-  color: #867379;
+  color: var(--muted);
   width: 34px;
   height: 34px;
 }
@@ -113,7 +113,7 @@
 }
 .call > div > div + div span {
   color: white;
-  background: var(--primary);
+  background: var(--primary-action);
 }
 .call p {
   line-height: 1.85;

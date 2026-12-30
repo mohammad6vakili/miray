@@ -2,10 +2,22 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { require as loadTS } from 'tsx/cjs/api'
 
-const { contains, persianMonth, shiftDay, tehranDay, weekday } = loadTS(
+const { contains, persianDateParts, persianMonth, persianMonthAt, shiftDay, tehranDay, weekday } = loadTS(
   '../app/dashboard/settings/calendar.ts',
   import.meta.url,
 )
+const { birthDateError } = loadTS('../../../packages/contracts/index.ts', import.meta.url)
+
+test('the birthday picker jumps directly to a Persian year and preserves civil days', () => {
+  assert.equal(persianMonthAt(1403, 1), '2024-03-20')
+  assert.equal(persianMonthAt(1403, 12), '2025-02-19')
+  assert.deepEqual(persianDateParts('2025-03-20'), { year: 1403, month: 12, day: 30 })
+  assert.equal(persianMonthAt(1370, 7), '1991-09-23')
+  assert.equal(birthDateError('', '2026-12-30'), '')
+  assert.equal(birthDateError('2000-02-29', '2026-12-30'), '')
+  assert.ok(birthDateError('2001-02-29', '2026-12-30'))
+  assert.ok(birthDateError('2026-12-31', '2026-12-30'))
+})
 
 test('a branch changes workday at Tehran midnight regardless of the device timezone', () => {
   const last = tehranDay(new Date('2026-03-20T20:29:59.999Z'))

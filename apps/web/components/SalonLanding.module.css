@@ -3,7 +3,7 @@
   place-items: center;
   min-height: 100dvh;
   padding: clamp(16px, 4vw, 56px);
-  background: #faf4f6;
+  background: var(--surface-muted);
 }
 .card {
   width: min(100%, 940px);
@@ -11,9 +11,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
-  border: 1px solid #ebdfe4;
+  border: 1px solid var(--border);
   border-radius: 24px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 24px 70px #40102412;
 }
 .copy {
@@ -42,12 +42,12 @@
 .primary {
   padding: 12px 16px;
   border-radius: 10px;
-  background: var(--primary);
+  background: var(--primary-action);
   color: #fff;
   font-weight: 700;
 }
 .primary:hover {
-  background: #790032;
+  background: var(--primary-action-hover);
   color: #fff;
 }
 .team {

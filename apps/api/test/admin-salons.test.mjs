@@ -13,7 +13,8 @@ import {
 test('admin salon registration on behalf of an owner', async (t) => {
   const base = await boot(t)
   const admin = client(base)
-  const session = await admin.login(adminPhone)
+  await admin.login(adminPhone)
+  const session = await admin.send('/me')
   const path = '/admin/salons'
   const availability = path + '/availability/'
   const create = (body, status) => admin.send(path, 'POST', body, status)
@@ -188,7 +189,8 @@ test('admin salon registration on behalf of an owner', async (t) => {
     })
     await manager.send(staff + '/' + member.id, 'PATCH', { version: member.version, invited: true })
     const teammate = client(base, 'orchid.localhost')
-    const before = await teammate.login(member.phone)
+    await teammate.login(member.phone)
+    const before = await teammate.send('/me')
     assert.equal(before.salons[0].staff.id, member.id)
     const application = { ...data, slug: 'daisy', ownerPhone: member.phone }
     const mismatch = await create(application, 409)
@@ -197,7 +199,9 @@ test('admin salon registration on behalf of an owner', async (t) => {
     const personal = await create({ ...application, ownerName: member.name })
     assert.equal(personal.owner.id, before.user.id)
     assert.deepEqual(await teammate.send('/me'), before)
-    const after = await client(base, 'daisy.localhost').login(member.phone)
+    const newOwner = client(base, 'daisy.localhost')
+    await newOwner.login(member.phone)
+    const after = await newOwner.send('/me')
     assert.deepEqual(after.user, before.user)
     assert.deepEqual(
       after.salons.map((s) => s.id),

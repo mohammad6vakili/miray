@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { ProfileTheme } from '@/components/ProfileTheme'
+import { AccountMenu } from '../dashboard/account/AccountMenu'
 import { AccountProfile } from '../dashboard/account/AccountProfile'
 import dashboardStyles from '../dashboard/dashboard.module.css'
 import { LogoutButton } from '@/components/LogoutButton'
@@ -344,13 +345,14 @@ function AdminPanel({ suffix }: { suffix: string }) {
           <div className={dashboardStyles.embedded}>
             <header className={styles.title}>
               <h1>حساب کاربری</h1>
+              <AccountMenu user={data.profile} role="مدیر میرای" account="/admin?tab=account" />
             </header>
             <AccountProfile
               user={data.profile}
               refresh={refresh}
               embedded
-              saveName={(name) =>
-                setData((current) => current && { ...current, profile: { ...current.profile, name } })
+              saveProfile={(profile) =>
+                setData((current) => current && { ...current, profile: { ...current.profile, ...profile } })
               }
             />
           </div>
@@ -378,6 +380,7 @@ function AdminPanel({ suffix }: { suffix: string }) {
               >
                 {busy ? <Skeleton width={17} height={17} radius="50%" /> : <RefreshCw size={17} />}
               </button>
+              <AccountMenu user={data.profile} role="مدیر میرای" account="/admin?tab=account" />
             </header>
             {notice && !creating && (
               <div className={styles.notice}>

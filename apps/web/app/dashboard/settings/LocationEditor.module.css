@@ -24,6 +24,10 @@
 }
 .map:global(.leaflet-container) {
   cursor: crosshair;
+  background: var(--surface-muted);
+}
+:global(html[data-theme='dark']) .map :global(.leaflet-tile-pane) {
+  filter: invert(0.88) hue-rotate(180deg) saturate(0.68);
 }
 .map:focus-visible::after {
   content: '';
@@ -40,6 +44,8 @@
   pointer-events: none;
 }
 .map:global(.leaflet-container) :global(.leaflet-control-attribution) {
+  color: var(--muted);
+  background: var(--toolbar-surface);
   font:
     11px/1.6 system-ui,
     sans-serif;
@@ -55,6 +61,7 @@
 }
 .map :global(.leaflet-control-zoom.leaflet-bar) a {
   color: var(--ink);
+  background: var(--surface);
   width: 42px;
   height: 42px;
   line-height: 42px;
@@ -64,7 +71,12 @@
   outline-offset: -3px;
 }
 .map :global(.leaflet-control-zoom.leaflet-bar) a:global(.leaflet-disabled) {
-  color: light-dark(#a4a0a6, #c2b5c3);
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+.map :global(.leaflet-control-zoom.leaflet-bar) a:hover:not(:global(.leaflet-disabled)) {
+  background: var(--blush);
+  color: var(--primary);
 }
 .map .pin {
   cursor: grab;
