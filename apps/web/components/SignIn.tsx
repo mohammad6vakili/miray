@@ -389,7 +389,6 @@ export function SignIn({
                 autoFocus={step === 'password'}
                 readOnly={busy}
                 required
-                hint={resetting ? 'دست‌کم ۱۲ نویسه' : undefined}
                 aria-invalid={!!passwordIssue}
                 aria-describedby={passwordIssue ? 'auth-password-error' : undefined}
                 onChange={() => {
