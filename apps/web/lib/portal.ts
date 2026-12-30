@@ -21,10 +21,14 @@ export function isPlatformHost(host: string) {
   )
 }
 
-export function platformContact(host: string) {
+export function platformWebOrigin(host: string) {
   const root = platformSuffix(host)
   const port = host.match(/:\d+$/)?.[0] ?? ''
-  return root === 'localhost' ? 'http://localhost' + port + '/contact' : 'https://' + root + '/contact'
+  return root === 'localhost' ? 'http://localhost' + port : 'https://' + root
+}
+
+export function platformContact(host: string) {
+  return platformWebOrigin(host) + '/contact'
 }
 
 export async function requestPortal(host: string): Promise<SalonPortal | null> {

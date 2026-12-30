@@ -40,7 +40,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) {
+async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, quiet = false) {
   let response: Response
   const timeout = AbortSignal.timeout(20000)
   try {
@@ -55,7 +55,7 @@ async function request(path: string, method = 'GET', body?: unknown, signal?: Ab
   } catch {
     signal?.throwIfAborted()
     const error = new ApiError(0, 'ارتباط برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.')
-    toast(error.message)
+    if (!quiet) toast(error.message)
     throw error
   }
   signal?.throwIfAborted()
@@ -70,19 +70,26 @@ async function request(path: string, method = 'GET', body?: unknown, signal?: Ab
       typeof result?.code === 'string' ? result.code : undefined,
     )
     const checkingSession = method === 'GET' && ['/me', '/admin', '/auth/setup'].includes(path)
-    if (!(checkingSession && error.status === 401)) toast(error.message)
+    if (!quiet && !(checkingSession && error.status === 401)) toast(error.message)
     throw error
   }
   return response
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await request(path, method, body, signal)
+export async function api<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  signal?: AbortSignal,
+  options?: { quiet?: boolean },
+): Promise<T> {
+  const quiet = options?.quiet ?? false
+  const response = await request(path, method, body, signal, quiet)
   const result = await response.json().catch(() => null)
   signal?.throwIfAborted()
   if (result == null) {
     const error = new ApiError(0, 'پاسخ کامل دریافت نشد. دوباره تلاش کنید.')
-    toast(error.message)
+    if (!quiet) toast(error.message)
     throw error
   }
   const setup = body && typeof body === 'object' && 'intent' in body && body.intent === 'setup'

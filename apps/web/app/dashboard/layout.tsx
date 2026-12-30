@@ -4,23 +4,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MobileSheets } from '@/components/Modal'
 import { PanelLoading } from '@/components/PanelLoading'
-import {
-  api,
-  ApiError,
-  canCreateSalon,
-  onSessionChange,
-  type AuthState,
-  type Salon,
-  type SalonCreated,
-} from '@/lib/api'
-import {
-  dashboardRedirect,
-  dashboardSalon,
-  loginDestination,
-  personalView,
-  setupDestination,
-  type PlanChoice,
-} from '@/lib/salon-routes'
+import { api, ApiError, canCreateSalon, onSessionChange, type AuthState, type Salon } from '@/lib/api'
+import { dashboardRedirect, dashboardSalon, loginDestination, personalView } from '@/lib/salon-routes'
 import { PortalFrame } from './PortalFrame'
 import { Dashboard, errorMessage, Notice, usePeriodEnd } from './shared'
 import { SmsProvider } from './sms/Balance'
@@ -48,15 +33,18 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState | null>(null)
   const session = state && 'user' in state ? state : null
   const registration = state && 'needsSalon' in state ? state : null
-  const [launching, setLaunching] = useState(false)
+  const settingUp = useRef(false)
   const [error, setError] = useState('')
   const router = useRouter()
-  const path = usePathname()
+  const currentPath = usePathname()
+  // Keep the wizard mounted while the address bar points to the reload-safe launch route.
+  const path = settingUp.current ? '/dashboard/new' : currentPath
   const query = useSearchParams()
   const setup = path === '/dashboard/new'
   const pending = useRef(0)
 
   const refresh = useCallback(async () => {
+    if (settingUp.current) return
     const current = ++pending.current
     let next: AuthState
     try {
@@ -81,6 +69,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
     }
     update()
     const unsubscribe = onSessionChange(() => {
+      if (settingUp.current) return
       setState(null)
       update()
     })
@@ -100,16 +89,14 @@ function DashboardContent({ children }: { children: ReactNode }) {
   const view = session && personalView(session, path, query)
   const destination = session && dashboardRedirect(session, path, query)
   useEffect(() => {
-    if (destination && !launching) {
+    if (destination && !settingUp.current) {
       router.replace(destination === '/dashboard/new' ? destination + window.location.search : destination)
     }
-  }, [destination, launching, router])
-
-  if (launching) return <PanelLoading title="در حال انتقال به آدرس سالن شما…" />
+  }, [destination, router])
 
   if (registration && path === '/dashboard/new') {
     return (
-      <Dashboard.Provider value={{ ...registration, refresh, finishSetup }}>
+      <Dashboard.Provider value={{ ...registration, refresh, beginSetup }}>
         <MobileSheets.Provider value={true}>
           <RegistrationFrame key={registration.phone}>{children}</RegistrationFrame>
         </MobileSheets.Provider>
@@ -155,13 +142,12 @@ function DashboardContent({ children }: { children: ReactNode }) {
     setState((prev) => (prev && 'user' in prev ? { ...prev, user: { ...prev.user, name } } : prev))
   }
 
-  function finishSetup(next: SalonCreated, choice: PlanChoice | null) {
+  function beginSetup() {
     pending.current++
-    setLaunching(true)
-    const target = new URL('/launch', next.launch.origin)
-    target.search = new URL(setupDestination(choice), location.origin).search
-    target.hash = next.launch.token
-    window.location.replace(target)
+    settingUp.current = true
+    return () => {
+      settingUp.current = false
+    }
   }
 
   return (
@@ -173,7 +159,7 @@ function DashboardContent({ children }: { children: ReactNode }) {
         view: view ?? undefined,
         saveSalon,
         saveName,
-        finishSetup,
+        beginSetup,
         refresh,
       }}
     >

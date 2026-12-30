@@ -18,12 +18,11 @@ import {
   hasFeature,
   plans,
   type Salon,
-  type SalonCreated,
   type PendingRegistration,
   type Session,
   type Plan,
 } from '@/lib/api'
-import { loginDestination, type PersonalView, type PlanChoice } from '@/lib/salon-routes'
+import { loginDestination, type PersonalView } from '@/lib/salon-routes'
 import { BackButton, BackLink, type BackAction, type BackDestination } from '@/components/BackLink'
 import { Modal } from '@/components/Modal'
 import { FieldError, toast } from '@/components/Controls'
@@ -35,10 +34,10 @@ type DashboardContext = Session & {
   view?: PersonalView
   saveSalon: (salon: Salon) => void
   saveName: (name: string) => void
-  finishSetup: (salon: SalonCreated, choice: PlanChoice | null) => void
+  beginSetup: () => () => void
   refresh: () => Promise<void>
 }
-type RegistrationContext = PendingRegistration & Pick<DashboardContext, 'refresh' | 'finishSetup'>
+type RegistrationContext = PendingRegistration & Pick<DashboardContext, 'refresh' | 'beginSetup'>
 export const Dashboard = createContext<DashboardContext | RegistrationContext | null>(null)
 export function useDashboard() {
   const context = useContext(Dashboard)
@@ -49,11 +48,11 @@ export function useDashboard() {
 export function useSalonSetup() {
   const context = useContext(Dashboard)
   if (!context) throw new Error('Missing salon setup context')
-  const { finishSetup, refresh } = context
+  const { beginSetup, refresh } = context
   if ('needsSalon' in context)
-    return { phone: context.phone, name: '', salon: null, finishSetup, refresh, needsPassword: true }
+    return { phone: context.phone, name: '', salon: null, beginSetup, refresh, needsPassword: true }
   const { user, salon } = context
-  return { phone: user.phone, name: user.name, salon, finishSetup, refresh, needsPassword: false }
+  return { phone: user.phone, name: user.name, salon, beginSetup, refresh, needsPassword: false }
 }
 
 // A subscription or free SMS month can outlast the browser's maximum timeout.

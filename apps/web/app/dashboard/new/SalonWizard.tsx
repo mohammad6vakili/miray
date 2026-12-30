@@ -23,12 +23,12 @@ import {
   type Period,
   type Plan,
   salonSlugPattern,
-  type SalonCreated,
   type SlugAvailability,
 } from '@/lib/api'
 import { FieldError, validation } from '@/components/Controls'
 import { normalizePhone } from '@/lib/numbers'
 import type { PlanChoice } from '@/lib/salon-routes'
+import { launchUrl, PlatformLaunch } from '../../launch/PlatformLaunch'
 import { ContactFields, useContactFields } from '../ContactFields'
 import { PlanOptions } from './PlanOptions'
 import c from './Onboarding.module.css'
@@ -152,6 +152,13 @@ export function SalonWizard(props: WizardProps) {
   // undefined keeps the dialog closed, null means an explicit skip.
   const [review, setReview] = useState<PlanChoice | null>()
   const [saving, setSaving] = useState(false)
+  const [launch, setLaunch] = useState<{
+    id: string
+    choice: PlanChoice | null
+    payload: Record<string, string | undefined>
+    previous: string
+    release: () => void
+  }>()
   const fields = useValidation({
     ownerName: fullNameError,
     password: (value) => (needsPassword ? passwordError(value) : ''),
@@ -260,8 +267,12 @@ export function SalonWizard(props: WizardProps) {
         })
         props.onCreated(result)
       } else {
-        const result = await api<SalonCreated>(endpoint, 'POST', payload)
-        props.finishSetup(result, review)
+        const id = crypto.randomUUID()
+        const previous = window.location.href
+        const progress = launchUrl(window.location.origin, id, review)
+        const release = props.beginSetup()
+        window.history.replaceState(null, '', progress)
+        setLaunch({ id, choice: review, payload, previous, release })
       }
     } catch (err) {
       if (err instanceof ApiError && [400, 409].includes(err.status)) {
@@ -279,6 +290,27 @@ export function SalonWizard(props: WizardProps) {
       handleFailure(err)
       setSaving(false)
     }
+  }
+
+  if (launch) {
+    return (
+      <PlatformLaunch
+        requestId={launch.id}
+        choice={launch.choice}
+        draft={launch.payload}
+        onEdit={(err) => {
+          window.history.replaceState(null, '', launch.previous)
+          launch.release()
+          setLaunch(undefined)
+          setSaving(false)
+          if (err instanceof ApiError && [400, 409].includes(err.status)) {
+            setReview(undefined)
+            goTo(0)
+            if (err.status === 409) setCheck({ slug, status: 'taken' })
+          }
+        }}
+      />
+    )
   }
 
   const current = steps[step]

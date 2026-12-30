@@ -22,6 +22,7 @@ import {
   type Payment,
   type Salon,
   type SalonCreated,
+  type SalonLaunchStatus,
 } from '../../../packages/contracts/index.js'
 import {
   Access,
@@ -36,9 +37,10 @@ import {
 } from './access.js'
 import { Database } from './database.js'
 import { insertSalon, salonAvailability, salonDraft } from './salon-creation.js'
+import { findLaunch, handoffExpired, handoffSeconds, rememberHandoff, renewLaunch } from './salon-launch.js'
 import { SmsService } from './sms.js'
 import { paymentsQuery, Subscriptions } from './subscriptions.js'
-import { branchAddress, domain, field, phone, unique, type Fields } from './validation.js'
+import { branchAddress, domain, field, id, phone, unique, type Fields } from './validation.js'
 
 @Controller('salons')
 export class SalonsController {
@@ -66,13 +68,56 @@ export class SalonsController {
     return salonAvailability(this.db, candidate)
   }
 
+  @Get('launch/:requestId')
+  async launchStatus(
+    @Req() req: Request,
+    @Param('requestId') requestId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SalonLaunchStatus> {
+    if (await this.access.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای ادامه دهید.')
+    const state = await findLaunch(this.db, req, id(requestId))
+    if (state.status === 'ready') {
+      if (req.cookies[salonSetupCookie] === state.secret) rememberHandoff(req, res, state.secret)
+      return { status: 'ready', salonId: state.salon.id, origin: salonOrigin(req, state.salon.slug) }
+    }
+    if (state.status === 'pending') return { status: 'pending' }
+    throw handoffExpired()
+  }
+
+  @Post('launch/:requestId')
+  async launchToken(@Req() req: Request, @Param('requestId') requestId: string) {
+    if (await this.access.tenant(req)) throw new ForbiddenException('از وب‌سایت میرای ادامه دهید.')
+    const state = await findLaunch(this.db, req, id(requestId))
+    if (state.status !== 'ready') throw handoffExpired()
+    return {
+      origin: salonOrigin(req, state.salon.slug),
+      token: await renewLaunch(this.db, req, requestId, state.ticket),
+    }
+  }
+
   @Post()
   async create(
     @Req() req: Request,
     @Body() data: Fields,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SalonCreated> {
-    const user = await this.access.setup(req)
+    const requestId = data.requestId === undefined ? null : id(field(data.requestId, 'شناسهٔ درخواست', 36, 36))
+    const recall = async (): Promise<SalonCreated | null> => {
+      if (!requestId) return null
+      const state = await findLaunch(this.db, req, requestId)
+      if (state.status !== 'ready') return null
+      if (req.cookies[salonSetupCookie] === state.secret) rememberHandoff(req, res, state.secret)
+      return { ...state.salon, launch: { origin: salonOrigin(req, state.salon.slug), requestId } }
+    }
+    const recorded = await recall()
+    if (recorded) return recorded
+
+    const user = await this.access.setup(req).catch(async (err: unknown) => {
+      const created = await recall()
+      if (created) return created
+      throw err
+    })
+    if ('launch' in user) return user
     const draft = salonDraft(data, 'owner')
     const { ownerName } = draft
     const registering = 'needsSalon' in user
@@ -81,48 +126,59 @@ export class SalonsController {
     const origin = salonOrigin(req, draft.slug)
     const token = randomBytes(32).toString('base64url')
     const ticket = sessionHash(req, salonSetupCookie)
-    const salon = await this.db.transaction(
-      async (q) => {
-        if (!registering) {
-          const [account] = await q('SELECT id FROM users WHERE id=$1 FOR UPDATE', [ownerId])
-          if (!account) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
-        }
-        const [grant] = await q(
-          `SELECT token_hash FROM sessions WHERE token_hash=$1 AND host=$2 AND purpose='setup'
+    const salon = await this.db
+      .transaction(
+        async (q) => {
+          if (!registering) {
+            const [account] = await q('SELECT id FROM users WHERE id=$1 FOR UPDATE', [ownerId])
+            if (!account) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
+          }
+          const [grant] = await q(
+            `SELECT token_hash FROM sessions WHERE token_hash=$1 AND host=$2 AND purpose='setup'
            AND user_id IS NOT DISTINCT FROM $3::uuid AND pending_phone IS NOT DISTINCT FROM $4::text
            AND expires_at>now() FOR UPDATE`,
-          [ticket, hostOf(req), registering ? null : ownerId, registering ? user.phone : null],
-        )
-        if (!grant) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
-        if (registering) {
-          const [created] = await q(
-            'INSERT INTO users(id,phone,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT(phone) DO NOTHING RETURNING id',
-            [ownerId, user.phone, ownerName, passwordHash],
+            [ticket, hostOf(req), registering ? null : ownerId, registering ? user.phone : null],
           )
-          // A concurrent signup or an invitation can claim the phone first.
-          if (!created) {
-            await q('DELETE FROM sessions WHERE token_hash=$1', [ticket])
-            return null
+          if (!grant) throw new UnauthorizedException('دوباره شمارهٔ موبایل را تأیید کنید.')
+          if (registering) {
+            const [created] = await q(
+              'INSERT INTO users(id,phone,name,password_hash) VALUES ($1,$2,$3,$4) ON CONFLICT(phone) DO NOTHING RETURNING id',
+              [ownerId, user.phone, ownerName, passwordHash],
+            )
+            // A concurrent signup or an invitation can claim the phone first.
+            if (!created) {
+              await q('DELETE FROM sessions WHERE token_hash=$1', [ticket])
+              return null
+            }
           }
-        }
-        const created = await insertSalon(q, ownerId, draft)
-        // The temporary credential can now back only this one-time handoff.
-        await q(
-          `UPDATE sessions SET purpose='launch',user_id=$2,pending_phone=NULL,expires_at=now()+interval '5 minutes'
+          const created = await insertSalon(q, ownerId, draft)
+          // The temporary credential can now back only this one-time handoff.
+          await q(
+            `UPDATE sessions SET purpose='launch',user_id=$2,pending_phone=NULL,expires_at=now()+$3 * interval '1 second'
            WHERE token_hash=$1`,
-          [ticket, ownerId],
-        )
-        await q(
-          'INSERT INTO salon_launches(token_hash,salon_id,user_id,host,onboarding_session) VALUES ($1,$2,$3,$4,$5)',
-          [hash(token), created.id, ownerId, new URL(origin).hostname, ticket],
-        )
-        return created
-      },
-      { ownerId },
-    )
-    res.clearCookie(salonSetupCookie, cookie)
-    if (!salon) throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
-    return { ...salon, launch: { origin, token } }
+            [ticket, ownerId, requestId ? handoffSeconds : 300],
+          )
+          await q(
+            'INSERT INTO salon_launches(token_hash,salon_id,user_id,host,onboarding_session,request_id) VALUES ($1,$2,$3,$4,$5,$6)',
+            [hash(token), created.id, ownerId, new URL(origin).hostname, ticket, requestId],
+          )
+          return created
+        },
+        { ownerId },
+      )
+      .catch(async (err: unknown) => {
+        const created = await recall()
+        if (created) return created
+        throw err
+      })
+    if (!salon) {
+      res.clearCookie(salonSetupCookie, cookie)
+      throw new UnauthorizedException('حساب این شماره ایجاد شده است. دوباره وارد شوید.')
+    }
+    if ('launch' in salon) return salon
+    if (requestId) rememberHandoff(req, res, req.cookies[salonSetupCookie])
+    else res.clearCookie(salonSetupCookie, cookie)
+    return { ...salon, launch: requestId ? { origin, requestId } : { origin, token } }
   }
 
   @Patch(':id')

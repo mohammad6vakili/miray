@@ -222,3 +222,78 @@ test('one identity uses separate salon sessions, roles and payments', async (t) 
   assert.equal((await dual.send('/me')).customer.id, salon.id)
   await one.send('/me', 'GET', undefined, 401)
 })
+
+test('a salon handoff can recover a lost creation or launch response without a duplicate salon', async (t) => {
+  const base = await boot(t)
+  const root = client(base, 'localhost:3412')
+  const visitor = client(base, 'localhost:3412')
+  const admin = client(base)
+  const requestId = randomUUID()
+  const draft = {
+    ...salonContact,
+    requestId,
+    slug: 'recovery',
+    ownerName: 'سارا کریمی',
+    name: 'سالن بازیابی',
+  }
+  const statusPath = '/salons/launch/' + requestId
+
+  await visitor.send(statusPath, 'GET', undefined, 401)
+  await root.login(ownerPhone)
+  assert.deepEqual(await root.send(statusPath), { status: 'pending' })
+
+  // These browsers retain the original setup credential as if the first response was lost.
+  const lostResponse = root.copy()
+  const simultaneous = root.copy()
+  const pair = await Promise.all([
+    root.raw('/salons', 'POST', draft),
+    simultaneous.raw('/salons', 'POST', draft),
+  ])
+  assert.deepEqual(
+    pair.map((response) => response.status),
+    [201, 201],
+  )
+  const records = await Promise.all(pair.map((response) => response.json()))
+  const [salon] = records
+  assert.deepEqual(records[1], salon)
+  assert.deepEqual(salon.launch, { requestId, origin: 'http://recovery.localhost:3412' })
+  const cookies = pair.flatMap((response) => response.headers.getSetCookie())
+  assert.ok(cookies.some((header) => header.startsWith('miray_setup=;')))
+  assert.ok(cookies.some((header) => header.startsWith('miray_handoff=')))
+  assert.ok(cookies.every((header) => !header.startsWith('miray_session=')))
+
+  const ready = { status: 'ready', salonId: salon.id, origin: salon.launch.origin }
+  assert.deepEqual(await lostResponse.send(statusPath), ready)
+  await root.send('/auth/setup', 'GET', undefined, 401)
+  await root.send('/me', 'GET', undefined, 401)
+  await visitor.send(statusPath, 'POST', undefined, 401)
+  await root.send('/salons/launch/' + randomUUID(), 'GET', undefined, 401)
+
+  const tenant = client(base, 'recovery.localhost:3412')
+  const original = await root.send(statusPath, 'POST')
+  const latest = await lostResponse.send(statusPath, 'POST')
+  assert.notEqual(original.token, latest.token)
+  await tenant.send('/auth/launch', 'POST', { token: original.token }, 401)
+  await tenant.send('/auth/launch', 'POST', { token: latest.token })
+  await client(base, 'recovery.localhost:3412').send('/auth/launch', 'POST', { token: latest.token }, 401)
+
+  // The same root proof can recover even if the tenant's Set-Cookie did not reach the browser.
+  assert.deepEqual(await root.send(statusPath), ready)
+  const newTicket = await root.send(statusPath, 'POST')
+  const retry = client(base, 'recovery.localhost:3412')
+  await retry.send('/auth/launch', 'POST', { token: newTicket.token })
+  assert.equal((await retry.send('/me')).tenantId, salon.id)
+  assert.equal((await retry.send('/salons/' + salon.id + '/settings')).branches.length, 1)
+  await admin.login(adminPhone)
+  const data = await admin.send('/admin')
+  assert.deepEqual(
+    data.salons.map(({ id }) => id),
+    [salon.id],
+  )
+  assert.equal(data.users.filter(({ phone }) => phone === ownerPhone).length, 1)
+  await retry.send('/me/password', 'PATCH', {
+    currentPassword: testPassword,
+    password: 'recovered-password-2026',
+  })
+  await root.send(statusPath, 'POST', undefined, 401)
+})

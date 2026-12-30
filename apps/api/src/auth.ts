@@ -216,14 +216,18 @@ export class AuthController {
           [token, hostOf(req), portal.id],
         )
         if (!account) throw invalid()
-        const [launch] = await q<{ user_id: string; onboarding_session: string }>(
-          `DELETE FROM salon_launches l WHERE token_hash=$1 AND host=$2 AND salon_id=$3 AND expires_at>now()
+        const [launch] = await q<{ user_id: string; onboarding_session: string; request_id: string | null }>(
+          `UPDATE salon_launches l SET redeemed_at=now()
+         WHERE token_hash=$1 AND host=$2 AND salon_id=$3 AND expires_at>now() AND redeemed_at IS NULL
          AND EXISTS (SELECT 1 FROM sessions WHERE token_hash=l.onboarding_session AND purpose='launch' AND expires_at>now())
-         RETURNING user_id,onboarding_session`,
+         RETURNING user_id,onboarding_session,request_id`,
           [token, hostOf(req), portal.id],
         )
         if (!launch) throw invalid()
-        await q("DELETE FROM sessions WHERE token_hash=$1 AND purpose='launch'", [launch.onboarding_session])
+        if (!launch.request_id)
+          await q("DELETE FROM sessions WHERE token_hash=$1 AND purpose='launch'", [
+            launch.onboarding_session,
+          ])
         return issueSession(q, req, { userId: launch.user_id, tenantId: portal.id })
       },
       { launchHash: token },

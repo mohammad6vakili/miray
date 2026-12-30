@@ -420,7 +420,9 @@ export type SubscriptionQuote = {
 }
 export type SalonPortal = Pick<Salon, 'id' | 'name' | 'slug'> & { suspended: boolean }
 export type SalonLaunch = { origin: string; token: string }
-export type SalonCreated = Salon & { launch: SalonLaunch }
+export type SalonCreated = Salon & { launch: SalonLaunch | { origin: string; requestId: string } }
+export type SalonLaunchStatus = { status: 'pending' } | { status: 'ready'; salonId: string; origin: string }
+
 export type Session = {
   user: User
   salons: Salon[]
