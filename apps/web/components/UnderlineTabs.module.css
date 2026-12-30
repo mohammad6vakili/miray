@@ -1,0 +1,36 @@
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(12px, 2.3vw, 32px);
+  border-bottom: 1px solid var(--border);
+}
+.tabs > button {
+  min-height: 46px;
+  margin-bottom: -1px;
+  padding: 11px 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 500;
+}
+.tabs > button:hover,
+.tabs > button:is([aria-selected='true'], [aria-pressed='true']) {
+  color: var(--primary);
+}
+.tabs > button:is([aria-selected='true'], [aria-pressed='true']) {
+  border-bottom-color: var(--primary);
+  font-weight: 700;
+}
+@media (max-width: 620px) {
+  .tabs {
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .tabs {
+    font-size: 12px;
+  }
+}

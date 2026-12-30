@@ -1,9 +1,10 @@
 'use client'
 
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { LockKeyhole, Moon, Settings2, ShieldCheck, Sun, UserRound } from 'lucide-react'
+import { LockKeyhole, Moon, Sun } from 'lucide-react'
 import { Input, Textarea } from '@/components/Inputs'
 import { applyTheme } from '@/components/ProfileTheme'
+import tabStyles from '@/components/UnderlineTabs.module.css'
 import {
   api,
   bioError,
@@ -24,9 +25,9 @@ import a from './Account.module.css'
 import s from '../dashboard.module.css'
 
 const tabs = [
-  { id: 'profile', title: 'اطلاعات شخصی', Icon: UserRound },
-  { id: 'security', title: 'امنیت حساب', Icon: ShieldCheck },
-  { id: 'settings', title: 'تنظیمات', Icon: Settings2 },
+  { id: 'profile', title: 'اطلاعات شخصی' },
+  { id: 'security', title: 'امنیت حساب' },
+  { id: 'settings', title: 'تنظیمات' },
 ] as const
 const themes = [
   { id: 'light', title: 'روشن', Icon: Sun },
@@ -155,8 +156,8 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
   return (
     <div className={a.profile}>
       {!embedded && <PageTitle title="حساب کاربری" />}
-      <div className={a.tabs} role="tablist" aria-label="بخش‌های حساب کاربری">
-        {available.map(({ id: key, title, Icon }, index) => (
+      <div className={tabStyles.tabs + ' ' + a.tabs} role="tablist" aria-label="بخش‌های حساب کاربری">
+        {available.map(({ id: key, title }, index) => (
           <button
             key={key}
             type="button"
@@ -168,7 +169,7 @@ export function AccountProfile({ user, customer = false, refresh, saveProfile, e
             onClick={() => setTab(key)}
             onKeyDown={(event) => navigate(event, index)}
           >
-            <Icon size={17} aria-hidden="true" /> {title}
+            {title}
           </button>
         ))}
       </div>

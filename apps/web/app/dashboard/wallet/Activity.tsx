@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronLeft, Clock3, ReceiptText } from 'l
 import { BankName, MaskedCard } from '@/components/BankIdentity'
 import { WalletFile } from '@/components/WalletFile'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
+import tabStyles from '@/components/UnderlineTabs.module.css'
 import {
   persianDigits,
   withdrawalLabels,
@@ -97,7 +98,7 @@ export function Activity({
   const total = tab === 'withdrawals' ? withdrawals.length : entries.length
   return (
     <section className={s.panel + ' ' + w.history} aria-label="سوابق کیف پول">
-      <div className={w.tabs} role="group" aria-label="نمایش سوابق">
+      <div className={tabStyles.tabs} role="group" aria-label="نمایش سوابق">
         {(Object.keys(tabs) as ActivityTab[]).map((key) => (
           <button
             key={key}

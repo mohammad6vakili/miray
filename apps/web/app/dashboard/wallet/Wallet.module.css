@@ -252,30 +252,6 @@ section.balance {
 .history {
   padding-block: 8px;
 }
-.tabs {
-  display: flex;
-  align-items: stretch;
-  gap: clamp(12px, 2.3vw, 32px);
-  border-bottom: 1px solid var(--line);
-}
-.tabs button {
-  border: 0;
-  padding: 11px 1px;
-  color: var(--muted);
-  background: transparent;
-  font-weight: 500;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  min-height: 46px;
-}
-.tabs button:hover,
-.tabs button[aria-pressed='true'] {
-  color: var(--brand);
-}
-.tabs button[aria-pressed='true'] {
-  border-color: var(--brand);
-  font-weight: 700;
-}
 .empty {
   max-width: 410px;
   text-align: center;
@@ -368,11 +344,6 @@ button.record:hover {
   .history {
     padding-block: 5px;
   }
-  .tabs {
-    justify-content: space-between;
-    gap: 4px;
-    font-size: 13px;
-  }
   .record,
   .record:has(.status) {
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -408,9 +379,6 @@ button.record:hover {
   }
 }
 @media (max-width: 360px) {
-  .tabs {
-    font-size: 12px;
-  }
   .record > svg {
     display: none;
   }
